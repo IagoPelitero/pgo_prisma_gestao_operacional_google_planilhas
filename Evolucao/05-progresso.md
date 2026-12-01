@@ -4867,6 +4867,84 @@ ignorada → 5; sem voltar para a última → 2; só a página, sem as seguintes
 
 ---
 
+## Etapa 98 — Em que mês o caso da RET conta: o 3º dia útil (versão 1.98)
+
+**Pedido do PO (01/12/2026):** "O protocolo foi recebido em novembro mas foi retido até o terceiro
+dia útil de dezembro: consideramos a retenção no mês de novembro. Agora se o protocolo consta
+recebido em dezembro e finalizado durante esse período, ele é um caso de dezembro." Na mensagem do
+Chat e na Produtividade RECC (cartões e gráficos). "Não invente ou faça nada sem questionar antes."
+
+**Como era:** cada parte usava uma data. O Chat somava o mês pela "Data reteve" (27/11 → retido
+01/12 caía em dezembro); a Produtividade, pela data de recepção (10/11 → retido 15/12 ficava em
+novembro); o gráfico dos 3 meses, pela "Data reteve".
+
+**Decisões do PO:**
+
+| Pergunta | Resposta |
+|---|---|
+| Recebido em novembro, finalizado depois do 3º dia útil de dezembro | **Dezembro** |
+| Dia útil com feriados? | **Sim**: feriados nacionais calculados pelo código (A) + datas extras em Configurações (B) |
+| Carnaval e Corpus Christi (pontos facultativos) | **Contam como feriado** |
+| Só o Retido, ou todos os desfechos? | **Todos os casos** (os cinco desfechos da RET) |
+| A mensagem | **O mesmo modelo**, diferenciando os meses e a soma |
+| A meta do mês | **Um valor só**, trocado depois do 3º dia útil |
+| O "X/6" | **Pelo dia em que reteve** |
+| O gráfico dos 3 meses | A retenção do mês anterior **no último dia** dele |
+| Período que não é um mês inteiro | O caso entra **no dia em que conta** ("pode ser assim") |
+| Quais canais | **Só a RET** |
+
+**O que mudou** (Indicadores.gs, "A COMPETÊNCIA DA RET"):
+
+- **O calendário:** `feriadosNacionais_` (os 9 fixos — com o 20/11 — e os da Páscoa: Carnaval segunda
+  e terça, Sexta-feira Santa e Corpus Christi), `feriadosExtras_` (a chave `RETENCAO.FERIADOS_EXTRAS`
+  da CONFIG) e `terceiroDiaUtilDoMesSeguinte_`. Nenhuma ida à planilha: os nacionais são calculados,
+  e a CONFIG já vem lida.
+- **O dia que conta** (`diaQueConta_`): o da recepção; o da finalização quando ela passou do 3º dia
+  útil do mês seguinte. A finalização é o carimbo do status ("Data reteve", "Data não reteve") ou,
+  sem carimbo (Sem sucesso, Cancelado, Pago), a "Data da última mudança de status". Caso aberto ou
+  finalizado sem data: o da recepção.
+- **A Produtividade da RET** (`canalComCompetencia_`): o período, o período anterior dos cartões, os
+  gráficos e a lista do clique contam pelo dia da competência. A leitura do período passou a achar
+  também o caso recebido ANTES e finalizado DENTRO do período (as colunas da finalização vêm juntas
+  com a da data, Etapa 97). "Entradas por dia" põe o caso no dia em que ele conta.
+- **O gráfico dos 3 meses:** a retenção do mês anterior feita até o 3º dia útil entra no último dia
+  do mês anterior.
+- **O Chat** (`numerosDaRetencao_`): o acumulado é o do mês da competência daquela retenção; a linha
+  nova "📅 Conta em novembro (recebido 27/11, retido 02/12)" diz qual (só dia e mês: nada do
+  cliente). O "X/6" conta as retenções de hoje de qualquer mês.
+- **Configurações › Canais de trabalho › RET:** o bloco **Em que mês o caso conta (3º dia útil)**,
+  com o 3º dia útil deste mês e do próximo, os feriados nacionais do ano e as **datas extras**
+  (`salvarFeriadosExtras`; data que não existe é recusada).
+- **Fica como estava:** a Mesa, o VG, o Trabalho, o prazo (SLA) da Mesa e o **Exportar relatório**
+  da Produtividade, que não fez parte do pedido.
+
+**Velocidade:** no simulador, com uma RET do tamanho da do PO, a Produtividade continua com **7 idas**
+à BASE_RET — as colunas da finalização vieram junto com a da data. Na planilha do PO, se essas
+colunas estiverem longe da data de recepção, pode haver uma ida a mais (~1 s). O Chat lê o mesmo de
+antes, com uma janela de alguns dias a mais.
+
+**Testes:** `testes-198.js` (novo), 14 testes — o 3º dia útil (dezembro e janeiro, Finados, Sexta-feira
+Santa, Carnaval, Corpus Christi, data extra), as datas extras, o exemplo do PO na Produtividade (mês,
+período cortado, "Entradas por dia" e o clique), a Mesa sem a regra, o gráfico dos 3 meses, o Chat no
+2º dia útil (novembro e dezembro no mesmo dia, com o "X/6" contando os dois) e depois do 3º dia útil,
+e Configurações. O Chat e o gráfico rodam com o relógio parado no dia do exemplo.
+**Quebras de propósito:** a finalização nunca mudar o mês → 5 falham; sem feriados → 3; sem Carnaval
+e Corpus Christi → 3; sem ler os finalizados no período → 3; o gráfico sem o último dia → 1; o Chat
+somando os dois meses → 2; o "X/6" só do mês da competência → 1.
+**Testes antigos ajustados à regra nova:** o do gráfico dos 3 meses (`testes-retido-acumulado.js`)
+montava os casos recebidos no dia 5 de três meses atrás, e as retenções do dia 1 do mês seguinte
+caíam até o 3º dia útil — pela regra do PO, contam no mês da recepção. A recepção foi para quatro
+meses atrás (o teste continua provando a "Data reteve"), e o período deste mês passou a ter os três
+casos finalizados nele. O do calendário que saiu (`testes-sem-minha-performance.js`) continua
+cobrando o motor antigo e a aba FERIADOS fora; só a conta da Páscoa voltou, com um único uso. No
+navegador, um teste novo: o bloco em Configurações, a data que não existe recusada, as datas
+gravadas na CONFIG e a Mesa sem o bloco. Suíte 2000/2000; ponta a ponta 62/62; responsividade (96 combinações) e varredura
+de cliques com a base suja sem problema.
+
+**Versão:** 1.98. O Excel marca com ◆ o que mudou desde a 1.97.
+
+---
+
 ## O que ainda está em aberto
 
 | Assunto | Situação |

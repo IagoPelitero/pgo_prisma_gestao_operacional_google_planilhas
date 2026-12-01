@@ -1172,7 +1172,9 @@ para os três meses de uma vez; a tabela embaixo dá o número de cada mês até
 de hoje.
 
 Não segue o período de cima: o período é pela data de entrada do caso, e este
-gráfico é pela data em que ele reteve. Os filtros de lista valem — escolher um
+gráfico é pela data em que ele reteve. Na RET (Etapa 98), a retenção de um caso
+recebido no mês anterior, feita até o 3º dia útil, entra no **último dia** do mês
+anterior (ver "Em que mês o caso da RET conta"). Os filtros de lista valem — escolher um
 analista mostra a curva dele. Conta o caso que **está** Retido: o que reteve e
 depois mudou de status sai da soma.
 
@@ -1812,6 +1814,7 @@ equipe, no layout da calculadora que a equipe usava (Etapa 96):
 
 ```
 ✅ Nova retenção — RET · Eli reteve R$ 1.250,00 · Canal de origem: URA
+📅 Conta em novembro (recebido 27/11, retido 02/12)
 
 Novembro: R$ 616.397,66
 Meta: R$ 1.400.000,00
@@ -1826,12 +1829,19 @@ Kathe — 0/6
 **As contas são as da Produtividade:**
 
 - **O mês (acumulado da equipe):** a soma do "valor do prêmio retido" dos casos que **estão**
-  Retido, pela "Data reteve", do dia 1 até hoje — a mesma conta do gráfico do retido acumulado.
+  Retido e que **contam naquele mês** (ver "Em que mês o caso da RET conta", abaixo). A linha 📅
+  diz em que mês a retenção entrou, com o dia em que o caso foi recebido e o dia em que foi retido
+  (só o dia e o mês: nada do cliente). Nos 3 primeiros dias úteis do mês, a retenção de um caso
+  recebido no mês anterior soma no mês anterior, e a de um caso recebido no mês novo, no mês novo:
+  as duas somas não se misturam.
 - **Quanto falta:** a meta do mês menos o acumulado. Passou da meta: "Meta de novembro batida!".
 - **A lista:** os analistas **da RET disponíveis hoje** — ativos no cadastro de Usuários, com o canal
   RET, sem férias nem afastamento (a mesma regra da divisão de casos na Importação), em ordem
-  alfabética. Cada um com as retenções de hoje ("Data reteve" de hoje) sobre a meta do dia. Zera
-  sozinho na virada do dia. Bateu a meta: 🎯.
+  alfabética. Cada um com as retenções de hoje ("Data reteve" de hoje) sobre a meta do dia — de
+  qualquer mês: é a produção do dia (decisão do PO, Etapa 98). Zera sozinho na virada do dia.
+  Bateu a meta: 🎯.
+- **A meta do mês é um valor só** (decisão do PO, Etapa 98): troque-a depois do 3º dia útil. Até
+  lá, as retenções dos dois meses comparam com o valor que estiver salvo.
 
 **Quando posta:**
 
@@ -1876,6 +1886,44 @@ bloqueou: é com a TI.
 **A primeira vez, depois de colar a 1.95:** o Prisma passa a falar com um serviço de fora (o Chat).
 Ao rodar `atualizarPGO()` no editor, o Google pede uma autorização nova ("Conectar a um serviço
 externo"): aceite. Como o aplicativo roda "como você", só você autoriza; a equipe não vê nada.
+
+## Em que mês o caso da RET conta (Etapa 98)
+
+A regra da operação, palavra do PO: *"o protocolo foi recebido em novembro mas foi retido até o
+terceiro dia útil de dezembro: consideramos a retenção no mês de novembro. Se o protocolo consta
+recebido em dezembro e finalizado durante esse período, ele é um caso de dezembro."*
+
+| Recebido | Finalizado | Conta em |
+|---|---|---|
+| 27/11 | 01/12 (até o 3º dia útil) | **novembro** |
+| 01/12 | 01/12 | **dezembro** |
+| 10/11 | 15/12 (depois do 3º dia útil) | **dezembro**, no dia 15/12 |
+| 05/11 | ainda aberto | **novembro**, como sempre |
+
+- **Só a RET.** A Mesa e o VG contam pela data de entrada, como antes.
+- **Os cinco desfechos:** Retido ("Data reteve"), Não retido ("Data não reteve"), e Sem sucesso de
+  contato, Cancelado e Pago, que não têm coluna própria — para eles vale a "Data da última mudança
+  de status". Finalizado sem data (um caso importado já finalizado, por exemplo) fica no mês em que
+  foi recebido.
+- **Dia útil:** segunda a sexta, sem os **feriados nacionais** — o Prisma os calcula sozinho, os
+  fixos e os que mudam com a Páscoa (Sexta-feira Santa, Carnaval segunda e terça e Corpus Christi,
+  que a operação não trabalha) — e sem as **datas extras** de Configurações.
+- **Onde vale:** na mensagem do Chat e na Produtividade RECC — os cartões, os gráficos e a lista
+  que abre ao clicar num gráfico. Num período que não é um mês inteiro ("de 01/12 até 07/12"), o
+  caso entra no **dia em que conta**: o da recepção, se finalizado até o 3º dia útil do mês
+  seguinte; senão, o da finalização. O gráfico **"Entradas por dia"** põe o caso nesse mesmo dia.
+- **O gráfico "Valor retido acumulado: os últimos 3 meses"** segue a "Data reteve"; a retenção de
+  um caso do mês anterior feita até o 3º dia útil entra no **último dia** do mês anterior.
+- **Consequência:** quando um caso antigo é finalizado depois do prazo, ele sai do mês em que foi
+  recebido e vai para o mês da finalização — os números de um mês fechado podem mudar um pouco.
+- **O "Exportar relatório"** da Produtividade continua pela data de recepção (não fez parte do
+  pedido).
+
+**As datas extras:** em **Configurações › Canais de trabalho › RET**, no bloco **Em que mês o caso
+conta (3º dia útil)**. O bloco mostra o 3º dia útil deste mês e do próximo e a lista dos feriados
+nacionais do ano. Digite as datas extras (feriado da cidade, ponte), uma por linha, no formato
+dd/mm/aaaa, e clique **Salvar datas extras**. Data que não existe (31/02) é recusada. Elas ficam na
+chave `RETENCAO.FERIADOS_EXTRAS` da aba CONFIG.
 
 ## A Agenda da Mesa: reuniões com corretores
 
