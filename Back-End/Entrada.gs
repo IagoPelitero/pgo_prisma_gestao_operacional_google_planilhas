@@ -235,8 +235,8 @@ function montarPacoteDePartida_(quem) {
  * o que mudou em Evolucao/05-progresso.md.
  */
 const RECC_VERSAO = {
-  numero: '1.97',
-  data: '27/11/2026'
+  numero: '1.98',
+  data: '01/12/2026'
 };
 
 // ============================================================================

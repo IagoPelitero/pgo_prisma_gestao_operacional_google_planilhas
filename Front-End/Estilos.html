@@ -2140,6 +2140,16 @@ body.com-casca.menu-encolhido .dialogo { padding-left: calc(var(--lateral-encolh
 }
 .config-bloco-chat legend { padding: 0 6px; font-weight: 700; font-size: 14px; color: var(--texto); }
 .config-bloco-chat .config-acoes { flex-wrap: wrap; }
+/* Em que mês o caso conta (Etapa 98): as datas extras e os feriados nacionais. */
+.config-bloco-competencia textarea {
+  border: 1px solid var(--linha); border-radius: var(--raio-pequeno);
+  background: var(--superficie); color: var(--texto);
+  padding: 8px 10px; font: inherit; font-size: 13.5px; width: 100%; min-height: 64px; resize: vertical;
+}
+.config-bloco-competencia textarea:focus { border-color: var(--destaque); }
+.competencia-nacionais { margin: 2px 0 10px; font-size: 13px; color: var(--suave); }
+.competencia-nacionais summary { cursor: pointer; color: var(--texto); font-weight: 600; }
+.competencia-nacionais ul { margin: 6px 0 0; padding-left: 18px; columns: 2 220px; }
 .chat-conversa { margin: 2px 0 6px; }
 .chat-conversa .config-explica { margin: 0 0 4px; }
 .chat-endereco {

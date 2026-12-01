@@ -9,7 +9,7 @@
 
        node Evolucao/Testes/gerar-pacote.js
 
-   Gerado em 2026-11-27 20:54
+   Gerado em 2026-12-01 14:04
    ========================================================================== */
 
 
@@ -6730,14 +6730,24 @@ function numerosDaRetencao_(canal, caso, retido, quemSalvou) {
   var colunaDoAnalista = colunaDoResponsavel_(estrutura);
 
   var hoje = formatarData_(new Date(), 'yyyy-MM-dd');
-  var mes = hoje.slice(0, 7);
+
+  var daCompetencia = canalComCompetencia_(canal);
+  var diaDoCaso = daCompetencia.competencia ? diaQueConta_(caso, daCompetencia) : '';
+  var mes = (diaDoCaso || hoje).slice(0, 7);
+  var ate = daCompetencia.competencia ? terceiroDiaUtilDoMesSeguinte_(mes, daCompetencia.competencia) : '';
   var linhas = [];
   lerColunaInteira_(canal.aba, colunaDaData).forEach(function (valor, i) {
     var data = converterParaData_(valor);
-    if (data && formatarData_(data, 'yyyy-MM-dd').slice(0, 7) === mes) linhas.push(i + 2);
+    if (!data) return;
+    var dela = formatarData_(data, 'yyyy-MM-dd');
+    if (ate ? dela >= mes + '-01' && dela <= ate : dela.slice(0, 7) === mes) linhas.push(i + 2);
   });
-  var doMes = semExcluidasNemVazias_(estrutura, lerLinhasEspecificas_(canal.aba, linhas))
+  var lidos = semExcluidasNemVazias_(estrutura, lerLinhasEspecificas_(canal.aba, linhas))
     .filter(function (registro) { return normalizarParaComparar_(registro[canal.colunaDoStatus]) === retido.chave; });
+
+  var doMes = ate ? lidos.filter(function (registro) {
+    return (diaQueConta_(registro, daCompetencia) || '').slice(0, 7) === mes;
+  }) : lidos;
 
   var analista = String((colunaDoAnalista && caso[colunaDoAnalista]) || quemSalvou || '').trim();
   var acumulado = 0;
@@ -6746,6 +6756,8 @@ function numerosDaRetencao_(canal, caso, retido, quemSalvou) {
   doMes.forEach(function (registro) {
     var valor = colunaDoValor ? converterParaNumero_(registro[colunaDoValor]) : '';
     acumulado += valor === '' ? 0 : valor;
+  });
+  lidos.forEach(function (registro) {
     var data = converterParaData_(registro[colunaDaData]);
     if (!data || formatarData_(data, 'yyyy-MM-dd') !== hoje) return;
     var dele = normalizarParaComparar_(colunaDoAnalista ? String(registro[colunaDoAnalista] || '').trim() : '');
@@ -6765,9 +6777,14 @@ function numerosDaRetencao_(canal, caso, retido, quemSalvou) {
     if (posicao >= 0) origem = String(caso[estrutura.cabecalhos[posicao]] || '').trim();
   });
 
+  var recebido = daCompetencia.competencia ? diaDoCaso_(caso[canal.colunaDaData]) : '';
+  var reteve = diaDoCaso_(caso[colunaDaData]) || hoje;
+  var diaEMes = function (texto) { return texto ? texto.slice(8, 10) + '/' + texto.slice(5, 7) : ''; };
+
   return { analista: analista, valorDoCaso: doCaso === '' ? 0 : doCaso, origem: origem,
     hojeDoAnalista: hojeDoAnalista, acumulado: acumulado, equipe: equipe,
-    nomeDoMes: RECC_NOMES_DOS_MESES[Number(mes.slice(5, 7)) - 1] };
+    nomeDoMes: RECC_NOMES_DOS_MESES[Number(mes.slice(5, 7)) - 1],
+    recebidoEm: diaEMes(recebido), retidoEm: recebido ? diaEMes(reteve) : '' };
 }
 
 function analistasDaRetencao_(canal) {
@@ -6783,7 +6800,12 @@ function textoDoAvisoDeRetencao_(canal, numeros, config) {
   var Mes = mes.charAt(0).toUpperCase() + mes.slice(1);
   var linhas = ['✅ *Nova retenção — ' + canal.nome + '* · *' + (numeros.analista || 'Alguém da equipe')
     + '* reteve ' + reaisNoChat_(numeros.valorDoCaso)
-    + (numeros.origem ? ' · Canal de origem: ' + numeros.origem : ''), ''];
+    + (numeros.origem ? ' · Canal de origem: ' + numeros.origem : '')];
+
+  if (numeros.recebidoEm) {
+    linhas.push('📅 Conta em ' + mes + ' (recebido ' + numeros.recebidoEm + ', retido ' + numeros.retidoEm + ')');
+  }
+  linhas.push('');
   linhas.push('*' + Mes + ':* ' + reaisNoChat_(numeros.acumulado));
   if (config.metaDoMes > 0) {
     var falta = config.metaDoMes - numeros.acumulado;
@@ -8064,9 +8086,58 @@ function listarCanaisConfiguraveis() {
         colunasDaBase: colunas,
         situacoes: situacoes,
 
-        avisoNoChat: avisoNoChatParaATela_(canal)
+        avisoNoChat: avisoNoChatParaATela_(canal),
+
+        competencia: competenciaParaATela_(canal)
       };
     });
+}
+
+function competenciaParaATela_(linha) {
+  try {
+    if (!ehCanalComCompetencia_({ aba: String(linha.Aba) })) return null;
+    var competencia = { terceiros: {}, feriados: {}, extras: null };
+    var hoje = formatarData_(new Date(), 'yyyy-MM-dd');
+    var ano = Number(hoje.slice(0, 4));
+    var mes = Number(hoje.slice(5, 7));
+    var mesAnterior = mes === 1 ? (ano - 1) + '-12' : ano + '-' + ('0' + (mes - 1)).slice(-2);
+    var nacionais = feriadosNacionais_(ano);
+    return {
+      ano: ano,
+      nacionais: Object.keys(nacionais).sort().map(function (dia) {
+        return { data: diaParaLer_(dia), nome: nacionais[dia] };
+      }),
+      feriadosExtras: Object.keys(feriadosExtras_()).sort().map(diaParaLer_).join('\n'),
+      desteMes: diaParaLer_(terceiroDiaUtilDoMesSeguinte_(mesAnterior, competencia)),
+      doProximo: diaParaLer_(terceiroDiaUtilDoMesSeguinte_(hoje.slice(0, 7), competencia))
+    };
+  } catch (semCompetencia) {
+    return null;
+  }
+}
+
+function diaParaLer_(dia) {
+  return dia.slice(8, 10) + '/' + dia.slice(5, 7) + '/' + dia.slice(0, 4);
+}
+
+function salvarFeriadosExtras(texto) {
+  exigirPermissao_(RECC_ACOES.CONFIGURAR);
+  var datas = [];
+  String(texto || '').split(/[\s;,]+/).forEach(function (pedaco) {
+    var limpo = String(pedaco).trim();
+    if (!limpo) return;
+    var partes = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(limpo);
+    var dia = partes ? textoDoDia_(Number(partes[3]), Number(partes[2]), Number(partes[1])) : '';
+    var escrita = partes ? ('0' + partes[1]).slice(-2) + '/' + ('0' + partes[2]).slice(-2) + '/' + partes[3] : '';
+    if (!partes || diaParaLer_(dia) !== escrita) {
+      throw new Error('A data "' + limpo + '" não vale. Use dd/mm/aaaa, uma por linha (ex.: 25/01/2027).');
+    }
+    if (datas.indexOf(dia) < 0) datas.push(dia);
+  });
+  datas.sort();
+  gravarConfiguracao_(RECC_CHAVE_DOS_FERIADOS_EXTRAS, datas.map(diaParaLer_).join('; '));
+  registrarAuditoria_('retencao.feriados', 'CONFIG', '', datas.length + ' datas extras');
+  return competenciaParaATela_({ Aba: 'BASE_RET' });
 }
 
 function salvarCanal(dados) {
@@ -10271,8 +10342,8 @@ function montarPacoteDePartida_(quem) {
 }
 
 const RECC_VERSAO = {
-  numero: '1.97',
-  data: '27/11/2026'
+  numero: '1.98',
+  data: '01/12/2026'
 };
 
 const RECC_TEMAS = ['padrao', 'rosa', 'dark', 'brasil'];
@@ -11517,11 +11588,136 @@ function entreDuasDatas_(registros, canal, inicio, fim, guardarSemData) {
   var ate = formatarData_(fim, 'yyyy-MM-dd');
 
   return registros.filter(function (registro) {
-    var data = converterParaData_(registro[canal.colunaDaData]);
-    if (!data) return guardarSemData === true;
-    var dela = formatarData_(data, 'yyyy-MM-dd');
+
+    var dela = canal.competencia ? diaQueConta_(registro, canal) : '';
+    if (!canal.competencia) {
+      var data = converterParaData_(registro[canal.colunaDaData]);
+      dela = data ? formatarData_(data, 'yyyy-MM-dd') : '';
+    }
+    if (!dela) return guardarSemData === true;
     return dela >= de && dela <= ate;
   });
+}
+
+var RECC_CHAVE_DOS_FERIADOS_EXTRAS = 'RETENCAO.FERIADOS_EXTRAS';
+var RECC_DIAS_UTEIS_DA_VIRADA = 3;
+
+function ehCanalComCompetencia_(canal) {
+  return !!canal && normalizarParaComparar_(canal.aba) === normalizarParaComparar_('BASE_RET');
+}
+
+function canalComCompetencia_(canal) {
+  if (!ehCanalComCompetencia_(canal) || !canal.colunaDaData || !canal.colunaDoStatus) return canal;
+  var copia = {};
+  Object.keys(canal).forEach(function (chave) { copia[chave] = canal[chave]; });
+  var estrutura = estruturaDaAba_(canal.aba);
+  var mudanca = posicaoDaColuna_(estrutura, RECC_COLUNA_QUANDO_MUDOU_O_STATUS);
+  copia.competencia = {
+    situacoes: situacoesPorChave_(canal),
+    colunaDaMudanca: mudanca >= 0 ? estrutura.cabecalhos[mudanca] : '',
+    terceiros: {}, feriados: {}, extras: null
+  };
+  return copia;
+}
+
+function textoDoDia_(ano, mes, dia) {
+  var data = new Date(Date.UTC(ano, mes - 1, dia));
+  return data.getUTCFullYear() + '-' + ('0' + (data.getUTCMonth() + 1)).slice(-2)
+    + '-' + ('0' + data.getUTCDate()).slice(-2);
+}
+
+function domingoDePascoa_(ano) {
+  var a = ano % 19;
+  var b = Math.floor(ano / 100);
+  var c = ano % 100;
+  var d = Math.floor(b / 4);
+  var e = b % 4;
+  var f = Math.floor((b + 8) / 25);
+  var g = Math.floor((b - f + 1) / 3);
+  var h = (19 * a + b - d - g + 15) % 30;
+  var i = Math.floor(c / 4);
+  var k = c % 4;
+  var l = (32 + 2 * e + 2 * i - h - k) % 7;
+  var m = Math.floor((a + 11 * h + 22 * l) / 451);
+  return { mes: Math.floor((h + l - 7 * m + 114) / 31), dia: ((h + l - 7 * m + 114) % 31) + 1 };
+}
+
+function feriadosNacionais_(ano) {
+  var feriados = {};
+  [['01-01', 'Confraternização Universal'], ['04-21', 'Tiradentes'], ['05-01', 'Dia do Trabalho'],
+    ['09-07', 'Independência do Brasil'], ['10-12', 'Nossa Senhora Aparecida'], ['11-02', 'Finados'],
+    ['11-15', 'Proclamação da República'], ['11-20', 'Dia Nacional de Zumbi e da Consciência Negra'],
+    ['12-25', 'Natal']].forEach(function (par) { feriados[ano + '-' + par[0]] = par[1]; });
+  var pascoa = domingoDePascoa_(ano);
+  [[-48, 'Carnaval (segunda-feira)'], [-47, 'Carnaval (terça-feira)'], [-2, 'Sexta-feira Santa'],
+    [60, 'Corpus Christi']].forEach(function (par) {
+    feriados[textoDoDia_(ano, pascoa.mes, pascoa.dia + par[0])] = par[1];
+  });
+  return feriados;
+}
+
+function feriadosExtras_() {
+  var extras = {};
+  String(valorDaConfiguracao_(RECC_CHAVE_DOS_FERIADOS_EXTRAS, '') || '').split(/[\s;,]+/)
+    .forEach(function (pedaco) {
+      var partes = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(pedaco).trim());
+      if (partes) extras[textoDoDia_(Number(partes[3]), Number(partes[2]), Number(partes[1]))] = true;
+    });
+  return extras;
+}
+
+function feriadosDoAno_(ano, competencia) {
+  if (competencia.feriados[ano]) return competencia.feriados[ano];
+  if (!competencia.extras) competencia.extras = feriadosExtras_();
+  var feriados = feriadosNacionais_(ano);
+  Object.keys(competencia.extras).forEach(function (dia) {
+    if (dia.slice(0, 4) === String(ano)) feriados[dia] = 'Data extra';
+  });
+  competencia.feriados[ano] = feriados;
+  return feriados;
+}
+
+function terceiroDiaUtilDoMesSeguinte_(anoMes, competencia) {
+  if (competencia.terceiros[anoMes]) return competencia.terceiros[anoMes];
+  var ano = Number(anoMes.slice(0, 4));
+  var mes = Number(anoMes.slice(5, 7)) + 1;
+  if (mes > 12) { mes = 1; ano++; }
+  var feriados = feriadosDoAno_(ano, competencia);
+  var uteis = 0;
+  var dia = 0;
+  var texto = '';
+  while (uteis < RECC_DIAS_UTEIS_DA_VIRADA) {
+    dia++;
+    texto = textoDoDia_(ano, mes, dia);
+    var semana = new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay();
+    if (semana !== 0 && semana !== 6 && !feriados[texto]) uteis++;
+  }
+  competencia.terceiros[anoMes] = texto;
+  return texto;
+}
+
+function diaQueConta_(registro, canal) {
+  var recebido = diaDoCaso_(registro[canal.colunaDaData]);
+  if (!recebido || !canal.competencia) return recebido;
+  var situacao = canal.competencia.situacoes[normalizarParaComparar_(registro[canal.colunaDoStatus])];
+  if (!situacao || !situacao.final) return recebido;
+  var coluna = situacao.colunaDeCarimbo || canal.competencia.colunaDaMudanca;
+  var finalizado = coluna ? diaDoCaso_(registro[coluna]) : '';
+  if (!finalizado) return recebido;
+  return finalizado > terceiroDiaUtilDoMesSeguinte_(recebido.slice(0, 7), canal.competencia)
+    ? finalizado : recebido;
+}
+
+function colunasDaFinalizacaoDaCompetencia_(canal) {
+  var estrutura = estruturaDaAba_(canal.aba);
+  var colunas = [];
+  Object.keys(canal.competencia.situacoes).forEach(function (chave) {
+    var situacao = canal.competencia.situacoes[chave];
+    if (!situacao.final) return;
+    var coluna = situacao.colunaDeCarimbo || canal.competencia.colunaDaMudanca;
+    if (coluna && posicaoDaColuna_(estrutura, coluna) >= 0 && colunas.indexOf(coluna) < 0) colunas.push(coluna);
+  });
+  return colunas;
 }
 
 const RECC_PEDACOS_DO_PERIODO_NO_MAXIMO = 20;
@@ -11546,12 +11742,39 @@ function registrosDosPeriodos_(canal, periodos) {
   };
   var doPrimeiro = [];
   var dosOutros = [];
+
+  var daFinalizacao = canal.competencia ? colunasDaFinalizacaoDaCompetencia_(canal) : [];
+  if (daFinalizacao.length) lerColunasJuntas_(canal.aba, [estrutura.cabecalhos[posicao]].concat(daFinalizacao));
   lerColunaInteira_(canal.aba, estrutura.cabecalhos[posicao]).forEach(function (valor, i) {
     var data = converterParaData_(valor);
     var dela = data ? formatarData_(data, 'yyyy-MM-dd') : '';
     if (dele(limites[0], dela)) doPrimeiro.push(i + 2);
     else if (limites.slice(1).some(function (limite) { return dele(limite, dela); })) dosOutros.push(i + 2);
   });
+  if (daFinalizacao.length) {
+    var noPrimeiro = {};
+    doPrimeiro.forEach(function (linha) { noPrimeiro[linha] = true; });
+    var nosOutros = {};
+    dosOutros.forEach(function (linha) { nosOutros[linha] = true; });
+    daFinalizacao.forEach(function (coluna) {
+      lerColunaInteira_(canal.aba, coluna).forEach(function (valor, i) {
+        var linha = i + 2;
+        if (noPrimeiro[linha]) return;
+        var data = converterParaData_(valor);
+        if (!data) return;
+        var dela = formatarData_(data, 'yyyy-MM-dd');
+        if (dela >= limites[0].de && dela <= limites[0].ate) {
+          noPrimeiro[linha] = true;
+          delete nosOutros[linha];
+        } else if (limites.slice(1).some(function (limite) { return dela >= limite.de && dela <= limite.ate; })) {
+          nosOutros[linha] = true;
+        }
+      });
+    });
+    var emOrdem = function (uma, outra) { return uma - outra; };
+    doPrimeiro = Object.keys(noPrimeiro).map(Number).sort(emOrdem);
+    dosOutros = Object.keys(nosOutros).map(Number).sort(emOrdem);
+  }
 
   var teto = linhasQueOPainelOlha_();
   var truncada = doPrimeiro.length + dosOutros.length > teto;
@@ -13298,15 +13521,24 @@ function retidoAcumuladoNosTresMeses_(canal, quem, disponiveis, filtros) {
     semExcluidasNemVazias_(estrutura, lerLinhasEspecificas_(canal.aba, linhas)), canal, quem),
     disponiveis, filtros || {});
 
+  var canalDaCompetencia = canalComCompetencia_(canal);
   casos.forEach(function (caso) {
     if (normalizarParaComparar_(caso[canal.colunaDoStatus]) !== retido.chave) return;
     var data = converterParaData_(caso[colunaDaData]);
 
     var escrita = data ? formatarData_(data, 'yyyy-MM-dd') : '';
     var mes = porChave[escrita.slice(0, 7)];
+    var dia = Number(escrita.slice(8, 10));
+
+    if (escrita && canalDaCompetencia.competencia) {
+      var conta = diaQueConta_(caso, canalDaCompetencia);
+      if (conta && conta.slice(0, 7) < escrita.slice(0, 7)) {
+        mes = porChave[conta.slice(0, 7)];
+        if (mes) dia = mes.ultimoDia;
+      }
+    }
     var valor = converterParaNumero_(caso[colunaDoValor]);
     if (!mes || valor === '' || valor === null || isNaN(valor)) return;
-    var dia = Number(escrita.slice(8, 10));
     if (dia > mes.ultimoDia) return;
     mes.porDia[dia] = (mes.porDia[dia] || 0) + Number(valor);
     mes.casos++;
@@ -13608,25 +13840,26 @@ function produtividadeDaEquipeSemRelogio_(idDoCanal, filtros, periodoPedido) {
 
   var guardarSemData = guardaOsSemData_(periodo);
 
-  var lido = registrosDosPeriodos_(canal, [
+  var canalDoPeriodo = canalComCompetencia_(canal);
+  var lido = registrosDosPeriodos_(canalDoPeriodo, [
     { de: periodo.de, ate: periodo.ate, guardarSemData: guardarSemData },
     { de: antes.de, ate: antes.ate }]);
   var recentes = lido.registros;
   var truncada = lido.truncada;
 
   var noPeriodo = alcanceDaProdutividade_(
-    entreDuasDatas_(recentes, canal, periodo.de, periodo.ate, guardarSemData),
+    entreDuasDatas_(recentes, canalDoPeriodo, periodo.de, periodo.ate, guardarSemData),
     canal, quem);
 
   var anterior = alcanceDaProdutividade_(
-    entreDuasDatas_(recentes, canal, antes.de, antes.ate, false), canal, quem);
+    entreDuasDatas_(recentes, canalDoPeriodo, antes.de, antes.ate, false), canal, quem);
 
   var disponiveis = filtrosDoCanal_(canal, quem);
   var casos = aplicarFiltros_(noPeriodo, disponiveis, filtros || {});
   var casosDeAntes = aplicarFiltros_(anterior, disponiveis, filtros || {});
 
   var componentes = componentesDoCanal_(canal).map(function (componente) {
-    return calcularComponente_(componente, casos, canal);
+    return calcularComponente_(componente, casos, canalDoPeriodo);
   });
   var colunasDosPremios = colunasDosPremios_(canal);
   var cartoes = contarCartoes_(casos, casosDeAntes, canal, 'produtividade');
@@ -13947,7 +14180,9 @@ function chaveDoCasoNoGrafico_(caso, componente, canal, ehTempo) {
   var dimensao = normalizarParaComparar_(componente.dimensao);
   var chave;
   if (ehTempo) {
-    chave = diaDoCaso_(caso[componente.dimensao]);
+
+    chave = canal.competencia && dimensao === normalizarParaComparar_(canal.colunaDaData)
+      ? diaQueConta_(caso, canal) : diaDoCaso_(caso[componente.dimensao]);
     if (chave === '' && dimensao === normalizarParaComparar_(RECC_COLUNA_DATA_DA_IMPORTACAO)) {
       chave = (canal.colunaDaData ? diaDoCaso_(caso[canal.colunaDaData]) : '')
         || diaDoCaso_(caso[RECC_COLUNA_DATA_DA_PRIMEIRA_MUDANCA_DE_STATUS]);
@@ -14002,11 +14237,13 @@ function detalharComponenteSemRelogio_(idDoCanal, idDoComponente, chaveDoPonto, 
   }
 
   var periodo = resolverPeriodo_(periodoPedido);
-  var recentes = registrosDosPeriodos_(canal, [{ de: periodo.de, ate: periodo.ate,
+
+  var canalDoPeriodo = canalComCompetencia_(canal);
+  var recentes = registrosDosPeriodos_(canalDoPeriodo, [{ de: periodo.de, ate: periodo.ate,
     guardarSemData: guardaOsSemData_(periodo) }]).registros;
 
   var meus = alcanceDaProdutividade_(
-    entreDuasDatas_(recentes, canal, periodo.de, periodo.ate,
+    entreDuasDatas_(recentes, canalDoPeriodo, periodo.de, periodo.ate,
       guardaOsSemData_(periodo)),
     canal, quem);
   var casos = aplicarFiltros_(meus, filtrosDoCanal_(canal, quem), filtros || {});
@@ -14019,7 +14256,7 @@ function detalharComponenteSemRelogio_(idDoCanal, idDoComponente, chaveDoPonto, 
   var procurado = String(chaveDoPonto || '');
 
   var escolhidos = casos.filter(function (caso) {
-    var valor = chaveDoCasoNoGrafico_(caso, componente, canal, ehTempo);
+    var valor = chaveDoCasoNoGrafico_(caso, componente, canalDoPeriodo, ehTempo);
     return normalizarParaComparar_(valor) === normalizarParaComparar_(procurado);
   });
 

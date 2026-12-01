@@ -145,6 +145,13 @@ function pontePreparada(respostas) {
     + '      salvarWebhookDoChat: function (canal, endereco) { responder({ configurado: !!endereco }); },\n'
     + '      testarAvisoNoChat: function () { responder({ ok: true }); },\n'
     + '      salvarAvisoDoChat: function () { responder(true); },\n'
+    // As datas extras da RET (Etapa 98): a prévia devolve o bloco como veio.
+    + '      salvarFeriadosExtras: function (texto) {\n'
+    + '        var ret = (respostas.configuracoes.canais || []).filter(function (c) { return c.competencia; })[0];\n'
+    + '        var bloco = ret ? JSON.parse(JSON.stringify(ret.competencia)) : { nacionais: [], desteMes: "", doProximo: "" };\n'
+    + '        bloco.feriadosExtras = String(texto || "").trim();\n'
+    + '        responder(bloco);\n'
+    + '      },\n'
     + '      formularioDoCanal: function (idDoCanal) {\n'
     + '        responder(respostas.formularios[idDoCanal]);\n'
     + '      },\n'

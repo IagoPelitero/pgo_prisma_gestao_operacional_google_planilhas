@@ -5117,14 +5117,28 @@ function numerosDaRetencao_(canal, caso, retido, quemSalvou) {
   var colunaDoAnalista = colunaDoResponsavel_(estrutura);
 
   var hoje = formatarData_(new Date(), 'yyyy-MM-dd');
-  var mes = hoje.slice(0, 7);
+  // A COMPETÊNCIA (Etapa 98): o mês da retenção é o da recepção do caso quando
+  // ele foi retido até o 3º dia útil do mês seguinte. O acumulado é o DESSE mês;
+  // as retenções que entram nele têm a "Data reteve" do dia 1 até aquele 3º dia
+  // útil. Fora da RET, o mês da "Data reteve", como antes.
+  var daCompetencia = canalComCompetencia_(canal);
+  var diaDoCaso = daCompetencia.competencia ? diaQueConta_(caso, daCompetencia) : '';
+  var mes = (diaDoCaso || hoje).slice(0, 7);
+  var ate = daCompetencia.competencia ? terceiroDiaUtilDoMesSeguinte_(mes, daCompetencia.competencia) : '';
   var linhas = [];
   lerColunaInteira_(canal.aba, colunaDaData).forEach(function (valor, i) {
     var data = converterParaData_(valor);
-    if (data && formatarData_(data, 'yyyy-MM-dd').slice(0, 7) === mes) linhas.push(i + 2);
+    if (!data) return;
+    var dela = formatarData_(data, 'yyyy-MM-dd');
+    if (ate ? dela >= mes + '-01' && dela <= ate : dela.slice(0, 7) === mes) linhas.push(i + 2);
   });
-  var doMes = semExcluidasNemVazias_(estrutura, lerLinhasEspecificas_(canal.aba, linhas))
+  var lidos = semExcluidasNemVazias_(estrutura, lerLinhasEspecificas_(canal.aba, linhas))
     .filter(function (registro) { return normalizarParaComparar_(registro[canal.colunaDoStatus]) === retido.chave; });
+  // O acumulado: só as retenções do mês da competência. As de hoje (o "X/6")
+  // contam pelo dia em que reteve, de qualquer mês (decisão do PO).
+  var doMes = ate ? lidos.filter(function (registro) {
+    return (diaQueConta_(registro, daCompetencia) || '').slice(0, 7) === mes;
+  }) : lidos;
 
   var analista = String((colunaDoAnalista && caso[colunaDoAnalista]) || quemSalvou || '').trim();
   var acumulado = 0;
@@ -5133,6 +5147,8 @@ function numerosDaRetencao_(canal, caso, retido, quemSalvou) {
   doMes.forEach(function (registro) {
     var valor = colunaDoValor ? converterParaNumero_(registro[colunaDoValor]) : '';
     acumulado += valor === '' ? 0 : valor;
+  });
+  lidos.forEach(function (registro) {
     var data = converterParaData_(registro[colunaDaData]);
     if (!data || formatarData_(data, 'yyyy-MM-dd') !== hoje) return;
     var dele = normalizarParaComparar_(colunaDoAnalista ? String(registro[colunaDoAnalista] || '').trim() : '');
@@ -5154,9 +5170,15 @@ function numerosDaRetencao_(canal, caso, retido, quemSalvou) {
     if (posicao >= 0) origem = String(caso[estrutura.cabecalhos[posicao]] || '').trim();
   });
 
+  // As datas da linha "Conta em…" (Etapa 98): só o dia e o mês, nada do cliente.
+  var recebido = daCompetencia.competencia ? diaDoCaso_(caso[canal.colunaDaData]) : '';
+  var reteve = diaDoCaso_(caso[colunaDaData]) || hoje;
+  var diaEMes = function (texto) { return texto ? texto.slice(8, 10) + '/' + texto.slice(5, 7) : ''; };
+
   return { analista: analista, valorDoCaso: doCaso === '' ? 0 : doCaso, origem: origem,
     hojeDoAnalista: hojeDoAnalista, acumulado: acumulado, equipe: equipe,
-    nomeDoMes: RECC_NOMES_DOS_MESES[Number(mes.slice(5, 7)) - 1] };
+    nomeDoMes: RECC_NOMES_DOS_MESES[Number(mes.slice(5, 7)) - 1],
+    recebidoEm: diaEMes(recebido), retidoEm: recebido ? diaEMes(reteve) : '' };
 }
 
 /**
@@ -5183,7 +5205,12 @@ function textoDoAvisoDeRetencao_(canal, numeros, config) {
   var Mes = mes.charAt(0).toUpperCase() + mes.slice(1);
   var linhas = ['✅ *Nova retenção — ' + canal.nome + '* · *' + (numeros.analista || 'Alguém da equipe')
     + '* reteve ' + reaisNoChat_(numeros.valorDoCaso)
-    + (numeros.origem ? ' · Canal de origem: ' + numeros.origem : ''), ''];
+    + (numeros.origem ? ' · Canal de origem: ' + numeros.origem : '')];
+  // Em que mês a retenção conta (Etapa 98): o mesmo modelo, com o mês dito.
+  if (numeros.recebidoEm) {
+    linhas.push('📅 Conta em ' + mes + ' (recebido ' + numeros.recebidoEm + ', retido ' + numeros.retidoEm + ')');
+  }
+  linhas.push('');
   linhas.push('*' + Mes + ':* ' + reaisNoChat_(numeros.acumulado));
   if (config.metaDoMes > 0) {
     var falta = config.metaDoMes - numeros.acumulado;

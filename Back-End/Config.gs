@@ -1531,9 +1531,70 @@ function listarCanaisConfiguraveis() {
         situacoes: situacoes,
         // O aviso de retenção no Chat (Etapa 95). Só o canal que tem o status
         // Retido mostra a parte do Chat; o endereço não vem, só se existe.
-        avisoNoChat: avisoNoChatParaATela_(canal)
+        avisoNoChat: avisoNoChatParaATela_(canal),
+        // Em que mês o caso conta, só na RET (Etapa 98): as datas extras e os prazos.
+        competencia: competenciaParaATela_(canal)
       };
     });
+}
+
+/*
+ * A COMPETÊNCIA DA RET EM CONFIGURAÇÕES (Etapa 98). A regra mora em
+ * Indicadores.gs ("A COMPETÊNCIA DA RET"). Aqui: o que a tela mostra — os
+ * feriados nacionais do ano, que o Prisma calcula, o 3º dia útil deste mês e
+ * do próximo — e as DATAS EXTRAS (feriado da cidade, ponte), as únicas que o
+ * PO digita. Elas moram numa chave da CONFIG (decisão do PO: "a+b").
+ */
+function competenciaParaATela_(linha) {
+  try {
+    if (!ehCanalComCompetencia_({ aba: String(linha.Aba) })) return null;
+    var competencia = { terceiros: {}, feriados: {}, extras: null };
+    var hoje = formatarData_(new Date(), 'yyyy-MM-dd');
+    var ano = Number(hoje.slice(0, 4));
+    var mes = Number(hoje.slice(5, 7));
+    var mesAnterior = mes === 1 ? (ano - 1) + '-12' : ano + '-' + ('0' + (mes - 1)).slice(-2);
+    var nacionais = feriadosNacionais_(ano);
+    return {
+      ano: ano,
+      nacionais: Object.keys(nacionais).sort().map(function (dia) {
+        return { data: diaParaLer_(dia), nome: nacionais[dia] };
+      }),
+      feriadosExtras: Object.keys(feriadosExtras_()).sort().map(diaParaLer_).join('\n'),
+      desteMes: diaParaLer_(terceiroDiaUtilDoMesSeguinte_(mesAnterior, competencia)),
+      doProximo: diaParaLer_(terceiroDiaUtilDoMesSeguinte_(hoje.slice(0, 7), competencia))
+    };
+  } catch (semCompetencia) {
+    return null;
+  }
+}
+
+/** 'aaaa-mm-dd' → 'dd/mm/aaaa'. */
+function diaParaLer_(dia) {
+  return dia.slice(8, 10) + '/' + dia.slice(5, 7) + '/' + dia.slice(0, 4);
+}
+
+/**
+ * Configurações: grava as datas extras que não são dia útil, uma por linha, no
+ * formato dd/mm/aaaa. Data que não existe (31/02) é recusada, e não ajeitada.
+ */
+function salvarFeriadosExtras(texto) {
+  exigirPermissao_(RECC_ACOES.CONFIGURAR);
+  var datas = [];
+  String(texto || '').split(/[\s;,]+/).forEach(function (pedaco) {
+    var limpo = String(pedaco).trim();
+    if (!limpo) return;
+    var partes = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(limpo);
+    var dia = partes ? textoDoDia_(Number(partes[3]), Number(partes[2]), Number(partes[1])) : '';
+    var escrita = partes ? ('0' + partes[1]).slice(-2) + '/' + ('0' + partes[2]).slice(-2) + '/' + partes[3] : '';
+    if (!partes || diaParaLer_(dia) !== escrita) {
+      throw new Error('A data "' + limpo + '" não vale. Use dd/mm/aaaa, uma por linha (ex.: 25/01/2027).');
+    }
+    if (datas.indexOf(dia) < 0) datas.push(dia);
+  });
+  datas.sort();
+  gravarConfiguracao_(RECC_CHAVE_DOS_FERIADOS_EXTRAS, datas.map(diaParaLer_).join('; '));
+  registrarAuditoria_('retencao.feriados', 'CONFIG', '', datas.length + ' datas extras');
+  return competenciaParaATela_({ Aba: 'BASE_RET' });
 }
 
 /**

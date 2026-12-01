@@ -2575,6 +2575,39 @@ async function rodar() {
     igual(String(naPlanilha('BASE_RET').find((l) => String(l.__id) === String(idDoCaso)).status), 'Retido');
   });
 
+  await teste('Configurações › RET: o 3º dia útil, os feriados nacionais e as datas extras (Etapa 98)', async () => {
+    const idDaRet = vm.runInContext(`canaisVisiveis_().filter(function (c) { return c.aba === 'BASE_RET'; })[0].id`, contexto);
+    await pagina.setViewportSize({ width: 1366, height: 900 });
+    await pagina.click('[data-tela="configuracoes"]');
+    await pagina.waitForTimeout(600);
+    await pagina.click('[data-secao="canais"]');
+    await pagina.waitForSelector('#config-lista [data-canal="' + idDaRet + '"]', { timeout: 10000 });
+    await pagina.click('#config-lista [data-canal="' + idDaRet + '"]');
+    await pagina.waitForSelector('.config-bloco-competencia', { timeout: 10000 });
+    contem(await pagina.textContent('#competencia-prazos'), '3º dia útil deste mês:');
+    await pagina.click('.competencia-nacionais summary');
+    contem(await pagina.textContent('.competencia-nacionais'), 'Corpus Christi');
+
+    // Data que não existe: recusada, com o motivo.
+    await pagina.fill('#cfg-feriadosExtras', '31/02/2027');
+    await pagina.click('#competencia-salvar');
+    await pagina.waitForFunction(() => /não vale/.test(document.body.innerText), null, { timeout: 10000 });
+
+    // As certas: gravadas na CONFIG, em ordem.
+    await pagina.fill('#cfg-feriadosExtras', '25/01/2027\n2/12/2026');
+    await pagina.click('#competencia-salvar');
+    await pagina.waitForFunction(() => /Datas extras salvas/.test(document.body.innerText), null, { timeout: 10000 });
+    igual(await pagina.inputValue('#cfg-feriadosExtras'), '02/12/2026\n25/01/2027');
+    igual(vm.runInContext(`valorDaConfiguracao_('RETENCAO.FERIADOS_EXTRAS', '')`, contexto), '02/12/2026; 25/01/2027');
+    // A Mesa não tem o bloco.
+    const idDaMesa = vm.runInContext(`canaisVisiveis_().filter(function (c) { return c.aba === 'BASE_MESA'; })[0].id`, contexto);
+    await pagina.click('[data-secao="canais"]');
+    await pagina.waitForSelector('#config-lista [data-canal="' + idDaMesa + '"]', { timeout: 10000 });
+    await pagina.click('#config-lista [data-canal="' + idDaMesa + '"]');
+    await pagina.waitForSelector('#form-canal', { timeout: 10000 });
+    igual(await pagina.locator('.config-bloco-competencia').count(), 0, 'só na RET');
+  });
+
   await navegador.close();
   fs.rmSync(pasta, { recursive: true, force: true });
   if (process.env.PGO_GRAVAR_CHAMADAS) {

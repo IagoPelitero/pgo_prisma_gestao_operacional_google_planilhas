@@ -1725,6 +1725,16 @@ body.com-casca.menu-encolhido .dialogo { padding-left: calc(var(--lateral-encolh
 }
 .config-bloco-chat legend { padding: 0 6px; font-weight: 700; font-size: 14px; color: var(--texto); }
 .config-bloco-chat .config-acoes { flex-wrap: wrap; }
+
+.config-bloco-competencia textarea {
+  border: 1px solid var(--linha); border-radius: var(--raio-pequeno);
+  background: var(--superficie); color: var(--texto);
+  padding: 8px 10px; font: inherit; font-size: 13.5px; width: 100%; min-height: 64px; resize: vertical;
+}
+.config-bloco-competencia textarea:focus { border-color: var(--destaque); }
+.competencia-nacionais { margin: 2px 0 10px; font-size: 13px; color: var(--suave); }
+.competencia-nacionais summary { cursor: pointer; color: var(--texto); font-weight: 600; }
+.competencia-nacionais ul { margin: 6px 0 0; padding-left: 18px; columns: 2 220px; }
 .chat-conversa { margin: 2px 0 6px; }
 .chat-conversa .config-explica { margin: 0 0 4px; }
 .chat-endereco {
@@ -11752,6 +11762,7 @@ var TelaConfiguracoes = (function () {
       + campoDeTexto('ordem', 'Ordem no seletor', canal.ordem, '')
       + caixaDeSimNao('ativo', 'Canal em uso', canal.ativo)
       + editorDoChat(canal)
+      + editorDaCompetencia(canal)
       + (canal.situacoes.length
         ? '<p class="config-explica">Situações cadastradas neste canal: '
           + escapar(canal.situacoes.join(', ')) + '.</p>'
@@ -11763,6 +11774,7 @@ var TelaConfiguracoes = (function () {
       canal.colunasDaFila, canal.colunasDaBase, escapar);
     ligarEditorDoTrabalho(canal);
     ligarEditorDoChat(canal);
+    ligarEditorDaCompetencia(canal);
 
     elemento('form-canal').addEventListener('submit', function (evento) {
       evento.preventDefault();
@@ -11873,6 +11885,52 @@ var TelaConfiguracoes = (function () {
         .entao(function () {
           Formulario.acabouDeGravar(botao, null);
           avisarSalvo('Mensagem de teste enviada: confira no espaço do Chat.');
+        })
+        .senao(function (erro) { Formulario.acabouDeGravar(botao, null); mostrarErroNoPainel(erro); });
+    });
+  }
+
+  function editorDaCompetencia(canal) {
+    var competencia = canal.competencia;
+    if (!competencia) return '';
+    return '<fieldset class="config-bloco-chat config-bloco-competencia"><legend>Em que mês o caso conta (3º dia útil)</legend>'
+      + '<p class="config-explica">O caso recebido num mês e finalizado até o <strong>3º dia útil do mês '
+      + 'seguinte</strong> conta no mês em que foi recebido; finalizado depois, conta no mês em que foi '
+      + 'finalizado. Vale para a mensagem no Chat e para a Produtividade RECC, só na RET. Dia útil: segunda '
+      + 'a sexta, sem os feriados nacionais (o Prisma já sabe quais são, com Carnaval e Corpus Christi) e '
+      + 'sem as datas extras abaixo.</p>'
+      + '<p class="config-explica" id="competencia-prazos">' + prazosDaCompetencia(competencia) + '</p>'
+      + '<details class="competencia-nacionais"><summary>Feriados nacionais de ' + escapar(competencia.ano)
+      + ' que já contam</summary><ul>'
+      + competencia.nacionais.map(function (feriado) {
+        return '<li>' + escapar(feriado.data) + ' · ' + escapar(feriado.nome) + '</li>';
+      }).join('')
+      + '</ul></details>'
+      + '<label class="config-campo"><span>Datas extras que não são dia útil</span>'
+      + '<textarea id="cfg-feriadosExtras" rows="3" placeholder="25/01/2027">'
+      + escapar(competencia.feriadosExtras || '') + '</textarea>'
+      + '<em>Feriado da cidade, ponte… Uma por linha, no formato dd/mm/aaaa.</em></label>'
+      + '<div class="config-acoes"><button type="button" class="botao" id="competencia-salvar">'
+      + 'Salvar datas extras</button></div></fieldset>';
+  }
+
+  function prazosDaCompetencia(competencia) {
+    return '3º dia útil deste mês: <strong>' + escapar(competencia.desteMes) + '</strong> · do próximo mês: <strong>'
+      + escapar(competencia.doProximo) + '</strong>';
+  }
+
+  function ligarEditorDaCompetencia(canal) {
+    if (!canal.competencia || !elemento('competencia-salvar')) return;
+    elemento('competencia-salvar').addEventListener('click', function () {
+      var botao = elemento('competencia-salvar');
+      Formulario.comecouAGravar(botao, null);
+      Servidor.chamar('salvarFeriadosExtras', elemento('cfg-feriadosExtras').value)
+        .entao(function (resposta) {
+          Formulario.acabouDeGravar(botao, null);
+          canal.competencia = resposta;
+          elemento('cfg-feriadosExtras').value = resposta.feriadosExtras || '';
+          elemento('competencia-prazos').innerHTML = prazosDaCompetencia(resposta);
+          avisarSalvo('Datas extras salvas.');
         })
         .senao(function (erro) { Formulario.acabouDeGravar(botao, null); mostrarErroNoPainel(erro); });
     });

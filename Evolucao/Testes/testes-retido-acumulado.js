@@ -30,8 +30,11 @@ function preparar() {
   t.ret = canais.find((c) => c.aba === 'BASE_RET');
   t.vg = canais.find((c) => c.aba === 'BASE_VG');
   t.casos = (linhas) => t.chamar('inserirVariosRegistros_')('BASE_RET', linhas);
+  // Recebidos há QUATRO meses (Etapa 98): com três, a retenção do dia 1 do mês
+  // seguinte caía até o 3º dia útil e, pela regra do PO, contava no mês da
+  // recepção — fora do gráfico. Aqui o que se prova é a "Data reteve".
   const reteve = (mesesAtras, dia, valor, extras) => Object.assign({
-    [DA_RET]: noMes(3, 5), status: 'Retido', analista: 'Ana Martins', 'nome do cliente': 'R' + valor,
+    [DA_RET]: noMes(4, 5), status: 'Retido', analista: 'Ana Martins', 'nome do cliente': 'R' + valor,
     'Data reteve': noMes(mesesAtras, dia), 'valor do prêmio retido': valor
   }, extras || {});
   t.reteve = reteve;
@@ -88,10 +91,13 @@ function rodarTestesDoRetidoAcumulado() {
     igual(total, 175 + 300 + 1000);
   });
 
-  teste('não segue o período da tela — o caso que entrou há três meses conta pelo dia em que reteve', () => {
+  teste('não segue o período da tela — o caso que entrou há quatro meses conta pelo dia em que reteve', () => {
     const t = preparar();
     const painel = t.chamar('produtividadeDaEquipe')(t.ret.id, {});
-    igual(painel.total, 0, 'nenhum caso entrou neste mês');
+    // Etapa 98: na RET, o caso finalizado depois do 3º dia útil do mês seguinte
+    // à recepção conta no período da finalização — os três finalizados no dia 1
+    // deste mês estão nele. Nenhum foi RECEBIDO neste mês.
+    igual(painel.total, 3, 'os três finalizados neste mês, recebidos há quatro meses');
     igual(painel.retidoAcumulado.meses[2].total, 1000, 'e o retido deste mês está no gráfico');
   });
 

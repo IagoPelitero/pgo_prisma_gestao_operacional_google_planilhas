@@ -197,12 +197,20 @@ function rodarTestesSemMinhaPerformance() {
       .map((nome) => fs.readFileSync(
         path.join(__dirname, '..', '..', 'Back-End', nome), 'utf8')).join('\n');
 
-    // O motor de dia útil, da primeira rodada.
-    ['ehDiaUtil_', 'diasUteisEntre_', 'domingoDePascoa_',
+    // O motor de dia útil, da primeira rodada. Etapa 98: o PO pediu o 3º dia
+    // útil para decidir em que mês o caso da RET conta, com os feriados
+    // nacionais calculados ("a+b"). A conta da Páscoa VOLTOU, de propósito, só
+    // para isso (feriadosNacionais_, na "A COMPETÊNCIA DA RET"); o resto do
+    // motor antigo continua fora, e a aba FERIADOS também (as datas extras
+    // moram na CONFIG).
+    ['ehDiaUtil_', 'diasUteisEntre_',
       'feriadosNacionaisDoAno_', 'RECC_FERIADOS_MOVEIS',
       'esquecerOCalendario_'].forEach((peca) => {
       verdadeiro(servidor.indexOf(peca) < 0, peca + ' ficou para trás');
     });
+    const usosDaPascoa = servidor.split('domingoDePascoa_(').length - 1;
+    igual(usosDaPascoa, 2, 'domingoDePascoa_: a função e o único uso, em feriadosNacionais_');
+    contem(servidor, 'var pascoa = domingoDePascoa_(ano);');
 
     // E as ausências, desta.
     ['quemEstaAusenteHoje_', 'ausenciasPorNome_', 'ausenciasNoPeriodo_',
