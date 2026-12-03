@@ -9,7 +9,7 @@
 
        node Evolucao/Testes/gerar-pacote.js
 
-   Gerado em 2026-12-01 14:04
+   Gerado em 2026-12-03 20:18
    ========================================================================== */
 
 
@@ -10342,8 +10342,8 @@ function montarPacoteDePartida_(quem) {
 }
 
 const RECC_VERSAO = {
-  numero: '1.98',
-  data: '01/12/2026'
+  numero: '1.99',
+  data: '03/12/2026'
 };
 
 const RECC_TEMAS = ['padrao', 'rosa', 'dark', 'brasil'];
@@ -11174,6 +11174,10 @@ var RECC_QUANTAS_DATAS_FORMATADAS = 0;
 const RECC_DATAS_LEMBRADAS_NO_MAXIMO = 20000;
 
 function formatarData_(data, formato) {
+
+  var semOServico = textoDaDataSemOServico_(data, formato);
+  if (semOServico !== null) return semOServico;
+
   var chave = data.getTime() + '|' + formato;
   var pronta = RECC_DATAS_JA_FORMATADAS[chave];
   if (pronta !== undefined) return pronta;
@@ -11190,6 +11194,45 @@ function formatarData_(data, formato) {
   RECC_DATAS_JA_FORMATADAS[chave] = texto;
   RECC_QUANTAS_DATAS_FORMATADAS++;
   return texto;
+}
+
+var RECC_DATAS_SEM_O_SERVICO = true;
+var RECC_SEM_HORARIO_DE_VERAO_DESDE = Date.UTC(2019, 1, 17, 3, 0, 0);
+var RECC_FORMATO_SO_DE_NUMEROS = /^(?:yyyy|MM|dd|HH|mm|ss|[-\/ :])+$/;
+var RECC_DESLOCAMENTO_DO_FUSO;
+
+function deslocamentoDoFuso_() {
+  if (RECC_DESLOCAMENTO_DO_FUSO !== undefined) return RECC_DESLOCAMENTO_DO_FUSO;
+  RECC_DESLOCAMENTO_DO_FUSO = null;
+  try {
+    var medir = function (instante) {
+      var partes = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(
+        Utilities.formatDate(new Date(instante), RECC_FUSO_HORARIO, 'yyyy-MM-dd HH:mm'));
+      if (!partes) return null;
+      return Date.UTC(Number(partes[1]), Number(partes[2]) - 1, Number(partes[3]),
+        Number(partes[4]), Number(partes[5])) - Math.floor(instante / 60000) * 60000;
+    };
+    var agora = Date.now();
+    var hoje = medir(agora);
+    var haSeisMeses = medir(agora - 182 * 86400000);
+    if (hoje !== null && hoje === haSeisMeses) RECC_DESLOCAMENTO_DO_FUSO = hoje;
+  } catch (semServico) {
+    RECC_DESLOCAMENTO_DO_FUSO = null;
+  }
+  return RECC_DESLOCAMENTO_DO_FUSO;
+}
+
+function textoDaDataSemOServico_(data, formato) {
+  if (!RECC_DATAS_SEM_O_SERVICO) return null;
+  var instante = data.getTime();
+  if (!(instante >= RECC_SEM_HORARIO_DE_VERAO_DESDE) || !RECC_FORMATO_SO_DE_NUMEROS.test(formato)) return null;
+  var deslocamento = deslocamentoDoFuso_();
+  if (deslocamento === null) return null;
+  var la = new Date(instante + deslocamento);
+  var dois = function (numero) { return (numero < 10 ? '0' : '') + numero; };
+  var partes = { yyyy: String(la.getUTCFullYear()), MM: dois(la.getUTCMonth() + 1), dd: dois(la.getUTCDate()),
+    HH: dois(la.getUTCHours()), mm: dois(la.getUTCMinutes()), ss: dois(la.getUTCSeconds()) };
+  return formato.replace(/yyyy|MM|dd|HH|mm|ss/g, function (pedaco) { return partes[pedaco]; });
 }
 
 var RECC_ORDEM_DO_ERRO = 0;
@@ -13737,6 +13780,29 @@ function tentativasAteOSucesso_(casos, canal) {
 
   var geral = resumo(lidos);
   var ordinal = function (n) { return 'No ' + n + 'º contato'; };
+
+  var chaveDoRetido = normalizarParaComparar_('Retido');
+  var colunaDoPremioRetido = achar('valor do prêmio retido');
+  var retidosPorContato = geral.porContato.map(function (sucessos) {
+    return { sucessos: sucessos, retidos: 0, premio: 0 };
+  });
+  lidos.forEach(function (lido) {
+    if (lido.desfecho !== 'sucesso' || normalizarParaComparar_(lido.caso[colunaDoStatus]) !== chaveDoRetido) return;
+    var linha = retidosPorContato[lido.contatos - 1];
+    if (!linha) return;
+    linha.retidos++;
+    var valor = colunaDoPremioRetido ? converterParaNumero_(lido.caso[colunaDoPremioRetido]) : '';
+    if (valor !== '' && valor !== null && !isNaN(valor)) linha.premio += Number(valor);
+  });
+  var linhaDosRetidos = function (rotulo, linha) {
+    return { contato: rotulo, sucessos: linha.sucessos, retidos: linha.retidos,
+      percentual: linha.sucessos ? Math.round(linha.retidos / linha.sucessos * 100) : null,
+      premio: Math.round(linha.premio * 100) / 100 };
+  };
+  var totalDosRetidos = retidosPorContato.reduce(function (soma, linha) {
+    return { sucessos: soma.sucessos + linha.sucessos, retidos: soma.retidos + linha.retidos,
+      premio: soma.premio + linha.premio };
+  }, { sucessos: 0, retidos: 0, premio: 0 });
   var pontos = geral.porContato.map(function (quantos, i) {
     return { chave: 'contato' + (i + 1), rotulo: ordinal(i + 1), valor: quantos, casos: quantos,
       ehOutros: false, tom: 'bom', serie: 0 };
@@ -13809,6 +13875,11 @@ function tentativasAteOSucesso_(casos, canal) {
       pontos: pontos, tendencia: null, total: null, aviso: ''
     },
     faixas: geral.porContato.map(function (quantos, i) { return ordinal(i + 1); }),
+    retidosPorContato: {
+      linhas: retidosPorContato.map(function (linha, i) { return linhaDosRetidos(ordinal(i + 1), linha); }),
+      total: linhaDosRetidos('Total', totalDosRetidos),
+      comPremio: !!colunaDoPremioRetido
+    },
     porAnalista: analistas.map(function (linha) {
       return { analista: linha.analista, sucessos: linha.sucessos, porContato: linha.porContato,
         semSucesso: linha.semSucesso, media: linha.media };

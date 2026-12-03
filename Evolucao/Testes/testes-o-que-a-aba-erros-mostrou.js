@@ -72,6 +72,9 @@ function rodarTestesDoQueAAbaErrosMostrou() {
 
   teste('o mesmo instante e formato vai ao Google uma vez só', () => {
     const t = preparar();
+    // Etapa 99: este teste mede o caminho que VAI ao serviço (datas antes de
+    // 2019, formato com letras, fuso que não é fixo) — o atalho fica desligado.
+    t.chamar('RECC_DATAS_SEM_O_SERVICO = false');
     const data = atras(2, 10);
     t.idas = 0;
     for (let i = 0; i < 500; i++) t.formatar(new Date(data.getTime()), 'yyyy-MM-dd');
@@ -84,6 +87,9 @@ function rodarTestesDoQueAAbaErrosMostrou() {
 
   teste('a memória tem teto: passou, recomeça — e continua respondendo certo', () => {
     const t = preparar();
+    // Etapa 99: este teste mede o caminho que VAI ao serviço (datas antes de
+    // 2019, formato com letras, fuso que não é fixo) — o atalho fica desligado.
+    t.chamar('RECC_DATAS_SEM_O_SERVICO = false');
     const teto = t.chamar('RECC_DATAS_LEMBRADAS_NO_MAXIMO');
     const base = atras(1, 8).getTime();
     for (let i = 0; i <= teto; i++) t.formatar(new Date(base + i * 1000), 'HH:mm');
@@ -123,8 +129,12 @@ function rodarTestesDoQueAAbaErrosMostrou() {
         if (/Utilities\.formatDate\(/.test(linha) && !/^\s*(\*|\/\/)/.test(linha)) diretas.push(nome + ':' + (i + 1));
       });
     });
-    igual(diretas.length, 1, 'só a de dentro de formatarData_: ' + diretas.join(', '));
-    contem(diretas[0], 'Entrada.gs');
+    // Etapa 99: a segunda é a MEDIÇÃO do fuso (deslocamentoDoFuso_), que precisa
+    // do serviço — uma vez por execução.
+    igual(diretas.length, 2, 'a de dentro de formatarData_ e a da medição do fuso: ' + diretas.join(', '));
+    verdadeiro(diretas.every((direta) => direta.indexOf('Entrada.gs') === 0), diretas.join(', '));
+    contem(fs.readFileSync(path.join(pasta, 'Entrada.gs'), 'utf8'),
+      "Utilities.formatDate(new Date(instante), RECC_FUSO_HORARIO, 'yyyy-MM-dd HH:mm')");
   });
 
   /* ----------------------------------------------------------------------- */
@@ -132,6 +142,9 @@ function rodarTestesDoQueAAbaErrosMostrou() {
 
   teste('formatar datas e procurar ganham nome na linha do cronômetro', () => {
     const t = preparar();
+    // Etapa 99: este teste mede o caminho que VAI ao serviço (datas antes de
+    // 2019, formato com letras, fuso que não é fixo) — o atalho fica desligado.
+    t.chamar('RECC_DATAS_SEM_O_SERVICO = false');
     t.contexto.agoraEmMs_ = () => t.agora;
     const original = t.ambiente.globais.Utilities.formatDate;
     t.ambiente.globais.Utilities.formatDate = function () { t.agora += 3000; return original.apply(this, arguments); };
@@ -156,6 +169,9 @@ function rodarTestesDoQueAAbaErrosMostrou() {
 
   teste('data formatada dentro de uma leitura conta na leitura, e não duas vezes', () => {
     const t = preparar();
+    // Etapa 99: este teste mede o caminho que VAI ao serviço (datas antes de
+    // 2019, formato com letras, fuso que não é fixo) — o atalho fica desligado.
+    t.chamar('RECC_DATAS_SEM_O_SERVICO = false');
     t.contexto.agoraEmMs_ = () => t.agora;
     const original = t.ambiente.globais.Utilities.formatDate;
     t.ambiente.globais.Utilities.formatDate = function () { t.agora += 9000; return original.apply(this, arguments); };

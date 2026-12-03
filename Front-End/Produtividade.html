@@ -254,6 +254,7 @@ var TelaProdutividade = (function () {
         'Casos que ainda não chegaram a um desses desfechos')
       + '</div>'
       + Graficos.desenhar(tentativas.grafico)
+      + desenharRetidosPorContato(tentativas.retidosPorContato)
       + (porAnalista
         ? '<h5 class="prazo-titulo">Por analista</h5>'
           + '<div class="rolagem-tabela"><table class="fila numeros"><thead><tr>'
@@ -273,6 +274,34 @@ var TelaProdutividade = (function () {
         : '')
       + (notasDoCpf.length ? '<p class="prazo-regra">' + notasDoCpf.join(' ') + '</p>' : '')
       + '</section>';
+  }
+
+  /**
+   * Retidos por contato, o total da equipe (Etapa 99, pedido do PO): em cada
+   * contato, quantos dos sucessos foram Retido, a % e o prêmio retido — e o
+   * total. A tabela por analista fica como era.
+   */
+  function desenharRetidosPorContato(dados) {
+    if (!dados || !dados.linhas.length) return '';
+    var linha = function (uma, ehTotal) {
+      return '<tr' + (ehTotal ? ' class="linha-total"' : '') + '><td>' + escapar(uma.contato) + '</td>'
+        + '<td class="direita">' + uma.sucessos + '</td>'
+        + '<td class="direita">' + uma.retidos + '</td>'
+        + '<td class="direita porcentagem-retida">' + (uma.percentual === null ? '—' : uma.percentual + '%') + '</td>'
+        + (dados.comPremio ? '<td class="direita">' + emReais(uma.premio) + '</td>' : '') + '</tr>';
+    };
+    return '<h5 class="prazo-titulo">Retidos por contato · equipe</h5>'
+      + '<div class="rolagem-tabela"><table class="fila numeros retidos-por-contato"><thead><tr>'
+      + '<th>Contato</th><th class="direita">Sucessos</th><th class="direita">Retidos</th>'
+      + '<th class="direita">% retidos</th>'
+      + (dados.comPremio ? '<th class="direita">Prêmio retido</th>' : '')
+      + '</tr></thead><tbody>'
+      + dados.linhas.map(function (uma) { return linha(uma, false); }).join('')
+      + linha(dados.total, true)
+      + '</tbody></table></div>'
+      + '<p class="prazo-regra">% retidos = Retidos ÷ sucessos naquele contato (sucesso é Retido ou Não '
+      + 'retido).' + (dados.comPremio ? ' Prêmio retido = soma do "valor do prêmio retido" dos casos Retido.' : '')
+      + '</p>';
   }
 
   /**

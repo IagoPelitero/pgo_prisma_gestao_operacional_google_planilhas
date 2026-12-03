@@ -235,8 +235,8 @@ function montarPacoteDePartida_(quem) {
  * o que mudou em Evolucao/05-progresso.md.
  */
 const RECC_VERSAO = {
-  numero: '1.98',
-  data: '01/12/2026'
+  numero: '1.99',
+  data: '03/12/2026'
 };
 
 // ============================================================================
@@ -1513,6 +1513,10 @@ var RECC_QUANTAS_DATAS_FORMATADAS = 0;
 const RECC_DATAS_LEMBRADAS_NO_MAXIMO = 20000;
 
 function formatarData_(data, formato) {
+  // Etapa 99: os formatos de número, depois de 2019, saem sem o serviço.
+  var semOServico = textoDaDataSemOServico_(data, formato);
+  if (semOServico !== null) return semOServico;
+
   var chave = data.getTime() + '|' + formato;
   var pronta = RECC_DATAS_JA_FORMATADAS[chave];
   if (pronta !== undefined) return pronta;
@@ -1529,6 +1533,66 @@ function formatarData_(data, formato) {
   RECC_DATAS_JA_FORMATADAS[chave] = texto;
   RECC_QUANTAS_DATAS_FORMATADAS++;
   return texto;
+}
+
+/*
+ * AS DATAS SEM O SERVIÇO (Etapa 99).
+ *
+ * A aba ERROS da planilha do PO mostrou de 2 a 6 s "formatando datas" no
+ * Trabalho e na Produtividade: cada Utilities.formatDate é uma ida ao serviço,
+ * e a Produtividade da 1.98 formatava 11 mil datas (o dobro da 1.97, por causa
+ * do 3º dia útil). O PO aprovou fazer a conta no próprio código.
+ *
+ * São Paulo não tem horário de verão desde 17/02/2019: depois disso, a hora de
+ * lá é a hora universal mais um deslocamento fixo. O deslocamento NÃO é
+ * escrito à mão — é MEDIDO uma vez por execução, com o próprio serviço, em dois
+ * instantes a seis meses um do outro (`deslocamentoDoFuso_`). Se os dois não
+ * baterem (o Brasil voltou a ter horário de verão, ou o fuso mudou), o atalho
+ * se desliga e tudo volta a passar pelo serviço. Antes de 2019, e em formato
+ * que não seja só de números (ano, mês, dia, hora, minuto, segundo), também.
+ *
+ * O texto é o mesmo que o serviço daria: não muda o que se grava, o que se
+ * mostra, nem regra nenhuma de data (a data futura recusada, o dd/mm/aaaa).
+ */
+var RECC_DATAS_SEM_O_SERVICO = true;   // os testes desligam para medir o caminho antigo
+var RECC_SEM_HORARIO_DE_VERAO_DESDE = Date.UTC(2019, 1, 17, 3, 0, 0);
+var RECC_FORMATO_SO_DE_NUMEROS = /^(?:yyyy|MM|dd|HH|mm|ss|[-\/ :])+$/;
+var RECC_DESLOCAMENTO_DO_FUSO;          // undefined: ainda não medido nesta execução
+
+/** O deslocamento do fuso em milissegundos, medido uma vez — ou null, se não é fixo. */
+function deslocamentoDoFuso_() {
+  if (RECC_DESLOCAMENTO_DO_FUSO !== undefined) return RECC_DESLOCAMENTO_DO_FUSO;
+  RECC_DESLOCAMENTO_DO_FUSO = null;
+  try {
+    var medir = function (instante) {
+      var partes = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(
+        Utilities.formatDate(new Date(instante), RECC_FUSO_HORARIO, 'yyyy-MM-dd HH:mm'));
+      if (!partes) return null;
+      return Date.UTC(Number(partes[1]), Number(partes[2]) - 1, Number(partes[3]),
+        Number(partes[4]), Number(partes[5])) - Math.floor(instante / 60000) * 60000;
+    };
+    var agora = Date.now();
+    var hoje = medir(agora);
+    var haSeisMeses = medir(agora - 182 * 86400000);
+    if (hoje !== null && hoje === haSeisMeses) RECC_DESLOCAMENTO_DO_FUSO = hoje;
+  } catch (semServico) {
+    RECC_DESLOCAMENTO_DO_FUSO = null;
+  }
+  return RECC_DESLOCAMENTO_DO_FUSO;
+}
+
+/** O texto da data feito aqui, ou null quando ela precisa do serviço. */
+function textoDaDataSemOServico_(data, formato) {
+  if (!RECC_DATAS_SEM_O_SERVICO) return null;
+  var instante = data.getTime();
+  if (!(instante >= RECC_SEM_HORARIO_DE_VERAO_DESDE) || !RECC_FORMATO_SO_DE_NUMEROS.test(formato)) return null;
+  var deslocamento = deslocamentoDoFuso_();
+  if (deslocamento === null) return null;
+  var la = new Date(instante + deslocamento);
+  var dois = function (numero) { return (numero < 10 ? '0' : '') + numero; };
+  var partes = { yyyy: String(la.getUTCFullYear()), MM: dois(la.getUTCMonth() + 1), dd: dois(la.getUTCDate()),
+    HH: dois(la.getUTCHours()), mm: dois(la.getUTCMinutes()), ss: dois(la.getUTCSeconds()) };
+  return formato.replace(/yyyy|MM|dd|HH|mm|ss/g, function (pedaco) { return partes[pedaco]; });
 }
 
 /**

@@ -95,9 +95,16 @@ function rodarTestesDoRetidoAcumulado() {
     const t = preparar();
     const painel = t.chamar('produtividadeDaEquipe')(t.ret.id, {});
     // Etapa 98: na RET, o caso finalizado depois do 3º dia útil do mês seguinte
-    // à recepção conta no período da finalização — os três finalizados no dia 1
-    // deste mês estão nele. Nenhum foi RECEBIDO neste mês.
-    igual(painel.total, 3, 'os três finalizados neste mês, recebidos há quatro meses');
+    // à recepção conta no período da FINALIZAÇÃO. Nenhum foi recebido no período;
+    // os Retido entram pelo dia em que retiveram (o "Não retido" do exemplo não
+    // tem a "Data não reteve", e fica na recepção). Etapa 99: a conta sai do
+    // período que a tela recebeu — o número fixo só valia no dia 1º do mês.
+    const comoData = (texto) => { const [d, m, a] = texto.split('/').map(Number); return new Date(a, m - 1, d); };
+    const de = comoData(painel.periodo.de);
+    const ate = comoData(painel.periodo.ate); ate.setHours(23, 59, 59);
+    const esperados = [[2, 1], [2, 1], [2, 20], [1, 1], [0, 1], [3, 10], [0, 1]]
+      .map(([meses, dia]) => noMes(meses, dia)).filter((data) => data >= de && data <= ate).length;
+    igual(painel.total, esperados, 'os Retido finalizados no período, recebidos há quatro meses');
     igual(painel.retidoAcumulado.meses[2].total, 1000, 'e o retido deste mês está no gráfico');
   });
 

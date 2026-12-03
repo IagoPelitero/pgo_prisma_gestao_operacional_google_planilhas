@@ -1536,6 +1536,17 @@ async function rodar() {
     await pronta('Página 1 de ' + paginas);
     igual(JSON.stringify(await ids()), JSON.stringify(primeira), 'volta os 10 que estavam');
 
+    // Etapa 99: « Primeira e Última », direto às pontas.
+    await pagina.click('[data-pagina="ultima"]');
+    await pronta('Página ' + paginas + ' de ' + paginas);
+    igual(await pagina.isDisabled('[data-pagina="ultima"]'), true, 'na última, o Última desliga');
+    igual(await pagina.isDisabled('[data-pagina="proxima"]'), true);
+    igual((await ids()).length, total - (paginas - 1) * 10, 'o resto da fila');
+    await pagina.click('[data-pagina="primeira"]');
+    await pronta('Página 1 de ' + paginas);
+    igual(JSON.stringify(await ids()), JSON.stringify(primeira), 'a primeira de novo');
+    igual(await pagina.isDisabled('[data-pagina="primeira"]'), true, 'na primeira, o Primeira desliga');
+
     // Gravar na página 2 recarrega a fila e fica na 2 (decisão do PO). Salvar e
     // excluir recarregam pelo mesmo caminho (carregar, com a mesma tela); os
     // casos "Fila grande" não têm os obrigatórios para o Salvar, então o teste

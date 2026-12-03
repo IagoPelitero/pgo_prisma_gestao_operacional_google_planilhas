@@ -3343,6 +3343,33 @@ function tentativasAteOSucesso_(casos, canal) {
 
   var geral = resumo(lidos);
   var ordinal = function (n) { return 'No ' + n + 'º contato'; };
+
+  // RETIDOS POR CONTATO, O TOTAL DA EQUIPE (Etapa 99, pedido do PO): "a
+  // porcentagem de retidos em cima de cada contato com sucesso — retido no
+  // contato 1 / pelos sucessos no contato 1 — e o valor de prêmio retido".
+  // Só o total; a conta por analista fica como estava (decisão dele).
+  var chaveDoRetido = normalizarParaComparar_('Retido');
+  var colunaDoPremioRetido = achar('valor do prêmio retido');
+  var retidosPorContato = geral.porContato.map(function (sucessos) {
+    return { sucessos: sucessos, retidos: 0, premio: 0 };
+  });
+  lidos.forEach(function (lido) {
+    if (lido.desfecho !== 'sucesso' || normalizarParaComparar_(lido.caso[colunaDoStatus]) !== chaveDoRetido) return;
+    var linha = retidosPorContato[lido.contatos - 1];
+    if (!linha) return;
+    linha.retidos++;
+    var valor = colunaDoPremioRetido ? converterParaNumero_(lido.caso[colunaDoPremioRetido]) : '';
+    if (valor !== '' && valor !== null && !isNaN(valor)) linha.premio += Number(valor);
+  });
+  var linhaDosRetidos = function (rotulo, linha) {
+    return { contato: rotulo, sucessos: linha.sucessos, retidos: linha.retidos,
+      percentual: linha.sucessos ? Math.round(linha.retidos / linha.sucessos * 100) : null,
+      premio: Math.round(linha.premio * 100) / 100 };
+  };
+  var totalDosRetidos = retidosPorContato.reduce(function (soma, linha) {
+    return { sucessos: soma.sucessos + linha.sucessos, retidos: soma.retidos + linha.retidos,
+      premio: soma.premio + linha.premio };
+  }, { sucessos: 0, retidos: 0, premio: 0 });
   var pontos = geral.porContato.map(function (quantos, i) {
     return { chave: 'contato' + (i + 1), rotulo: ordinal(i + 1), valor: quantos, casos: quantos,
       ehOutros: false, tom: 'bom', serie: 0 };
@@ -3417,6 +3444,11 @@ function tentativasAteOSucesso_(casos, canal) {
       pontos: pontos, tendencia: null, total: null, aviso: ''
     },
     faixas: geral.porContato.map(function (quantos, i) { return ordinal(i + 1); }),
+    retidosPorContato: {
+      linhas: retidosPorContato.map(function (linha, i) { return linhaDosRetidos(ordinal(i + 1), linha); }),
+      total: linhaDosRetidos('Total', totalDosRetidos),
+      comPremio: !!colunaDoPremioRetido
+    },
     porAnalista: analistas.map(function (linha) {
       return { analista: linha.analista, sucessos: linha.sucessos, porContato: linha.porContato,
         semSucesso: linha.semSucesso, media: linha.media };

@@ -471,19 +471,32 @@ var TelaTrabalho = (function () {
   }
 
   /**
-   * Embaixo da tabela: "‹ Anterior · Página 2 de 14 · Próxima ›" (Etapa 97).
-   * Com uma página só (ou o "Todos"), não aparece.
+   * Embaixo da tabela: "‹ Anterior · Página 2 de 14 · Próxima ›" (Etapa 97),
+   * e "« Primeira" e "Última »" nas pontas (Etapa 99, pedido do PO: "não
+   * consigo escolher voltar para o começo ou ir para o último"). Com uma
+   * página só (ou o "Todos"), não aparece.
    */
   function barraDePaginas() {
     var paginas = quantasPaginas();
     if (paginas <= 1) return '';
     return '<nav class="fila-paginas" aria-label="Páginas da fila">'
+      + '<button type="button" class="mostrar-quantos" data-pagina="primeira"'
+      + (paginaDaFila <= 1 ? ' disabled' : '') + '>« Primeira</button>'
       + '<button type="button" class="mostrar-quantos" data-pagina="anterior"'
       + (paginaDaFila <= 1 ? ' disabled' : '') + '>‹ Anterior</button>'
       + '<span class="fila-pagina-atual">Página ' + paginaDaFila + ' de ' + paginas + '</span>'
       + '<button type="button" class="mostrar-quantos" data-pagina="proxima"'
       + (paginaDaFila >= paginas ? ' disabled' : '') + '>Próxima ›</button>'
+      + '<button type="button" class="mostrar-quantos" data-pagina="ultima"'
+      + (paginaDaFila >= paginas ? ' disabled' : '') + '>Última »</button>'
       + '</nav>';
+  }
+
+  /** A página que cada botão da barra abre. */
+  function paginaDoBotao(qual) {
+    if (qual === 'primeira') return 1;
+    if (qual === 'ultima') return quantasPaginas();
+    return paginaDaFila + (qual === 'proxima' ? 1 : -1);
   }
 
   /*
@@ -1045,8 +1058,8 @@ var TelaTrabalho = (function () {
 
     // A página (Etapa 97): a que já veio é na hora; a que não veio, o servidor traz.
     ligarCliques('[data-pagina]', function (botao) {
-      var qual = paginaDaFila + (botao.getAttribute('data-pagina') === 'proxima' ? 1 : -1);
-      if (qual < 1 || qual > quantasPaginas()) return;
+      var qual = paginaDoBotao(botao.getAttribute('data-pagina'));
+      if (qual < 1 || qual > quantasPaginas() || qual === paginaDaFila) return;
       paginaDaFila = qual;
       focarNaPagina = botao.getAttribute('data-pagina');
       if (paginaJaVeio(qual)) { desenharPainel(); return; }
