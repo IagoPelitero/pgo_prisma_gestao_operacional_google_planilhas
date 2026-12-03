@@ -1223,6 +1223,12 @@ caso sai do Contatando.)
 | Sem sucesso de contato | as tentativas carimbadas + 1 (a 3ª, que virou o status) |
 | Qualquer outro status | ainda tentando: só as carimbadas |
 
+**Retidos por contato · equipe** (Etapa 99, pedido do PO): logo depois do gráfico "Em qual
+contato o cliente atendeu", uma tabela com o **total da equipe** — uma linha por contato e o
+Total — com os Sucessos, os Retidos, a **% retidos** (Retidos ÷ sucessos naquele contato) e o
+**Prêmio retido** (a soma do "valor do prêmio retido" dos casos Retido). Contato sem sucesso
+nenhum mostra a % como "—". A tabela **por analista** continua como era.
+
 O bloco mostra **quantos sucessos**, a **média de contatos por sucesso**, quantos
 sem sucesso e quantos ainda tentando; o gráfico "Em qual contato o cliente atendeu";
 a mesma conta **por analista**; e **Contatos por CPF** — o mesmo cliente em dois
@@ -1604,10 +1610,21 @@ status sozinho depois de (dias corridos)"** e **"Para o status"**. Em branco, na
   sendo a primeira feita por uma pessoa.
 
 Quem faz a mudança é a função `mudarStatusAgendados`, chamada por um acionador de
-tempo que se cria uma vez, no editor do Apps Script (*Acionadores › Adicionar
-acionador › mudarStatusAgendados › Baseado no tempo › A cada hora*). Ela lê só a
-coluna da data e as linhas que venceram, muda até 300 casos por rodada e registra
-na auditoria. O diagnóstico avisa quando há caso agendado e o acionador não roda.
+tempo que se cria uma vez, no editor do Apps Script: *Acionadores › Adicionar
+acionador*, e então função **mudarStatusAgendados**, implantação **Head** (com uma
+versão fixa, o acionador rodaria o código antigo para sempre), origem **Baseado no
+tempo**, tipo **Contador de horas**, **A cada hora**, notificação de falha
+**diariamente**. Ela lê só a coluna da data e as linhas que venceram, muda até 300
+casos por rodada e registra na auditoria. O diagnóstico avisa quando há caso
+agendado e o acionador não roda.
+
+**O destino é o que está gravado no caso**, na coluna "Mudar status para" — o que
+foi escolhido na Importação, lote a lote. Para trocar o destino de casos já
+agendados, troque o texto nessa coluna (Ctrl+H, só nela, "Corresponder a todo o
+conteúdo da célula"). Se o texto não bater com nenhum status do canal, ou se o
+status for final ("Fecha o caso"), o Prisma **não muda o status e só apaga o
+agendamento**. E o status de destino precisa estar na lista da aba 1 das sub-abas
+do Trabalho, senão o caso vai para a aba dos concluídos.
 
 ### A data de recepção do protocolo
 
@@ -2137,7 +2154,8 @@ produtividade, regra Diamante/SUSEP ou estrutura de planilha mudou.**
   embaixo da barra ao rolar.
 - **"Mostrar" lembrado (F9).** A quantidade da fila fica lembrada neste navegador. Só o número
   é guardado: o "Todos" nunca é lembrado.
-- **A página da fila (Etapa 97).** Embaixo da tabela: **‹ Anterior · Página 2 de 14 · Próxima ›**,
+- **A página da fila (Etapa 97; as pontas, Etapa 99).** Embaixo da tabela: **« Primeira · ‹ Anterior ·
+  Página 2 de 14 · Próxima › · Última »** — "Primeira" e "Última" vão direto às pontas,
   com tantos casos por página quanto o "Mostrar" (5, 10, 20, 50 ou 100); em cima, "Mostrando 11 a
   20 de 137". O "Todos" continua, numa página só. Trocar o filtro, a sub-aba, o canal ou o
   "Mostrar" volta para a página 1; salvar ou excluir um caso fica na mesma página (se ela esvaziar,

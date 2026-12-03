@@ -4945,6 +4945,70 @@ de cliques com a base suja sem problema.
 
 ---
 
+## Etapa 99 — Retidos por contato, as pontas da fila e as datas sem o serviço (versão 1.99)
+
+**Pedidos do PO (03/12/2026):**
+
+1. Produtividade RECC › Tentativas: "a porcentagem de retidos em cima de cada contato com sucesso —
+   retido no contato 1 / pelos sucessos no contato 1 — e o valor de prêmio retido".
+2. Trabalho: "a página só permite voltar 1 página por vez; não consigo escolher voltar para o
+   começo ou ir para o último".
+3. Com o Medir a velocidade, o diagnóstico e a aba ERROS: "está acontecendo bastante de pular
+   linhas na aba ERROS e na aba de auditoria".
+
+**O que as fotos mostraram:** cada ida à planilha em ~84 a 103 ms no momento da medição (no dia 27,
+1,1 s): a planilha está rápida, e a lentidão vem dos picos de uso. A ERROS mostrou 4 a 8 s "lendo a
+planilha" e **2 a 6 s "formatando datas"** — e a 1.98 tinha dobrado as datas da Produtividade
+(achado 123). As linhas puladas: o diagnóstico conta 12 na AUDITORIA e 10 na ERROS. A causa provável
+é o Prisma soltar a trava sem `SpreadsheetApp.flush()` (o Google recomenda o flush antes de soltar);
+com muita gente gravando, quem pega a trava em seguida pode achar o fim da aba no lugar errado.
+
+**Decisões do PO:**
+
+| Pergunta | Resposta |
+|---|---|
+| Retidos por contato: por analista ou o total? | **Só o total da equipe** (imagem aprovada), com a linha Total |
+| Paginação | **Só « Primeira e Última »** (sem digitar a página) |
+| O flush contra as linhas puladas | **Não**: "vamos manter o que temos para não prejudicar a velocidade" |
+| As datas sem o serviço | **Sim**, depois de confirmar que não muda a regra da data futura nem o dd/mm/aaaa |
+| Os 371 casos agendados para "Acompanhamento" | **Ele troca à mão** a coluna "Mudar status para" para "Não trabalhado (fora do prazo)" |
+| A Importação já vir com esse destino escolhido | **Não**: "eu devo escolher" |
+
+**O que mudou:**
+
+- **Retidos por contato · equipe** (Produtividade, RET): `tentativasAteOSucesso_` devolve
+  `retidosPorContato` (por contato e o total: sucessos, retidos, a % e o prêmio retido); a tela desenha
+  a tabela entre o gráfico e "Por analista". Contato sem sucesso mostra "—". A tabela por analista não
+  mudou.
+- **« Primeira e Última »** no Trabalho (`paginaDoBotao`): desligam na ponta, como Anterior e Próxima.
+- **As datas sem o serviço** (`textoDaDataSemOServico_`, em `formatarData_`): formato só de números,
+  data depois de 17/02/2019 (fim do último horário de verão), deslocamento do fuso medido uma vez por
+  execução em dois instantes a seis meses um do outro (`deslocamentoDoFuso_`). Não sendo fixo, tudo
+  volta ao serviço. A Produtividade foi de 11.397 idas ao serviço de datas para 2.
+- **O acionador da mudança agendada:** o manual diz como criar (Head, Baseado no tempo, Contador de
+  horas, A cada hora) e o que acontece com o destino que não bate ou é final.
+
+**Testes:** `testes-199.js` (novo), 12 testes — a tabela da equipe (o exemplo, o contato sem sucesso,
+a tabela por analista intacta, a tela), as pontas da fila, as datas (30 mil instantes e 1.200 viradas
+de dia contra o relógio de São Paulo; antes de 2019 e formato com letras indo ao serviço; o fuso que
+não é fixo; a Produtividade com e sem o atalho, campo a campo; a data posterior a hoje recusada, hoje
+aceita e o dd/mm/aaaa, também às 23h30 de São Paulo). No navegador, o teste da página ganhou Primeira
+e Última.
+**Quebras de propósito:** o deslocamento ao contrário → 2 falham; sem a guarda de 2019 e dos formatos
+→ 1; sem conferir que o fuso é fixo → 1; o Não retido contado como retido → 1; a % zero sem sucesso →
+1; "Última" indo uma página só → 1.
+**Testes antigos ajustados:** quatro de `testes-o-que-a-aba-erros-mostrou.js` medem o caminho que vai
+ao serviço (a memória das datas, o cronômetro "formatando datas"): continuam valendo, com o atalho
+desligado neles, e o de "uma chamada só ao formatador" passou a aceitar a segunda, a da medição do
+fuso. E um ajuste meu da 1.98 em `testes-retido-acumulado.js` só passava no dia 1º do mês (o período
+padrão são os últimos 30 dias): a conta agora sai do período que a tela recebeu.
+Suíte 2012/2012; ponta a ponta 62/62; responsividade (96 combinações) e varredura de cliques com a
+base suja sem problema.
+
+**Versão:** 1.99. O Excel marca com ◆ o que mudou desde a 1.98.
+
+---
+
 ## O que ainda está em aberto
 
 | Assunto | Situação |
@@ -4954,5 +5018,7 @@ de cliques com a base suja sem problema.
 | **Janela da fila e tema padrão** | Moram em `CONFIG` e ainda se ajustam só na planilha (a janela deixou de ser a abertura na Etapa 56 — hoje só vale para pedido sem período). São os próximos a ganhar tela. O **nome das telas** saiu desta lista: ganhou campo em Configurações › Identidade |
 | **Apagar canal** | Criar um canal novo já passa por Configurações › Canais de trabalho (cria a aba; pede senha). Apagar não existe de propósito: o canal se desliga, e a aba com os casos fica |
 | **Trabalho: "não respondeu em 40 segundos"** | **Corrigido na Etapa 97** (23 → 7 idas à BASE_RET) e a paginação entregue. Falta só, na planilha do PO: colar a 1.97 e olhar a aba ERROS depois de um dia de uso, para ver o `resumoDoCanal` abaixo dos 10–15 s de antes. Ver `medicoes/estudo-erro-40s-do-trabalho.md` |
+| **Linhas puladas em ERROS e AUDITORIA** | Causa provável: a trava solta sem `SpreadsheetApp.flush()`. O PO preferiu **não** pôr o flush, para não pesar nas gravações (Etapa 99). As linhas em branco ficam; o diagnóstico continua contando ("linha(s) sem Id") |
+| **Mudança de status agendada** | O acionador `mudarStatusAgendados` não estava criado (371 casos agendados). O PO troca à mão o destino "Acompanhamento" por "Não trabalhado (fora do prazo)" e cria o acionador (Head, a cada hora). Conferir: o status não é final e está na aba 1 do Trabalho |
 | **Retenção no Google Chat** | **Feito na Etapa 95.** Falta só, na planilha do PO: a TI liberar os webhooks do Chat (se a opção não aparecer no espaço), guardar o endereço e informar a meta do mês em Configurações › Canais de trabalho |
 | **Volume** | 30 mil linhas hoje ocupam ~9% do teto de 10 milhões de células. Ver a seção 8 de [`01-arquitetura.md`](01-arquitetura.md) |

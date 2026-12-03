@@ -2430,6 +2430,22 @@ pequena leva 1,1 s e a aba inteira 2,2 s — a ida é cara, a célula quase de g
 máximo 7, a Produtividade no máximo 7), com o teto de nunca ler mais que a base uma vez. A régua das
 linhas da fila (1.000 células por ida) ficou como estava: ali o bloco já é um só.
 
+### 123 · A regra do 3º dia útil dobrou as datas formatadas da Produtividade
+
+**Sintoma.** A aba ERROS da planilha do PO, depois da 1.98, mostrava a Produtividade com 2 a 4 s
+"formatando datas" (e o Trabalho, em alguns momentos, 5,9 s).
+
+**Causa.** A 1.98 passou a ler as colunas da finalização da RET para achar os casos de cada período,
+e cada data lida virava texto pelo `Utilities.formatDate` — uma ida ao serviço do Google por data. No
+simulador, com a base do tamanho da do PO, a Produtividade foi de 5.769 para 11.397 datas formatadas.
+A medição da 1.98 contou as idas à planilha, e não as idas ao serviço de datas.
+
+**Defesa.** As datas só de números (ano, mês, dia, hora, minuto) depois de 2019 são feitas no código
+(Etapa 99), com o deslocamento do fuso MEDIDO uma vez por execução — e, se o fuso não for fixo, tudo
+volta ao serviço. A Produtividade foi para 2 idas (a medição). O teste confere 30 mil instantes e as
+viradas de dia contra o relógio de São Paulo, e a resposta da Produtividade com e sem o atalho, campo
+a campo.
+
 ---
 
 ## O que esta lista ensina
