@@ -1535,7 +1535,11 @@ tela existir**:
 
 1. **De onde vêm.** Colar o conteúdo da outra planilha, ou dar o link dela.
    Colar funciona sempre; o link é melhor para quem repete toda semana, e exige
-   que a conta que roda o PGO tenha acesso àquela planilha. Depois de conferido,
+   que a conta que roda o PGO tenha acesso àquela planilha. **Desde a 2.00 vale
+   colar o link inteiro**, como ele aparece no navegador (o Id sozinho continua
+   valendo). Com o **Nome da aba em branco, vale a aba que o link aponta** (o
+   `#gid=` do fim do link — a aba que estava aberta quando ele foi copiado); sem
+   ela no link, a primeira aba. O nome escrito ganha do link. Depois de conferido,
    o cartão encolhe para uma linha ("12 linha(s) · 7 coluna(s)") com um **trocar**
    que volta ao começo.
 2. **Conferir as colunas.** O servidor devolve os números (linhas na origem, quantas
@@ -1588,6 +1592,32 @@ marcada em "Não repetir o que já entrou":
   que a gravação faz; quando nada entraria, o recado separa os dois motivos.
 - **Dá para desmarcar** ("trazer tudo") ou trocar por uma coluna. Canal sem
   proposta em pedaços (a Mesa, o VG) não tem a opção.
+
+### A proposta que já está no Prisma (regra 2)
+
+Pedido do PO (versão 2.00): além da regra do mesmo mês, a Importação da RET
+olha o Prisma inteiro. Se a proposta do arquivo **já existe no Prisma — em
+qualquer mês, em qualquer status** —, o passo 2 mostra um quadro:
+
+> **3 proposta(s) desta planilha já estão no Prisma em outro mês**: **7-0000123**
+> (outubro de 2026 · Retido), … O que fazer com elas?
+> ◯ Pular as 3 ◯ Manter as 3 (importar mesmo assim)
+
+- **Uma decisão só, para todas**: pular ou manter. Ao escolher, a conferência
+  roda de novo, e os números de cima e a faixa do pé passam a dizer o que vai
+  acontecer.
+- **O Importar fica travado até a escolha** — o botão, a faixa do pé ("escolha o
+  que fazer com as 3 proposta(s)…") e o aviso da conferência dizem o porquê. O
+  servidor também recusa importar sem ela ("Nada foi gravado"), para uma página
+  antiga não passar por cima.
+- **O mês e o status** são os do caso **mais recente** daquela proposta no Prisma.
+- **A regra 1 continua igual**: a do mesmo mês é pulada sozinha e não entra neste
+  quadro — por isso o título diz "em outro mês". Desmarcada a regra 1, a do mesmo
+  mês também cai aqui.
+- **Caso excluído não conta.** Trocar o arquivo, o canal ou recomeçar pede a
+  escolha de novo. O resultado mostra "Já estavam no Prisma, puladas", e a
+  auditoria da importação diz "N já no Prisma: puladas" (ou "mantidas").
+- **Só a RET** (o canal com a proposta em pedaços).
 
 ### A mudança de status agendada
 
@@ -2110,6 +2140,29 @@ em Ajustes Gerais leva junto os cartões que o contam; um cartão que ficou apon
 para algo que não existe aparece marcado aqui, e não impede de salvar os outros.
 
 ![Os cartões e os gráficos](imagens/tela-configuracoes-paineis.png)
+
+### Propostas repetidas (o analisador)
+
+Configurações › **Propostas repetidas** (versão 2.00, pedido do PO) mostra as
+propostas que estão **mais de uma vez na RET**, em dois modos, num botão de
+alternar com a conta de cada um:
+
+- **No mesmo mês** — a mesma proposta recebida duas vezes no mesmo mês (a regra
+  que a Importação já pula; aqui aparecem as que entraram antes dela, ou pelo
+  cadastro manual);
+- **Em qualquer mês** — a proposta que entrou de novo, meses depois.
+
+Cada grupo é uma tabela — **Caso, Recebido em, Status, Analista** —, do mais
+antigo ao mais recente, com o selo **"a mais recente"**: a de data de recepção
+mais nova (sem ela, a data em que entrou); **no empate, a que entrou por último**.
+Os grupos vêm do mais recente para o mais antigo (até 200 por modo).
+
+**"Excluir a mais recente (caso X)"** apaga só aquele caso, com o mesmo aviso de
+atenção e a mesma auditoria do Excluir da fila — mais uma linha
+`proposta.repetida.excluir` dizendo qual caso ficou. O servidor confere de novo
+que ele ainda é o mais recente: com a tela velha, recusa e recarrega a lista.
+Casos já excluídos não contam. A contagem no menu fica em branco de propósito —
+contar ali leria a base inteira toda vez que Configurações abre.
 
 ### O arquivo da auditoria
 

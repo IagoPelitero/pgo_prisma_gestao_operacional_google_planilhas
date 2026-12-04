@@ -5009,6 +5009,77 @@ base suja sem problema.
 
 ---
 
+## Etapa 100 — A proposta repetida (Importação e Configurações) e o link da planilha (versão 2.00)
+
+**Pedido do PO (04/12/2026):** "um analisador dentro de Configurações e na aba de importação que irá
+avisar caso aquela mesma proposta já exista no Prisma. Em Configurações ele deve permitir que eu exclua
+a mais recente e na aba de importação eu devo decidir se ela permanece ou se ela deve ser pulada. Serão
+2 regras, sendo uma de verificar na mesma planilha e no mesmo mês dentro do Prisma e outra que olhe o
+Prisma e diga se possui a mesma proposta e se deve ser pulada." E: "a aba de importação pode ler o link
+todo da planilha? Será mais fácil que só o ID".
+
+**Decisões do PO** (com as imagens aprovadas antes):
+
+| Pergunta | Resposta |
+|---|---|
+| A regra 1 (mesmo mês) na Importação | **Como está**: pula sozinha |
+| A regra 2 (já no Prisma) | Qualquer mês, **qualquer status**; **uma decisão para todas** — pular ou manter |
+| Sem a escolha | **Travar** o Importar (e o servidor recusa) |
+| O que a lista mostra | A proposta, **o mês e o status** do caso que já está no Prisma |
+| "A mais recente" em Configurações | A **recepção mais nova**; no empate, a que **entrou por último** |
+| Excluir | Um por grupo, com o **mesmo aviso e a mesma auditoria** do Excluir da fila |
+| Canais | **Só a RET** |
+| O link | **Sim**; com o Nome da aba em branco, **a aba do link** (o `#gid=`) |
+
+**O que mudou:**
+
+- **A regra 2 na Importação** (`regraDoJaNoPrisma_`, `pularPorqueJaEstaNoPrisma_`): as propostas da base,
+  lidas por **colunas** (os pedaços, as datas, o status, a `_Visivel`) — a mesma leitura da regra 1, numa
+  memória só (`regrasDaImportacao_`). A conferência devolve `jaNoPrisma` (quantas, a lista com o mês e o
+  status do caso mais recente, a decisão). Com "pular", a linha sai antes do rodízio, como a repetida;
+  com "manter", entra. Sem decisão, a importação é recusada antes de gravar. A auditoria da importação
+  diz "N já no Prisma: puladas|mantidas".
+- **A tela da Importação:** o quadro com a lista e os dois botões de escolha (escolher confere de novo);
+  o Importar travado, o resumo do pé e o aviso da conferência pedem a escolha; "Ficam de fora" e o
+  resultado contam as puladas. Trocar o arquivo, o canal ou recomeçar zera a escolha.
+- **O analisador** (Configurações › Propostas repetidas, `propostasRepetidas`, `excluirPropostaRepetida`):
+  os grupos no mesmo mês e em qualquer mês (até 200 por modo), a tabela de cada um, o selo "a mais
+  recente" e "Excluir a mais recente (caso X)". O servidor reconfere que o caso ainda é o mais recente
+  (tela velha → recusa e recarrega), exclui pelo `excluirCaso` e grava `proposta.repetida.excluir`
+  ("ficou o caso Y"). Exige a ação `configurar`. A contagem do menu fica em branco de propósito (contar
+  leria a base a cada abertura de Configurações).
+- **O link inteiro** (`idDaPlanilhaDoLink_`, `abaDoLink_`): o Id sai do `/d/…/`; a aba, do `gid` — o do
+  `#` ganha do `?gid` (o link traz os dois quando a pessoa troca de aba sem recarregar). O link de uma aba
+  que não existe mais é recusado com as abas que existem. Vale para as outras telas que abrem planilha
+  de fora (a mensagem agora diz "Confira o link (ou o Id…)").
+- **A versão:** a Etapa 100 é a **2.00** — "1.100" se leria como menor que a 1.99. A regra do teste passou
+  a ser `(1 + etapa ÷ 100).(etapa mod 100)`: a 101 será a 2.01.
+
+**Testes:** `testes-200.js` (novo), 34 testes — o link (o Id, o gid, a aba escrita ganhando, sem aba, a
+aba que sumiu, a importação pelo link), a regra 2 (a lista com mês e status, pular, manter, a recusa sem
+escolha, a escolha inventada, a auditoria, qualquer status, a regra 1 intacta, sem a regra 1, o caso
+excluído, o caso mais recente, a Mesa sem a regra), o analisador (os dois modos, o empate, a ordem, a
+permissão, excluir, o caso que não é o mais recente, a tela velha, a regra do mês) e as telas. Em
+`testes-importacao-em-passos.js`, mais 2 (o botão travado e o quadro da escolha).
+**Quebras de propósito** (8): sem a recusa do servidor → 2 falham; o empate ao contrário → 2; "manter"
+pulando → 3; o excluído contando → 3; o `?gid` antes do `#gid` → 1; o link sem tirar o Id → 6; o botão
+sem a trava → 2; excluir qualquer caso do grupo → 1.
+**Testes antigos ajustados:** a ordem das seções de Configurações (a nova antes de Estrutura), a mensagem
+do Id que não abre (Corretoras), a regra do número da versão, e o montador de pedaços da Importação, que
+passou a trazer os dois ajudantes da regra 2.
+**No navegador:** dois testes novos de ponta a ponta — a Importação com a proposta que já está no Prisma
+(o aviso, o quadro com o mês e o status, o Importar travado, "Pular" destravando com o número certo, o
+Canal de origem mantido, o resultado e a base) e Configurações › Propostas repetidas (os dois modos, o
+selo, o aviso de exclusão, o grupo que some e o caso que fica). A tabela de cada grupo ganhou estilo
+próprio (`tabela-repetida`): a do Raio-X não quebrava o texto e cortava o Status e o Analista na coluna
+do meio.
+Suíte 2048/2048; ponta a ponta 64/64; responsividade (96 combinações) e varredura de cliques com a base
+suja sem problema.
+
+**Versão:** 2.00. O Excel marca com ◆ o que mudou desde a 1.99.
+
+---
+
 ## O que ainda está em aberto
 
 | Assunto | Situação |
