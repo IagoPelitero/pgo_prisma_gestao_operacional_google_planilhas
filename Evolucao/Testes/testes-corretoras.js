@@ -816,7 +816,7 @@ function rodarTestesDeCorretoras() {
     // sistema não tem acesso à planilha.
     lanca(() => chamar('conferirImportacao')('corretoras',
       { tipo: 'planilha', planilhaId: 'nao-existe', aba: '' }),
-      'Confira o Id');
+      'Confira o link (ou o Id');
   });
 
   teste('o teto de linhas vale pela planilha também', () => {

@@ -248,7 +248,8 @@ function rodarTestesDaImportacaoDaRet() {
     const tela = lerTela('Importacao.html');
     contem(tela, 'function escolhaDoCanalDeOrigem()');
     contem(tela, "'<select class=\"filtro\" id=\"canal-de-origem-do-lote\" aria-required=\"true\"");
-    contem(tela, "(laudo.vaoEntrar && !faltaOCanalDeOrigem() ? '' : ' disabled')");
+    // A Etapa 100 juntou a trava da regra 2 na mesma condição.
+    contem(tela, "(laudo.vaoEntrar && !faltaOCanalDeOrigem() && !faltaDecidirOJaNoPrisma() ? '' : ' disabled')");
     contem(tela, "canalDeOrigem: opcoes.canalDeOrigem ? canalDeOrigem : ''");
   });
 }

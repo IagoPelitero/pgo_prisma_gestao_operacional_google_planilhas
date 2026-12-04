@@ -2593,6 +2593,37 @@ table.fila.legado td { color: var(--suave); }
 .mostrar-quantos[aria-pressed="true"] { position: relative; z-index: 1; }
 .mostrar-salvo { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--suave); }
 .mostrar-salvo svg { width: 14px; height: 14px; }
+/* A regra 2 da Importação (Etapa 100): a proposta que já está no Prisma, e a escolha. */
+.imp-ja-no-prisma {
+  margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--atencao);
+  border-radius: var(--raio); background: var(--superficie-2);
+}
+.imp-ja-no-prisma .config-dica { margin: 0 0 10px; }
+.imp-escolha { display: flex; flex-wrap: wrap; gap: 10px 22px; }
+.imp-escolha label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+/* Configurações › Propostas repetidas (Etapa 100). */
+.repetidas-modo { display: flex; flex-wrap: wrap; row-gap: 6px; margin: 4px 0 14px; font-size: 13px; }
+.repetidas-modo .mostrar-quantos { font-size: 13px; white-space: nowrap; }
+/* A tabela de cada grupo: cabe na coluna do meio, o texto quebra (o status é longo). */
+.tabela-repetida { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tabela-repetida th, .tabela-repetida td {
+  text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--linha);
+}
+.tabela-repetida thead th { font-size: 11.5px; color: var(--suave); white-space: nowrap; }
+.tabela-repetida tbody th { font-family: var(--fonte-dado); white-space: nowrap; }
+.tabela-repetida td:nth-child(2) { font-family: var(--fonte-dado); white-space: nowrap; }
+.repetida-grupo {
+  border: 1px solid var(--linha); border-radius: var(--raio); padding: 12px 14px;
+  margin: 0 0 14px; background: var(--superficie); min-width: 0;
+}
+.repetida-grupo h4 { margin: 0 0 8px; font-size: 15px; }
+.repetida-grupo h4 small { font-weight: 400; color: var(--suave); margin-left: 6px; }
+.repetida-recente {
+  display: table; margin: 4px 0 0; padding: 1px 8px; border-radius: 999px; font-family: var(--fonte);
+  font-size: 11.5px; font-weight: 700; background: var(--atencao-tenue); color: var(--texto); white-space: nowrap;
+}
+.repetida-grupo tr.mais-recente th, .repetida-grupo tr.mais-recente td { background: var(--atencao-tenue); }
+.repetida-grupo .config-acoes { margin-top: 10px; }
 /* Retidos por contato, o total da equipe (Etapa 99), na Produtividade. */
 .retidos-por-contato .linha-total td { font-weight: 700; border-top: 2px solid var(--linha); }
 .retidos-por-contato .porcentagem-retida { color: var(--bom); font-weight: 600; }

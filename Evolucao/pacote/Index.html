@@ -2128,6 +2128,37 @@ table.fila.legado td { color: var(--suave); }
 .mostrar-salvo { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--suave); }
 .mostrar-salvo svg { width: 14px; height: 14px; }
 
+.imp-ja-no-prisma {
+  margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--atencao);
+  border-radius: var(--raio); background: var(--superficie-2);
+}
+.imp-ja-no-prisma .config-dica { margin: 0 0 10px; }
+.imp-escolha { display: flex; flex-wrap: wrap; gap: 10px 22px; }
+.imp-escolha label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+
+.repetidas-modo { display: flex; flex-wrap: wrap; row-gap: 6px; margin: 4px 0 14px; font-size: 13px; }
+.repetidas-modo .mostrar-quantos { font-size: 13px; white-space: nowrap; }
+
+.tabela-repetida { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tabela-repetida th, .tabela-repetida td {
+  text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--linha);
+}
+.tabela-repetida thead th { font-size: 11.5px; color: var(--suave); white-space: nowrap; }
+.tabela-repetida tbody th { font-family: var(--fonte-dado); white-space: nowrap; }
+.tabela-repetida td:nth-child(2) { font-family: var(--fonte-dado); white-space: nowrap; }
+.repetida-grupo {
+  border: 1px solid var(--linha); border-radius: var(--raio); padding: 12px 14px;
+  margin: 0 0 14px; background: var(--superficie); min-width: 0;
+}
+.repetida-grupo h4 { margin: 0 0 8px; font-size: 15px; }
+.repetida-grupo h4 small { font-weight: 400; color: var(--suave); margin-left: 6px; }
+.repetida-recente {
+  display: table; margin: 4px 0 0; padding: 1px 8px; border-radius: 999px; font-family: var(--fonte);
+  font-size: 11.5px; font-weight: 700; background: var(--atencao-tenue); color: var(--texto); white-space: nowrap;
+}
+.repetida-grupo tr.mais-recente th, .repetida-grupo tr.mais-recente td { background: var(--atencao-tenue); }
+.repetida-grupo .config-acoes { margin-top: 10px; }
+
 .retidos-por-contato .linha-total td { font-weight: 700; border-top: 2px solid var(--linha); }
 .retidos-por-contato .porcentagem-retida { color: var(--bom); font-weight: 600; }
 
@@ -2837,6 +2868,11 @@ var Moldura = (function () {
     sinalizadores:
       '<path d="M6.4 20.4V4"></path>'
       + '<path d="M6.4 4.8h10.2l-2.4 3.6 2.4 3.6H6.4"></path>',
+
+    propostas:
+      '<rect x="8.4" y="8.4" width="11.2" height="12.2" rx="1.8"></rect>'
+      + '<path d="M15.6 8.4V5.2a1.8 1.8 0 0 0-1.8-1.8H6.2a1.8 1.8 0 0 0-1.8 1.8v9.4a1.8 1.8 0 0 0 1.8 1.8h2.2"></path>'
+      + '<path d="M11.4 12.6h5.2M11.4 16.2h3.6"></path>',
 
     estrutura:
       '<path d="M9 4.4H7.4A1.6 1.6 0 0 0 5.8 6v13.2a1.6 1.6 0 0 0 1.6 1.6h9.2a1.6 1.6 0 0 0 1.6-1.6V6a1.6 1.6 0 0 0-1.6-1.6H15"></path>'
@@ -8165,6 +8201,8 @@ var TelaImportacao = (function () {
   var agendarDias = '';
   var agendarPara = '';
 
+  var decisaoJaNoPrisma = '';
+
   var oQueImportar = 'casos';
   var canalAceitaChat = false;
   function ehChat() { return oQueImportar === 'chat'; }
@@ -8297,12 +8335,12 @@ var TelaImportacao = (function () {
 
   function desenharLink() {
     return '<div class="grade">'
-      + '<label class="campo"><span>Id da planilha</span>'
+      + '<label class="campo"><span>Link da planilha</span>'
       + '<input type="text" id="planilha-id" value="' + escapar(fonte.planilhaId) + '"'
-      + ' placeholder="o pedaço do endereço entre /d/ e /edit"></label>'
+      + ' placeholder="cole o link inteiro (ou só o Id)"></label>'
       + '<label class="campo"><span>Nome da aba</span>'
       + '<input type="text" id="planilha-aba" value="' + escapar(fonte.aba) + '"'
-      + ' placeholder="em branco = a primeira aba"></label>'
+      + ' placeholder="em branco = a aba do link (ou a primeira)"></label>'
       + '</div>'
       + '<p class="imp-sub">A conta que abre o PGO precisa ter acesso a essa planilha.</p>';
   }
@@ -8333,7 +8371,7 @@ var TelaImportacao = (function () {
       + '<div class="imp-barra-botoes">'
       + '<button type="button" class="botao vazado" id="recomecar-da-barra">Recomeçar</button>'
       + '<button type="button" class="botao" id="importar-agora"'
-      + (laudo.vaoEntrar && !faltaOCanalDeOrigem() ? '' : ' disabled') + '>'
+      + (laudo.vaoEntrar && !faltaOCanalDeOrigem() && !faltaDecidirOJaNoPrisma() ? '' : ' disabled') + '>'
       + 'Importar ' + laudo.vaoEntrar + ' ' + oQue(false) + '(s)</button></div></div>';
   }
 
@@ -8351,6 +8389,9 @@ var TelaImportacao = (function () {
       partes.push(canalDeOrigem ? opcoes.canalDeOrigem.rotulo.toLowerCase() + ' ' + canalDeOrigem
         : 'escolha o ' + opcoes.canalDeOrigem.rotulo.toLowerCase());
     }
+    if (faltaDecidirOJaNoPrisma()) {
+      partes.push('escolha o que fazer com as ' + laudo.jaNoPrisma.quantos + ' proposta(s) que já estão no Prisma');
+    }
     return partes.join(' · ');
   }
 
@@ -8365,7 +8406,9 @@ var TelaImportacao = (function () {
       + '<div class="imp-numero bom"><span>Vão entrar</span><strong>' + laudo.vaoEntrar + '</strong></div>'
       + (laudo.vaoSerPuladas
         ? '<div class="imp-numero atencao" title="' + laudo.motivosParaPular.vazia + ' em branco, '
-          + laudo.motivosParaPular.repetida + ' repetidas"><span>Ficam de fora</span><strong>'
+          + laudo.motivosParaPular.repetida + ' repetidas'
+          + (laudo.motivosParaPular.noPrismaPuladas ? ', ' + laudo.motivosParaPular.noPrismaPuladas
+            + ' já no Prisma' : '') + '"><span>Ficam de fora</span><strong>'
           + laudo.vaoSerPuladas + '</strong></div>' : '')
       + (laudo.premios || []).map(function (premio) {
         return '<div class="imp-numero" title="Soma da coluna &quot;' + escapar(premio.coluna)
@@ -8375,6 +8418,7 @@ var TelaImportacao = (function () {
       }).join('')
       + '</div>'
       + porQueRepetem(laudo.motivosParaPular, 'vão ficar de fora')
+      + desenharJaNoPrisma()
       + (laudo.passaDoLimite
         ? '<p class="aviso-janela">São ' + laudo.linhasNaFonte + ' linhas, e o '
           + 'limite é ' + laudo.limite + '. Divida em levas: se o mapeamento '
@@ -8640,9 +8684,34 @@ var TelaImportacao = (function () {
     return !ehChat() && !!(opcoes && opcoes.canalDeOrigem) && !canalDeOrigem;
   }
 
+  function faltaDecidirOJaNoPrisma() {
+    return !ehChat() && !!(laudo && laudo.jaNoPrisma && laudo.jaNoPrisma.quantos) && !decisaoJaNoPrisma;
+  }
+
   function atualizarBotaoDeImportar() {
     var botao = elemento('importar-agora');
-    if (botao && laudo) botao.disabled = !laudo.vaoEntrar || faltaOCanalDeOrigem();
+    if (botao && laudo) botao.disabled = !laudo.vaoEntrar || faltaOCanalDeOrigem() || faltaDecidirOJaNoPrisma();
+  }
+
+  function desenharJaNoPrisma() {
+    var dados = laudo && laudo.jaNoPrisma;
+    if (!dados || !dados.quantos) return '';
+    var mostrados = (dados.lista || []).map(function (uma) {
+      return '<strong>' + escapar(uma.proposta) + '</strong> (' + escapar(uma.mes)
+        + (uma.status ? ' · ' + escapar(uma.status) : '') + ')';
+    });
+    return '<div class="imp-ja-no-prisma" role="group" aria-labelledby="titulo-ja-no-prisma">'
+      + '<p class="config-dica" id="titulo-ja-no-prisma"><strong>' + dados.quantos
+      + ' proposta(s) desta planilha já estão no Prisma' + (dados.comARegraDoMes ? ' em outro mês' : '')
+      + '</strong>: ' + mostrados.join(', ')
+      + (dados.quantos > mostrados.length ? ' e mais ' + (dados.quantos - mostrados.length) : '')
+      + '. O que fazer com elas?</p>'
+      + '<div class="imp-escolha">'
+      + '<label><input type="radio" name="ja-no-prisma" value="pular"'
+      + (decisaoJaNoPrisma === 'pular' ? ' checked' : '') + '> Pular as ' + dados.quantos + '</label>'
+      + '<label><input type="radio" name="ja-no-prisma" value="manter"'
+      + (decisaoJaNoPrisma === 'manter' ? ' checked' : '') + '> Manter as ' + dados.quantos
+      + ' (importar mesmo assim)</label></div></div>';
   }
 
   function quemEstaFora() {
@@ -8722,6 +8791,11 @@ var TelaImportacao = (function () {
         return '<div class="indicador tom-neutro"><span class="rotulo">' + escapar(premio.rotulo)
           + ' importado</span><strong class="numero">' + emReais(premio.total) + '</strong></div>';
       }).join('')
+      + (resultado.pulados.noPrismaPuladas
+        ? '<div class="indicador tom-atencao"><span class="rotulo">Já estavam no Prisma, puladas'
+          + '</span><strong class="numero">' + resultado.pulados.noPrismaPuladas
+          + '</strong></div>'
+        : '')
       + (resultado.pulados.vazia
         ? '<div class="indicador tom-neutro"><span class="rotulo">Linhas em branco'
           + '</span><strong class="numero">' + resultado.pulados.vazia
@@ -8760,6 +8834,7 @@ var TelaImportacao = (function () {
       statusDoLote = null;
       dataDeRecepcao = 'planilha';
       canalDeOrigem = '';
+      decisaoJaNoPrisma = '';
       agendarDias = '';
       agendarPara = '';
       desenharSeletor();
@@ -8782,13 +8857,19 @@ var TelaImportacao = (function () {
       desenhar();
     });
 
-    cliques('#conferir-importacao', conferir);
+    cliques('#conferir-importacao', function () { decisaoJaNoPrisma = ''; conferir(); });
+
+    mudancas('[name="ja-no-prisma"]', function (caixa) {
+      decisaoJaNoPrisma = caixa.value;
+      conferir();
+    });
     cliques('#importar-agora', importar);
 
     cliques('#recomecar-do-laudo, #recomecar-da-barra, #importar-outro-lote', function () {
       laudo = null;
       resultado = null;
       deParaEscolhido = null;
+      decisaoJaNoPrisma = '';
       desenhar();
     });
 
@@ -8930,7 +9011,8 @@ var TelaImportacao = (function () {
         colunaQueIdentifica: colunaQueIdentifica || '',
         statusDoLote: statusQueVale(),
         agendamento: agendamentoDoLote(),
-        dataDeRecepcao: opcoes.dataDeRecepcao ? dataDeRecepcao : ''
+        dataDeRecepcao: opcoes.dataDeRecepcao ? dataDeRecepcao : '',
+        jaNoPrisma: decisaoJaNoPrisma
       });
     conferencia
       .entao(function (resposta) {
@@ -8965,6 +9047,10 @@ var TelaImportacao = (function () {
     if (motivos.jaNoPgo) {
       avisos.push('<strong>' + motivos.jaNoPgo + ' ' + deQue + '</strong> vão ficar de fora porque '
         + 'já estão no PGO' + (motivos.mes ? ' em ' + escapar(motivos.mes) : '') + '.');
+    }
+    if (laudo.jaNoPrisma && laudo.jaNoPrisma.quantos && !decisaoJaNoPrisma) {
+      avisos.push('<strong>' + laudo.jaNoPrisma.quantos + ' proposta(s)</strong> desta planilha já estão no '
+        + 'Prisma. Escolha, no passo 2, se elas são puladas ou mantidas — o Importar espera a escolha.');
     }
     if (motivos.repetidaNoArquivo) {
       avisos.push('<strong>' + motivos.repetidaNoArquivo + ' ' + deQue + '</strong> vão ficar de fora '
@@ -9066,7 +9152,8 @@ var TelaImportacao = (function () {
         statusDoLote: statusQueVale(),
         agendamento: agendamentoDoLote(),
         dataDeRecepcao: opcoes.dataDeRecepcao ? dataDeRecepcao : '',
-        canalDeOrigem: opcoes.canalDeOrigem ? canalDeOrigem : ''
+        canalDeOrigem: opcoes.canalDeOrigem ? canalDeOrigem : '',
+        jaNoPrisma: decisaoJaNoPrisma
       });
     gravacao
       .entao(function (resposta) {
@@ -10426,7 +10513,117 @@ var TelaConfiguracoes = (function () {
     if (secaoAtual === 'analises') return carregarAnalises();
     if (secaoAtual === 'sinalizadores') return carregarSinalizadores();
     if (secaoAtual === 'identidade') return desenharIdentidade();
+    if (secaoAtual === 'propostas') return carregarPropostasRepetidas();
     if (secaoAtual === 'estrutura') return carregarEstrutura();
+  }
+
+  var modoDasRepetidas = 'mes';
+
+  function carregarPropostasRepetidas() {
+    aguarde('Procurando propostas repetidas na RET…');
+    Servidor.chamar('propostasRepetidas')
+      .entao(function (resposta) {
+        dados.repetidas = resposta;
+        desenharPropostasRepetidas();
+      })
+      .senao(falhou);
+  }
+
+  function desenharPropostasRepetidas() {
+    if (respostaAtrasada('propostas')) return;
+    var resposta = dados.repetidas;
+    if (!resposta.canal) {
+      elemento('config-lista').innerHTML = '<p class="config-aviso forte">Nenhum canal com proposta '
+        + 'e competência foi encontrado — o analisador olha a RET. Confira, em Canais de trabalho, '
+        + 'se a RET está visível e tem a coluna da proposta.</p>';
+      elemento('config-painel').innerHTML = '';
+      return;
+    }
+    var doMes = modoDasRepetidas === 'mes';
+    var grupos = doMes ? resposta.mesmoMes : resposta.qualquerMes;
+    var total = doMes ? resposta.totalMesmoMes : resposta.totalQualquerMes;
+
+    var botaoDoModo = function (modo, rotulo, quantos) {
+      return '<button type="button" class="mostrar-quantos" data-modo-repetidas="' + modo + '"'
+        + ' aria-pressed="' + (modoDasRepetidas === modo ? 'true' : 'false') + '">'
+        + escapar(rotulo) + ' · ' + quantos + '</button>';
+    };
+
+    var desenhados = grupos.map(function (grupo) {
+      var linhas = grupo.casos.map(function (caso) {
+        return '<tr' + (caso.maisRecente ? ' class="mais-recente"' : '') + '>'
+          + '<th scope="row">' + escapar(caso.id)
+          + (caso.maisRecente ? '<span class="repetida-recente">a mais recente</span>' : '') + '</th>'
+          + '<td>' + escapar(caso.recebido) + '</td>'
+          + '<td>' + escapar(caso.status) + '</td>'
+          + '<td>' + escapar(caso.analista) + '</td></tr>';
+      }).join('');
+      return '<section class="repetida-grupo" aria-label="Proposta ' + escapar(grupo.proposta) + '">'
+        + '<h4>Proposta ' + escapar(grupo.proposta)
+        + '<small>' + grupo.casos.length + ' casos' + (grupo.mes ? ' · ' + escapar(grupo.mes) : '')
+        + '</small></h4>'
+        + '<div class="rolagem-tabela"><table class="tabela-repetida">'
+        + '<thead><tr><th scope="col">Caso</th><th scope="col">Recebido em</th>'
+        + '<th scope="col">Status</th><th scope="col">Analista</th></tr></thead>'
+        + '<tbody>' + linhas + '</tbody></table></div>'
+        + '<div class="config-acoes"><button type="button" class="botao perigo pequeno"'
+        + ' data-excluir-repetida="' + escapar(grupo.maisRecente) + '">'
+        + 'Excluir a mais recente (caso ' + escapar(grupo.maisRecente) + ')</button></div>'
+        + '</section>';
+    }).join('');
+
+    elemento('config-lista').innerHTML = '<div class="config-cabeca">'
+      + '<span class="config-titulo">' + total + ' proposta(s) repetida(s) '
+      + (doMes ? 'no mesmo mês' : 'em qualquer mês') + ' · ' + escapar(resposta.canal.nome) + '</span></div>'
+      + '<div class="mostrar-grupo repetidas-modo" role="group" aria-label="Qual regra olhar">'
+      + '<span>Repetida</span>'
+      + botaoDoModo('mes', 'No mesmo mês', resposta.totalMesmoMes)
+      + botaoDoModo('qualquer', 'Em qualquer mês', resposta.totalQualquerMes)
+      + '</div>'
+      + (total > grupos.length
+        ? '<p class="config-explica">Mostrando as ' + grupos.length + ' mais recentes de ' + total
+          + '. Excluir uma traz a próxima.</p>'
+        : '')
+      + (desenhados || '<p class="config-vazio">Nenhuma proposta repetida '
+        + (doMes ? 'no mesmo mês' : 'em qualquer mês') + '. Tudo certo por aqui.</p>');
+
+    elemento('config-painel').innerHTML = '<div class="config-form">'
+      + tituloDoPainel('Como funciona', 'As duas regras da proposta repetida')
+      + '<p class="config-explica"><strong>No mesmo mês</strong>: a mesma proposta recebida duas vezes '
+      + 'no mesmo mês. É a regra que a Importação já usa para pular — aqui aparecem as que entraram '
+      + 'antes dela, ou pelo cadastro manual.</p>'
+      + '<p class="config-explica"><strong>Em qualquer mês</strong>: a proposta que já está no Prisma, '
+      + 'em qualquer mês e em qualquer status. Na Importação, você decide se elas são puladas ou '
+      + 'mantidas — o Importar espera a escolha.</p>'
+      + '<p class="config-explica"><strong>A mais recente</strong> é a de recepção mais nova; no empate, '
+      + 'a que entrou por último na planilha. Só ela pode ser excluída daqui, uma de cada vez.</p>'
+      + '<p class="config-explica">Excluir é de vez, como o Excluir da fila: o que havia no caso fica '
+      + 'na auditoria, com quem excluiu e quando. Casos já excluídos não contam.</p>'
+      + '</div>';
+
+    ligarCliques('[data-modo-repetidas]', function (botao) {
+      modoDasRepetidas = botao.getAttribute('data-modo-repetidas');
+      desenharPropostasRepetidas();
+    });
+    ligarCliques('[data-excluir-repetida]', function (botao) {
+      var id = botao.getAttribute('data-excluir-repetida');
+      var regra = modoDasRepetidas;
+      Formulario.confirmarExclusao(id, function () {
+        botao.disabled = true;
+        Servidor.chamar('excluirPropostaRepetida', id, regra)
+          .entao(function (nova) {
+            dados.repetidas = nova;
+            desenharPropostasRepetidas();
+            avisarSalvo('Caso ' + id + ' excluído. A auditoria guardou o que ele tinha.');
+          })
+          .senao(function (erro) {
+            botao.disabled = false;
+            mostrarErroNoPainel(erro);
+
+            if (!respostaAtrasada('propostas')) carregarPropostasRepetidas();
+          });
+      });
+    });
   }
 
   function carregarCampos() {

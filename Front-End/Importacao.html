@@ -58,6 +58,11 @@ var TelaImportacao = (function () {
   // A mudança de status agendada (Etapa 78): em branco, o lote não agenda nada.
   var agendarDias = '';
   var agendarPara = '';
+  // A regra 2 (Etapa 100): as propostas que já estão no Prisma — 'pular' ou
+  // 'manter', para todas. Vazio = não escolheu: o Importar fica travado
+  // (decisão do PO). Vale para a conferência em curso; conferir outro arquivo
+  // pede a escolha de novo.
+  var decisaoJaNoPrisma = '';
   // O que importar. Na Mesa há dois destinos: os casos do canal e os
   // atendimentos do chat (pedido do PO: "ler uma planilha de chat ficou confuso"
   // — agora o chat entra por esta mesma tela). O fluxo é o mesmo; muda o
@@ -210,12 +215,12 @@ var TelaImportacao = (function () {
 
   function desenharLink() {
     return '<div class="grade">'
-      + '<label class="campo"><span>Id da planilha</span>'
+      + '<label class="campo"><span>Link da planilha</span>'
       + '<input type="text" id="planilha-id" value="' + escapar(fonte.planilhaId) + '"'
-      + ' placeholder="o pedaço do endereço entre /d/ e /edit"></label>'
+      + ' placeholder="cole o link inteiro (ou só o Id)"></label>'
       + '<label class="campo"><span>Nome da aba</span>'
       + '<input type="text" id="planilha-aba" value="' + escapar(fonte.aba) + '"'
-      + ' placeholder="em branco = a primeira aba"></label>'
+      + ' placeholder="em branco = a aba do link (ou a primeira)"></label>'
       + '</div>'
       + '<p class="imp-sub">A conta que abre o PGO precisa ter acesso a essa planilha.</p>';
   }
@@ -248,7 +253,7 @@ var TelaImportacao = (function () {
       + '<div class="imp-barra-botoes">'
       + '<button type="button" class="botao vazado" id="recomecar-da-barra">Recomeçar</button>'
       + '<button type="button" class="botao" id="importar-agora"'
-      + (laudo.vaoEntrar && !faltaOCanalDeOrigem() ? '' : ' disabled') + '>'
+      + (laudo.vaoEntrar && !faltaOCanalDeOrigem() && !faltaDecidirOJaNoPrisma() ? '' : ' disabled') + '>'
       + 'Importar ' + laudo.vaoEntrar + ' ' + oQue(false) + '(s)</button></div></div>';
   }
 
@@ -267,6 +272,9 @@ var TelaImportacao = (function () {
       partes.push(canalDeOrigem ? opcoes.canalDeOrigem.rotulo.toLowerCase() + ' ' + canalDeOrigem
         : 'escolha o ' + opcoes.canalDeOrigem.rotulo.toLowerCase());
     }
+    if (faltaDecidirOJaNoPrisma()) {
+      partes.push('escolha o que fazer com as ' + laudo.jaNoPrisma.quantos + ' proposta(s) que já estão no Prisma');
+    }
     return partes.join(' · ');
   }
 
@@ -281,7 +289,9 @@ var TelaImportacao = (function () {
       + '<div class="imp-numero bom"><span>Vão entrar</span><strong>' + laudo.vaoEntrar + '</strong></div>'
       + (laudo.vaoSerPuladas
         ? '<div class="imp-numero atencao" title="' + laudo.motivosParaPular.vazia + ' em branco, '
-          + laudo.motivosParaPular.repetida + ' repetidas"><span>Ficam de fora</span><strong>'
+          + laudo.motivosParaPular.repetida + ' repetidas'
+          + (laudo.motivosParaPular.noPrismaPuladas ? ', ' + laudo.motivosParaPular.noPrismaPuladas
+            + ' já no Prisma' : '') + '"><span>Ficam de fora</span><strong>'
           + laudo.vaoSerPuladas + '</strong></div>' : '')
       + (laudo.premios || []).map(function (premio) {
         return '<div class="imp-numero" title="Soma da coluna &quot;' + escapar(premio.coluna)
@@ -291,6 +301,7 @@ var TelaImportacao = (function () {
       }).join('')
       + '</div>'
       + porQueRepetem(laudo.motivosParaPular, 'vão ficar de fora')
+      + desenharJaNoPrisma()
       + (laudo.passaDoLimite
         ? '<p class="aviso-janela">São ' + laudo.linhasNaFonte + ' linhas, e o '
           + 'limite é ' + laudo.limite + '. Divida em levas: se o mapeamento '
@@ -616,9 +627,41 @@ var TelaImportacao = (function () {
     return !ehChat() && !!(opcoes && opcoes.canalDeOrigem) && !canalDeOrigem;
   }
 
+  /** A regra 2 achou propostas no Prisma, e ninguém escolheu ainda (Etapa 100). */
+  function faltaDecidirOJaNoPrisma() {
+    return !ehChat() && !!(laudo && laudo.jaNoPrisma && laudo.jaNoPrisma.quantos) && !decisaoJaNoPrisma;
+  }
+
   function atualizarBotaoDeImportar() {
     var botao = elemento('importar-agora');
-    if (botao && laudo) botao.disabled = !laudo.vaoEntrar || faltaOCanalDeOrigem();
+    if (botao && laudo) botao.disabled = !laudo.vaoEntrar || faltaOCanalDeOrigem() || faltaDecidirOJaNoPrisma();
+  }
+
+  /*
+    A REGRA 2 (Etapa 100, pedido do PO): a proposta da planilha já está no
+    Prisma — em qualquer mês, em qualquer status. Uma decisão só, para todas:
+    pular ou manter. Até escolher, o Importar fica travado. Escolher confere de
+    novo, para os números de cima e do pé dizerem o que vai acontecer.
+  */
+  function desenharJaNoPrisma() {
+    var dados = laudo && laudo.jaNoPrisma;
+    if (!dados || !dados.quantos) return '';
+    var mostrados = (dados.lista || []).map(function (uma) {
+      return '<strong>' + escapar(uma.proposta) + '</strong> (' + escapar(uma.mes)
+        + (uma.status ? ' · ' + escapar(uma.status) : '') + ')';
+    });
+    return '<div class="imp-ja-no-prisma" role="group" aria-labelledby="titulo-ja-no-prisma">'
+      + '<p class="config-dica" id="titulo-ja-no-prisma"><strong>' + dados.quantos
+      + ' proposta(s) desta planilha já estão no Prisma' + (dados.comARegraDoMes ? ' em outro mês' : '')
+      + '</strong>: ' + mostrados.join(', ')
+      + (dados.quantos > mostrados.length ? ' e mais ' + (dados.quantos - mostrados.length) : '')
+      + '. O que fazer com elas?</p>'
+      + '<div class="imp-escolha">'
+      + '<label><input type="radio" name="ja-no-prisma" value="pular"'
+      + (decisaoJaNoPrisma === 'pular' ? ' checked' : '') + '> Pular as ' + dados.quantos + '</label>'
+      + '<label><input type="radio" name="ja-no-prisma" value="manter"'
+      + (decisaoJaNoPrisma === 'manter' ? ' checked' : '') + '> Manter as ' + dados.quantos
+      + ' (importar mesmo assim)</label></div></div>';
   }
 
   /** Quem é deste canal e está de férias ou afastado. Pode vir vazio. */
@@ -722,6 +765,11 @@ var TelaImportacao = (function () {
         return '<div class="indicador tom-neutro"><span class="rotulo">' + escapar(premio.rotulo)
           + ' importado</span><strong class="numero">' + emReais(premio.total) + '</strong></div>';
       }).join('')
+      + (resultado.pulados.noPrismaPuladas
+        ? '<div class="indicador tom-atencao"><span class="rotulo">Já estavam no Prisma, puladas'
+          + '</span><strong class="numero">' + resultado.pulados.noPrismaPuladas
+          + '</strong></div>'
+        : '')
       + (resultado.pulados.vazia
         ? '<div class="indicador tom-neutro"><span class="rotulo">Linhas em branco'
           + '</span><strong class="numero">' + resultado.pulados.vazia
@@ -762,6 +810,7 @@ var TelaImportacao = (function () {
       statusDoLote = null;          // e o status padrão dele
       dataDeRecepcao = 'planilha';
       canalDeOrigem = '';           // a escolha é do lote, não passa de um canal a outro
+      decisaoJaNoPrisma = '';       // a da regra 2 também
       agendarDias = '';             // o agendamento é do lote, não passa de um canal a outro
       agendarPara = '';
       desenharSeletor();
@@ -784,7 +833,13 @@ var TelaImportacao = (function () {
       desenhar();
     });
 
-    cliques('#conferir-importacao', conferir);
+    // Conferir pelo botão é um arquivo (de novo): a escolha da regra 2 recomeça.
+    cliques('#conferir-importacao', function () { decisaoJaNoPrisma = ''; conferir(); });
+    // A escolha da regra 2 confere de novo: os números passam a valer para ela.
+    mudancas('[name="ja-no-prisma"]', function (caixa) {
+      decisaoJaNoPrisma = caixa.value;
+      conferir();
+    });
     cliques('#importar-agora', importar);
     // Um id por botão, e não um só: "trocar" (no passo 1 já feito), "Recomeçar"
     // (na faixa do pé) e "Importar outro lote" (depois de gravar) dizem coisas
@@ -794,6 +849,7 @@ var TelaImportacao = (function () {
       laudo = null;
       resultado = null;
       deParaEscolhido = null;
+      decisaoJaNoPrisma = '';
       desenhar();
     });
 
@@ -950,7 +1006,8 @@ var TelaImportacao = (function () {
         colunaQueIdentifica: colunaQueIdentifica || '',
         statusDoLote: statusQueVale(),
         agendamento: agendamentoDoLote(),
-        dataDeRecepcao: opcoes.dataDeRecepcao ? dataDeRecepcao : ''
+        dataDeRecepcao: opcoes.dataDeRecepcao ? dataDeRecepcao : '',
+        jaNoPrisma: decisaoJaNoPrisma
       });
     conferencia
       .entao(function (resposta) {
@@ -991,6 +1048,10 @@ var TelaImportacao = (function () {
     if (motivos.jaNoPgo) {
       avisos.push('<strong>' + motivos.jaNoPgo + ' ' + deQue + '</strong> vão ficar de fora porque '
         + 'já estão no PGO' + (motivos.mes ? ' em ' + escapar(motivos.mes) : '') + '.');
+    }
+    if (laudo.jaNoPrisma && laudo.jaNoPrisma.quantos && !decisaoJaNoPrisma) {
+      avisos.push('<strong>' + laudo.jaNoPrisma.quantos + ' proposta(s)</strong> desta planilha já estão no '
+        + 'Prisma. Escolha, no passo 2, se elas são puladas ou mantidas — o Importar espera a escolha.');
     }
     if (motivos.repetidaNoArquivo) {
       avisos.push('<strong>' + motivos.repetidaNoArquivo + ' ' + deQue + '</strong> vão ficar de fora '
@@ -1096,7 +1157,8 @@ var TelaImportacao = (function () {
         statusDoLote: statusQueVale(),
         agendamento: agendamentoDoLote(),
         dataDeRecepcao: opcoes.dataDeRecepcao ? dataDeRecepcao : '',
-        canalDeOrigem: opcoes.canalDeOrigem ? canalDeOrigem : ''
+        canalDeOrigem: opcoes.canalDeOrigem ? canalDeOrigem : '',
+        jaNoPrisma: decisaoJaNoPrisma
       });
     gravacao
       .entao(function (resposta) {

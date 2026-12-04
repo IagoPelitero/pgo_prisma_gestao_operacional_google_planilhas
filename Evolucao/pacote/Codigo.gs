@@ -9,7 +9,7 @@
 
        node Evolucao/Testes/gerar-pacote.js
 
-   Gerado em 2026-12-03 20:18
+   Gerado em 2026-12-04 18:40
    ========================================================================== */
 
 
@@ -1520,14 +1520,26 @@ function exigirQuePossaEscreverNaAbaDeFora_(nomeDaAba) {
     + 'a planilha de cadastros direto.');
 }
 
+function idDaPlanilhaDoLink_(texto) {
+  var limpo = String(texto || '').trim();
+  var achado = /\/d\/([A-Za-z0-9_-]+)/.exec(limpo);
+  return achado ? achado[1] : limpo;
+}
+
+function abaDoLink_(texto) {
+  var limpo = String(texto || '');
+  var achado = /#(?:.*&)?gid=(\d+)/.exec(limpo) || /[?&]gid=(\d+)/.exec(limpo);
+  return achado ? Number(achado[1]) : null;
+}
+
 function abrirPlanilhaDeFora_(idDaPlanilha) {
-  var id = String(idDaPlanilha || '').trim();
-  if (!id) throw new Error('Informe o Id da planilha.');
+  var id = idDaPlanilhaDoLink_(idDaPlanilha);
+  if (!id) throw new Error('Informe o link ou o Id da planilha.');
   try {
     return SpreadsheetApp.openById(id);
   } catch (erro) {
     throw new Error('Não consegui abrir a planilha: ' + (erro.message || erro)
-      + ' Confira o Id — ele é o pedaço do endereço entre /d/ e /edit — e se '
+      + ' Confira o link (ou o Id, o pedaço do endereço entre /d/ e /edit) e se '
       + 'esta conta tem acesso a ela.');
   }
 }
@@ -5628,7 +5640,17 @@ function gradeDeOutraPlanilha_(idDaPlanilha, nomeDaAba) {
   var planilha = abrirPlanilhaDeFora_(idDaPlanilha);
   var procurado = String(nomeDaAba || '').trim();
 
-  var aba = procurado ? planilha.getSheetByName(procurado) : planilha.getSheets()[0];
+  var doLink = procurado ? null : abaDoLink_(idDaPlanilha);
+  if (doLink !== null) {
+    var pelaLigacao = planilha.getSheets().filter(function (uma) { return uma.getSheetId() === doLink; })[0];
+    if (!pelaLigacao) {
+      throw new Error('O link aponta para uma aba que não existe mais nessa planilha. As abas dela são: '
+        + planilha.getSheets().map(function (uma) { return uma.getName(); }).join(', ')
+        + '. Escreva o nome da aba, ou copie o link de novo.');
+    }
+  }
+
+  var aba = procurado ? planilha.getSheetByName(procurado) : (doLink !== null ? pelaLigacao : planilha.getSheets()[0]);
   if (!aba) {
     throw new Error('A planilha abriu, mas não tem uma aba chamada "' + procurado
       + '". As abas dela são: ' + planilha.getSheets().map(function (uma) {
@@ -5762,10 +5784,12 @@ function conferirImportacaoDeCasos(idDoCanal, pedido) {
     ? pedido.dePara
     : sugerirDeParaDaImportacao_(cabecalhosDaFonte, canal);
 
-  var regra = regraDeRepeticao_(canal, pedido.colunaQueIdentifica);
+  var regras = regrasDaImportacao_(canal, pedido);
+  var regra = regras.regra;
   var premios = premiosDoDePara_(deParaEscolhido, canal);
+  var jaNoPrisma = regras.jaNoPrisma;
   var contagem = contarOQueEntraEOQuePula_(corpo, cabecalhosDaFonte,
-    deParaEscolhido, regra, premios);
+    deParaEscolhido, regra, premios, jaNoPrisma);
 
   return {
     canal: { id: canal.id, nome: canal.nome, aba: canal.aba },
@@ -5791,7 +5815,10 @@ function conferirImportacaoDeCasos(idDoCanal, pedido) {
 
     agendamento: agendamentoParaATela_(agendamentoDoLote_(canal, pedido.agendamento, new Date())),
     premios: premios,
-    dataDeRecepcao: dataDeRecepcaoNaImportacao_(canal)
+    dataDeRecepcao: dataDeRecepcaoNaImportacao_(canal),
+
+    jaNoPrisma: jaNoPrisma ? { quantos: contagem.motivos.noPrisma, lista: contagem.motivos.listaNoPrisma,
+      decisao: jaNoPrisma.decisao, comARegraDoMes: !!(regra && regra.partir) } : null
   };
 }
 
@@ -5859,6 +5886,183 @@ function chaveDaPropostaNoMes_(registro, partir, colunaDaData, hoje) {
   return pedacos.join('-') + '|' + quando.getFullYear() + '-' + (quando.getMonth() + 1);
 }
 
+var RECC_ESCOLHAS_DO_JA_NO_PRISMA = { pular: true, manter: true };
+var RECC_GRUPOS_REPETIDOS_LISTADOS = 200;
+
+function chaveDaProposta_(registro, partir) {
+  var pedacos = partir.colunas.map(function (cabecalho) {
+    return converterParaIdentificador_(registro[cabecalho]);
+  });
+  return pedacos[pedacos.length - 1] ? pedacos.join('-') : '';
+}
+
+function casosComProposta_(canal, comQuem) {
+  var partir = partirDaPropostaDoCanal_(canal);
+  if (!partir) return null;
+  var estrutura = estruturaDaAba_(canal.aba);
+  var achar = function (nome) {
+    var posicao = nome ? posicaoDaColuna_(estrutura, nome) : -1;
+    return posicao < 0 ? '' : estrutura.cabecalhos[posicao];
+  };
+  var colunaDaData = achar(canal.colunaDaData);
+  var reserva = achar(RECC_COLUNA_DATA_DA_IMPORTACAO);
+  var colunaDoStatus = achar(canal.colunaDoStatus);
+  var visivel = achar('_Visivel');
+  var colunaDoId = comQuem ? achar('Id') : '';
+  var colunaDoAnalista = comQuem ? colunaDoResponsavel_(estrutura) : '';
+  var lidas = {};
+  var lista = partir.colunas.concat([colunaDaData, reserva, colunaDoStatus, visivel, colunaDoId, colunaDoAnalista])
+    .filter(function (cabecalho, i, todas) { return cabecalho && todas.indexOf(cabecalho) === i; });
+  lerColunasJuntas_(canal.aba, lista);
+  lista.forEach(function (cabecalho) { lidas[cabecalho] = lerColunaInteira_(canal.aba, cabecalho); });
+
+  var casos = [];
+  var quantas = lidas[partir.colunas[0]].length;
+  for (var i = 0; i < quantas; i++) {
+    if (visivel && normalizarParaComparar_(lidas[visivel][i]) === 'nao') continue;
+    var pedacos = {};
+    partir.colunas.forEach(function (cabecalho) { pedacos[cabecalho] = lidas[cabecalho][i]; });
+    var chave = chaveDaProposta_(pedacos, partir);
+    if (!chave) continue;
+    var recebido = colunaDaData ? converterParaData_(lidas[colunaDaData][i]) : '';
+    var quando = recebido || (reserva ? converterParaData_(lidas[reserva][i]) : '');
+    casos.push({
+      linha: i + 2, chave: chave, recebido: recebido || '', quando: quando || '',
+      status: colunaDoStatus ? String(lidas[colunaDoStatus][i] || '').trim() : '',
+      id: colunaDoId ? converterParaIdentificador_(lidas[colunaDoId][i]) : '',
+      analista: colunaDoAnalista ? String(lidas[colunaDoAnalista][i] || '').trim() : ''
+    });
+  }
+  return { partir: partir, casos: casos };
+}
+
+function regrasDaImportacao_(canal, pedido) {
+  return comMemoriaDaCarga_(function () {
+    return { regra: regraDeRepeticao_(canal, pedido.colunaQueIdentifica),
+      jaNoPrisma: regraDoJaNoPrisma_(canal, pedido.jaNoPrisma) };
+  }, []);
+}
+
+function nomeDoMesDoCaso_(data) {
+  return data ? RECC_NOMES_DOS_MESES[data.getMonth()] + ' de ' + data.getFullYear() : 'sem data';
+}
+
+function regraDoJaNoPrisma_(canal, decisao) {
+  var base = casosComProposta_(canal, false);
+  if (!base) return null;
+  var porProposta = {};
+  base.casos.forEach(function (caso) {
+    var guardado = porProposta[caso.chave];
+    if (!guardado || (caso.quando && (!guardado.quando || caso.quando.getTime() >= guardado.quando.getTime()))) {
+      porProposta[caso.chave] = caso;
+    }
+  });
+  var escolha = normalizarParaComparar_(decisao);
+  return { partir: base.partir, porProposta: porProposta,
+    decisao: RECC_ESCOLHAS_DO_JA_NO_PRISMA[escolha] ? escolha : '' };
+}
+
+function pularPorqueJaEstaNoPrisma_(regra, caso, motivos) {
+  if (!regra) return false;
+  var chave = chaveDaProposta_(caso, regra.partir);
+  var naBase = chave ? regra.porProposta[chave] : null;
+  if (!naBase) return false;
+  motivos.noPrisma++;
+  if (motivos.listaNoPrisma.length < RECC_REPETIDOS_LISTADOS) {
+    motivos.listaNoPrisma.push({ proposta: chave, mes: nomeDoMesDoCaso_(naBase.quando), status: naBase.status });
+  }
+  if (regra.decisao !== 'pular') return false;
+  motivos.noPrismaPuladas++;
+  return true;
+}
+
+function gruposDePropostasRepetidas_() {
+  var canal = canaisVisiveis_().map(function (um) { return canalPeloId_(um.id); })
+    .filter(function (um) { return ehCanalComCompetencia_(um) && partirDaPropostaDoCanal_(um); })[0];
+  if (!canal) return null;
+  var base = casosComProposta_(canal, true);
+  var agrupar = function (chaveDoGrupo) {
+    var grupos = {};
+    var ordem = [];
+    base.casos.forEach(function (caso) {
+      var chave = chaveDoGrupo(caso);
+      if (!chave) return;
+      if (!grupos[chave]) { grupos[chave] = []; ordem.push(chave); }
+      grupos[chave].push(caso);
+    });
+    return ordem.filter(function (chave) { return grupos[chave].length > 1; }).map(function (chave) {
+      var casos = grupos[chave].slice().sort(function (um, outro) {
+        var a = um.quando ? um.quando.getTime() : -Infinity;
+        var b = outro.quando ? outro.quando.getTime() : -Infinity;
+        return a - b || um.linha - outro.linha;
+      });
+      return { chave: chave, casos: casos, maisRecente: casos[casos.length - 1] };
+    }).sort(function (um, outro) {
+      var a = um.maisRecente.quando ? um.maisRecente.quando.getTime() : -Infinity;
+      var b = outro.maisRecente.quando ? outro.maisRecente.quando.getTime() : -Infinity;
+      return b - a || outro.maisRecente.linha - um.maisRecente.linha;
+    });
+  };
+  return {
+    canal: canal,
+    mesmoMes: agrupar(function (caso) {
+      return caso.quando ? caso.chave + '|' + caso.quando.getFullYear() + '-' + (caso.quando.getMonth() + 1) : '';
+    }),
+    qualquerMes: agrupar(function (caso) { return caso.chave; })
+  };
+}
+
+function propostasRepetidas() {
+  return cronometrado_('propostasRepetidas', function () {
+    return comMemoriaDaCarga_(propostasRepetidasSemRelogio_, arguments);
+  }, arguments);
+}
+
+function propostasRepetidasSemRelogio_() {
+  exigirPermissao_(RECC_ACOES.CONFIGURAR);
+  var grupos = gruposDePropostasRepetidas_();
+  if (!grupos) return { canal: null, mesmoMes: [], qualquerMes: [], totalMesmoMes: 0, totalQualquerMes: 0 };
+  var paraATela = function (lista, comMes) {
+    return lista.slice(0, RECC_GRUPOS_REPETIDOS_LISTADOS).map(function (grupo) {
+      return {
+        proposta: grupo.casos[0].chave,
+        mes: comMes ? nomeDoMesDoCaso_(grupo.maisRecente.quando) : '',
+        maisRecente: grupo.maisRecente.id,
+        casos: grupo.casos.map(function (caso) {
+          return { id: caso.id, recebido: caso.recebido ? formatarData_(caso.recebido, 'dd/MM/yyyy') : '—',
+            status: caso.status || '—', analista: caso.analista || '—', maisRecente: caso === grupo.maisRecente };
+        })
+      };
+    });
+  };
+  return {
+    canal: { id: grupos.canal.id, nome: grupos.canal.nome },
+    mesmoMes: paraATela(grupos.mesmoMes, true),
+    qualquerMes: paraATela(grupos.qualquerMes, false),
+    totalMesmoMes: grupos.mesmoMes.length,
+    totalQualquerMes: grupos.qualquerMes.length,
+    limite: RECC_GRUPOS_REPETIDOS_LISTADOS
+  };
+}
+
+function excluirPropostaRepetida(idDoCaso, regra) {
+  exigirPermissao_(RECC_ACOES.CONFIGURAR);
+  var alvo = converterParaIdentificador_(idDoCaso);
+  var grupos = gruposDePropostasRepetidas_();
+  var lista = grupos ? (regra === 'mes' ? grupos.mesmoMes : grupos.qualquerMes) : [];
+  var grupo = lista.filter(function (um) { return um.maisRecente.id === alvo; })[0];
+  if (!grupo) {
+    throw new Error('O caso ' + alvo + ' não é mais o mais recente de uma proposta repetida — a lista '
+      + 'mudou desde que a tela abriu. Ela foi recarregada; confira antes de excluir.');
+  }
+  excluirCaso(grupos.canal.id, alvo);
+  registrarAuditoria_('proposta.repetida.excluir', grupos.canal.aba, alvo,
+    'Proposta ' + grupo.casos[0].chave + ' · ' + grupo.casos.length + ' casos ('
+    + (regra === 'mes' ? 'no mesmo mês' : 'em qualquer mês') + ') · ficou o caso '
+    + grupo.casos[grupo.casos.length - 2].id);
+  return comMemoriaDaCarga_(propostasRepetidasSemRelogio_, []);
+}
+
 function ehRepetido_(regra, caso, vistosNestaLeva) {
   if (!regra) return '';
 
@@ -5895,7 +6099,9 @@ const RECC_REPETIDOS_LISTADOS = 50;
 function novosMotivosParaPular_(regra) {
   return { vazia: 0, repetida: 0, repetidaNoArquivo: 0, jaNoPgo: 0,
     listaNoArquivo: [], listaNoPgo: [], mes: regra && regra.mes ? regra.mes : '',
-    pelaProposta: !!(regra && regra.partir) };
+    pelaProposta: !!(regra && regra.partir),
+
+    noPrisma: 0, noPrismaPuladas: 0, listaNoPrisma: [] };
 }
 
 function anotarORepetido_(motivos, regra, caso, porque) {
@@ -6015,7 +6221,7 @@ function jaEstaNaBase_(canal, cabecalho) {
   return dentro;
 }
 
-function contarOQueEntraEOQuePula_(corpo, cabecalhosDaFonte, dePara, regra, premios) {
+function contarOQueEntraEOQuePula_(corpo, cabecalhosDaFonte, dePara, regra, premios, jaNoPrisma) {
   var motivos = novosMotivosParaPular_(regra);
   var amostra = [];
   var entram = 0;
@@ -6031,6 +6237,7 @@ function contarOQueEntraEOQuePula_(corpo, cabecalhosDaFonte, dePara, regra, prem
       anotarORepetido_(motivos, regra, caso, porque);
       continue;
     }
+    if (pularPorqueJaEstaNoPrisma_(jaNoPrisma, caso, motivos)) continue;
 
     entram++;
     if (premios) somarPremios_(premios, caso);
@@ -6039,7 +6246,7 @@ function contarOQueEntraEOQuePula_(corpo, cabecalhosDaFonte, dePara, regra, prem
 
   return {
     entram: entram,
-    pulam: motivos.vazia + motivos.repetida,
+    pulam: motivos.vazia + motivos.repetida + motivos.noPrismaPuladas,
     motivos: motivos,
     amostra: amostra
   };
@@ -6343,7 +6550,8 @@ function importarCasosUmaVez_(idDoCanal, pedido) {
     : sugerirDeParaDaImportacao_(cabecalhosDaFonte, canal);
   exigirQueODeParaLeveAAlgumLugar_(dePara, canal);
 
-  var regra = regraDeRepeticao_(canal, pedido.colunaQueIdentifica);
+  var regras = regrasDaImportacao_(canal, pedido);
+  var regra = regras.regra;
 
   var analistas = analistasEscolhidos_(pedido.analistas, canal);
   var colunaDoAnalista = colunaDoResponsavel_(estruturaDaAba_(canal.aba));
@@ -6358,6 +6566,7 @@ function importarCasosUmaVez_(idDoCanal, pedido) {
   var pulados = novosMotivosParaPular_(regra);
   var premios = premiosDoDePara_(dePara, canal);
   var vistosNestaLeva = {};
+  var jaNoPrisma = regras.jaNoPrisma;
 
   for (var i = 0; i < corpo.length; i++) {
     var caso = linhaDaFonteParaOCaso_(corpo[i], cabecalhosDaFonte, dePara);
@@ -6368,6 +6577,7 @@ function importarCasosUmaVez_(idDoCanal, pedido) {
       anotarORepetido_(pulados, regra, caso, porque);
       continue;
     }
+    if (pularPorqueJaEstaNoPrisma_(jaNoPrisma, caso, pulados)) continue;
     somarPremios_(premios, caso);
     aplicarDataDeRecepcao_(caso, canal, pedido.dataDeRecepcao, agora);
 
@@ -6393,6 +6603,11 @@ function importarCasosUmaVez_(idDoCanal, pedido) {
     paraGravar.push(caso);
   }
 
+  if (pulados.noPrisma && !(jaNoPrisma && jaNoPrisma.decisao)) {
+    throw new Error(pulados.noPrisma + ' proposta(s) desta planilha já estão no Prisma. Escolha se elas '
+      + 'são puladas ou mantidas antes de importar. Nada foi gravado.');
+  }
+
   if (!paraGravar.length) {
     throw new Error('Nenhuma linha entraria: ' + pulados.vazia + ' em branco, '
       + pulados.jaNoPgo + ' já estão no PGO' + (pulados.mes ? ' em ' + pulados.mes : '')
@@ -6412,6 +6627,8 @@ function importarCasosUmaVez_(idDoCanal, pedido) {
   registrarAuditoria_('caso.importar', canal.aba, '',
     canal.nome + ' · ' + nomeDoLote + ' · ' + gravados.length + ' casos'
     + (pulados.repetida ? ' · ' + pulados.repetida + ' repetidos pulados' : '')
+    + (pulados.noPrisma ? ' · ' + pulados.noPrisma + ' já no Prisma: '
+      + (jaNoPrisma.decisao === 'pular' ? 'puladas' : 'mantidas') : '')
     + (agendamento ? ' · mudança de status agendada para '
       + formatarData_(agendamento.em, 'dd/MM/yyyy') + ', para "' + agendamento.para + '"' : ''));
 
@@ -7038,6 +7255,10 @@ function resumoDasConfiguracoesSemRelogio_() {
         quantidade: lerRegistros_('ANALISES').filter(function (linha) {
           return normalizarParaComparar_(linha.Ativo) === 'sim';
         }).length },
+
+      { chave: 'propostas', titulo: 'Propostas repetidas',
+        descricao: 'A mesma proposta mais de uma vez na RET — e a exclusão da mais recente',
+        quantidade: 0 },
       { chave: 'estrutura', titulo: 'Estrutura',
         descricao: 'O laudo da planilha, a auditoria e a base antiga',
         quantidade: 0 }
@@ -10342,8 +10563,8 @@ function montarPacoteDePartida_(quem) {
 }
 
 const RECC_VERSAO = {
-  numero: '1.99',
-  data: '03/12/2026'
+  numero: '2.00',
+  data: '04/12/2026'
 };
 
 const RECC_TEMAS = ['padrao', 'rosa', 'dark', 'brasil'];

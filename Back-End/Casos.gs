@@ -3506,8 +3506,19 @@ function separarTextoColado_(texto) {
 function gradeDeOutraPlanilha_(idDaPlanilha, nomeDaAba) {
   var planilha = abrirPlanilhaDeFora_(idDaPlanilha);
   var procurado = String(nomeDaAba || '').trim();
+  // Etapa 100 (decisão do PO): com o nome da aba em branco, vale a aba que o
+  // LINK aponta (o "#gid="); sem ela no link, a primeira, como antes.
+  var doLink = procurado ? null : abaDoLink_(idDaPlanilha);
+  if (doLink !== null) {
+    var pelaLigacao = planilha.getSheets().filter(function (uma) { return uma.getSheetId() === doLink; })[0];
+    if (!pelaLigacao) {
+      throw new Error('O link aponta para uma aba que não existe mais nessa planilha. As abas dela são: '
+        + planilha.getSheets().map(function (uma) { return uma.getName(); }).join(', ')
+        + '. Escreva o nome da aba, ou copie o link de novo.');
+    }
+  }
 
-  var aba = procurado ? planilha.getSheetByName(procurado) : planilha.getSheets()[0];
+  var aba = procurado ? planilha.getSheetByName(procurado) : (doLink !== null ? pelaLigacao : planilha.getSheets()[0]);
   if (!aba) {
     throw new Error('A planilha abriu, mas não tem uma aba chamada "' + procurado
       + '". As abas dela são: ' + planilha.getSheets().map(function (uma) {
@@ -3736,10 +3747,14 @@ function conferirImportacaoDeCasos(idDoCanal, pedido) {
     ? pedido.dePara
     : sugerirDeParaDaImportacao_(cabecalhosDaFonte, canal);
 
-  var regra = regraDeRepeticao_(canal, pedido.colunaQueIdentifica);
+  // As duas regras leem as MESMAS colunas da base (os pedaços da proposta e as
+  // datas): numa memória só, cada coluna vai à planilha uma vez (Etapa 100).
+  var regras = regrasDaImportacao_(canal, pedido);
+  var regra = regras.regra;
   var premios = premiosDoDePara_(deParaEscolhido, canal);
+  var jaNoPrisma = regras.jaNoPrisma;   // Etapa 100
   var contagem = contarOQueEntraEOQuePula_(corpo, cabecalhosDaFonte,
-    deParaEscolhido, regra, premios);
+    deParaEscolhido, regra, premios, jaNoPrisma);
 
   return {
     canal: { id: canal.id, nome: canal.nome, aba: canal.aba },
@@ -3767,7 +3782,10 @@ function conferirImportacaoDeCasos(idDoCanal, pedido) {
     // A mudança de status agendada (Etapa 78): a data já calculada, para ler antes de gravar.
     agendamento: agendamentoParaATela_(agendamentoDoLote_(canal, pedido.agendamento, new Date())),
     premios: premios,
-    dataDeRecepcao: dataDeRecepcaoNaImportacao_(canal)
+    dataDeRecepcao: dataDeRecepcaoNaImportacao_(canal),
+    // A regra 2 (Etapa 100): quantas já estão no Prisma, quais, e a decisão.
+    jaNoPrisma: jaNoPrisma ? { quantos: contagem.motivos.noPrisma, lista: contagem.motivos.listaNoPrisma,
+      decisao: jaNoPrisma.decisao, comARegraDoMes: !!(regra && regra.partir) } : null
   };
 }
 
@@ -3877,6 +3895,242 @@ function chaveDaPropostaNoMes_(registro, partir, colunaDaData, hoje) {
   return pedacos.join('-') + '|' + quando.getFullYear() + '-' + (quando.getMonth() + 1);
 }
 
+
+/*
+ * ============================================================================
+ * A PROPOSTA QUE JÁ ESTÁ NO PRISMA (Etapa 100, pedido do PO)
+ * ============================================================================
+ * "Um analisador dentro de Configurações e na aba de Importação que irá avisar
+ * caso aquela mesma proposta já exista no Prisma. Em Configurações ele deve
+ * permitir que eu exclua a mais recente e na Importação eu devo decidir se ela
+ * permanece ou se deve ser pulada. Serão 2 regras: uma de verificar na mesma
+ * planilha e no mesmo mês, e outra que olhe o Prisma e diga se possui a mesma
+ * proposta."
+ *
+ * Decisões dele:
+ *   - REGRA 1, mesmo mês: na Importação continua como era (a "Proposta no mesmo
+ *     mês" pula sozinha — ver regraDeRepeticao_);
+ *   - REGRA 2, o Prisma: a proposta (os mesmos pedaços: código e número) já está
+ *     no canal, em QUALQUER mês e em QUALQUER status. Na Importação, uma decisão
+ *     só para todas — pular ou manter —, e o Importar fica travado até ela;
+ *   - o analisador de Configurações mostra as duas regras; em cada grupo,
+ *     "Excluir a mais recente": a de data de recepção mais nova, e no empate a
+ *     que entrou por último no Prisma;
+ *   - só a RET (o canal com o campo de proposta em pedaços).
+ *
+ * O CUSTO: só COLUNAS — os pedaços da proposta, as datas, o status e a
+ * _Visivel (e, no analisador, o Id e o analista). Nenhuma linha inteira.
+ */
+var RECC_ESCOLHAS_DO_JA_NO_PRISMA = { pular: true, manter: true };
+var RECC_GRUPOS_REPETIDOS_LISTADOS = 200;
+
+/** "7-0000123": os pedaços da proposta, ou '' sem o número. */
+function chaveDaProposta_(registro, partir) {
+  var pedacos = partir.colunas.map(function (cabecalho) {
+    return converterParaIdentificador_(registro[cabecalho]);
+  });
+  return pedacos[pedacos.length - 1] ? pedacos.join('-') : '';
+}
+
+/**
+ * Os casos do canal que têm proposta, lidos pelas COLUNAS: a linha, a chave
+ * da proposta, quando (a data do caso; sem ela, a da importação — a mesma
+ * reserva da regra 1), a data de recepção e o status. `comQuem` traz também o
+ * Id e o analista (o analisador). Caso excluído (_Visivel NAO) fica de fora.
+ * null no canal sem proposta.
+ */
+function casosComProposta_(canal, comQuem) {
+  var partir = partirDaPropostaDoCanal_(canal);
+  if (!partir) return null;
+  var estrutura = estruturaDaAba_(canal.aba);
+  var achar = function (nome) {
+    var posicao = nome ? posicaoDaColuna_(estrutura, nome) : -1;
+    return posicao < 0 ? '' : estrutura.cabecalhos[posicao];
+  };
+  var colunaDaData = achar(canal.colunaDaData);
+  var reserva = achar(RECC_COLUNA_DATA_DA_IMPORTACAO);
+  var colunaDoStatus = achar(canal.colunaDoStatus);
+  var visivel = achar('_Visivel');
+  var colunaDoId = comQuem ? achar('Id') : '';
+  var colunaDoAnalista = comQuem ? colunaDoResponsavel_(estrutura) : '';
+  var lidas = {};
+  var lista = partir.colunas.concat([colunaDaData, reserva, colunaDoStatus, visivel, colunaDoId, colunaDoAnalista])
+    .filter(function (cabecalho, i, todas) { return cabecalho && todas.indexOf(cabecalho) === i; });
+  lerColunasJuntas_(canal.aba, lista);
+  lista.forEach(function (cabecalho) { lidas[cabecalho] = lerColunaInteira_(canal.aba, cabecalho); });
+
+  var casos = [];
+  var quantas = lidas[partir.colunas[0]].length;
+  for (var i = 0; i < quantas; i++) {
+    if (visivel && normalizarParaComparar_(lidas[visivel][i]) === 'nao') continue;
+    var pedacos = {};
+    partir.colunas.forEach(function (cabecalho) { pedacos[cabecalho] = lidas[cabecalho][i]; });
+    var chave = chaveDaProposta_(pedacos, partir);
+    if (!chave) continue;
+    var recebido = colunaDaData ? converterParaData_(lidas[colunaDaData][i]) : '';
+    var quando = recebido || (reserva ? converterParaData_(lidas[reserva][i]) : '');
+    casos.push({
+      linha: i + 2, chave: chave, recebido: recebido || '', quando: quando || '',
+      status: colunaDoStatus ? String(lidas[colunaDoStatus][i] || '').trim() : '',
+      id: colunaDoId ? converterParaIdentificador_(lidas[colunaDoId][i]) : '',
+      analista: colunaDoAnalista ? String(lidas[colunaDoAnalista][i] || '').trim() : ''
+    });
+  }
+  return { partir: partir, casos: casos };
+}
+
+/** As regras 1 e 2 da importação, lidas juntas (só leitura). */
+function regrasDaImportacao_(canal, pedido) {
+  return comMemoriaDaCarga_(function () {
+    return { regra: regraDeRepeticao_(canal, pedido.colunaQueIdentifica),
+      jaNoPrisma: regraDoJaNoPrisma_(canal, pedido.jaNoPrisma) };
+  }, []);
+}
+
+/** "dezembro de 2026". */
+function nomeDoMesDoCaso_(data) {
+  return data ? RECC_NOMES_DOS_MESES[data.getMonth()] + ' de ' + data.getFullYear() : 'sem data';
+}
+
+/**
+ * A regra 2 da Importação: as propostas da base, cada uma com o caso MAIS
+ * RECENTE dela (o mês e o status vão para a tela). `decisao`: 'pular',
+ * 'manter' ou nada (ainda não escolhida). null no canal sem proposta.
+ */
+function regraDoJaNoPrisma_(canal, decisao) {
+  var base = casosComProposta_(canal, false);
+  if (!base) return null;
+  var porProposta = {};
+  base.casos.forEach(function (caso) {
+    var guardado = porProposta[caso.chave];
+    if (!guardado || (caso.quando && (!guardado.quando || caso.quando.getTime() >= guardado.quando.getTime()))) {
+      porProposta[caso.chave] = caso;
+    }
+  });
+  var escolha = normalizarParaComparar_(decisao);
+  return { partir: base.partir, porProposta: porProposta,
+    decisao: RECC_ESCOLHAS_DO_JA_NO_PRISMA[escolha] ? escolha : '' };
+}
+
+/**
+ * A linha da importação está no Prisma? Anota (para a lista da tela) e diz se
+ * ela é PULADA: só com a decisão "pular".
+ */
+function pularPorqueJaEstaNoPrisma_(regra, caso, motivos) {
+  if (!regra) return false;
+  var chave = chaveDaProposta_(caso, regra.partir);
+  var naBase = chave ? regra.porProposta[chave] : null;
+  if (!naBase) return false;
+  motivos.noPrisma++;
+  if (motivos.listaNoPrisma.length < RECC_REPETIDOS_LISTADOS) {
+    motivos.listaNoPrisma.push({ proposta: chave, mes: nomeDoMesDoCaso_(naBase.quando), status: naBase.status });
+  }
+  if (regra.decisao !== 'pular') return false;
+  motivos.noPrismaPuladas++;
+  return true;
+}
+
+/**
+ * O ANALISADOR (Configurações › Propostas repetidas): os grupos de casos com a
+ * mesma proposta — no mesmo mês, e em qualquer mês. Em cada grupo, os casos do
+ * mais antigo ao mais recente; o mais recente é o de data de recepção mais nova
+ * (sem ela, a da importação) e, no empate, o que entrou por último (a linha de
+ * baixo).
+ */
+function gruposDePropostasRepetidas_() {
+  var canal = canaisVisiveis_().map(function (um) { return canalPeloId_(um.id); })
+    .filter(function (um) { return ehCanalComCompetencia_(um) && partirDaPropostaDoCanal_(um); })[0];
+  if (!canal) return null;
+  var base = casosComProposta_(canal, true);
+  var agrupar = function (chaveDoGrupo) {
+    var grupos = {};
+    var ordem = [];
+    base.casos.forEach(function (caso) {
+      var chave = chaveDoGrupo(caso);
+      if (!chave) return;
+      if (!grupos[chave]) { grupos[chave] = []; ordem.push(chave); }
+      grupos[chave].push(caso);
+    });
+    return ordem.filter(function (chave) { return grupos[chave].length > 1; }).map(function (chave) {
+      var casos = grupos[chave].slice().sort(function (um, outro) {
+        var a = um.quando ? um.quando.getTime() : -Infinity;
+        var b = outro.quando ? outro.quando.getTime() : -Infinity;
+        return a - b || um.linha - outro.linha;
+      });
+      return { chave: chave, casos: casos, maisRecente: casos[casos.length - 1] };
+    }).sort(function (um, outro) {
+      var a = um.maisRecente.quando ? um.maisRecente.quando.getTime() : -Infinity;
+      var b = outro.maisRecente.quando ? outro.maisRecente.quando.getTime() : -Infinity;
+      return b - a || outro.maisRecente.linha - um.maisRecente.linha;
+    });
+  };
+  return {
+    canal: canal,
+    mesmoMes: agrupar(function (caso) {
+      return caso.quando ? caso.chave + '|' + caso.quando.getFullYear() + '-' + (caso.quando.getMonth() + 1) : '';
+    }),
+    qualquerMes: agrupar(function (caso) { return caso.chave; })
+  };
+}
+
+/** Configurações: os grupos, prontos para a tela. */
+function propostasRepetidas() {
+  return cronometrado_('propostasRepetidas', function () {
+    return comMemoriaDaCarga_(propostasRepetidasSemRelogio_, arguments);   // só lê
+  }, arguments);
+}
+
+function propostasRepetidasSemRelogio_() {
+  exigirPermissao_(RECC_ACOES.CONFIGURAR);
+  var grupos = gruposDePropostasRepetidas_();
+  if (!grupos) return { canal: null, mesmoMes: [], qualquerMes: [], totalMesmoMes: 0, totalQualquerMes: 0 };
+  var paraATela = function (lista, comMes) {
+    return lista.slice(0, RECC_GRUPOS_REPETIDOS_LISTADOS).map(function (grupo) {
+      return {
+        proposta: grupo.casos[0].chave,
+        mes: comMes ? nomeDoMesDoCaso_(grupo.maisRecente.quando) : '',
+        maisRecente: grupo.maisRecente.id,
+        casos: grupo.casos.map(function (caso) {
+          return { id: caso.id, recebido: caso.recebido ? formatarData_(caso.recebido, 'dd/MM/yyyy') : '—',
+            status: caso.status || '—', analista: caso.analista || '—', maisRecente: caso === grupo.maisRecente };
+        })
+      };
+    });
+  };
+  return {
+    canal: { id: grupos.canal.id, nome: grupos.canal.nome },
+    mesmoMes: paraATela(grupos.mesmoMes, true),
+    qualquerMes: paraATela(grupos.qualquerMes, false),
+    totalMesmoMes: grupos.mesmoMes.length,
+    totalQualquerMes: grupos.qualquerMes.length,
+    limite: RECC_GRUPOS_REPETIDOS_LISTADOS
+  };
+}
+
+/**
+ * Configurações: exclui o caso MAIS RECENTE de um grupo. O servidor confere de
+ * novo que ele ainda é o mais recente de uma proposta repetida na regra
+ * escolhida — a tela pode estar velha, e excluir é de vez. A exclusão é a do
+ * "Excluir" da fila (a auditoria guarda o que o caso tinha).
+ */
+function excluirPropostaRepetida(idDoCaso, regra) {
+  exigirPermissao_(RECC_ACOES.CONFIGURAR);
+  var alvo = converterParaIdentificador_(idDoCaso);
+  var grupos = gruposDePropostasRepetidas_();
+  var lista = grupos ? (regra === 'mes' ? grupos.mesmoMes : grupos.qualquerMes) : [];
+  var grupo = lista.filter(function (um) { return um.maisRecente.id === alvo; })[0];
+  if (!grupo) {
+    throw new Error('O caso ' + alvo + ' não é mais o mais recente de uma proposta repetida — a lista '
+      + 'mudou desde que a tela abriu. Ela foi recarregada; confira antes de excluir.');
+  }
+  excluirCaso(grupos.canal.id, alvo);
+  registrarAuditoria_('proposta.repetida.excluir', grupos.canal.aba, alvo,
+    'Proposta ' + grupo.casos[0].chave + ' · ' + grupo.casos.length + ' casos ('
+    + (regra === 'mes' ? 'no mesmo mês' : 'em qualquer mês') + ') · ficou o caso '
+    + grupo.casos[grupo.casos.length - 2].id);
+  return comMemoriaDaCarga_(propostasRepetidasSemRelogio_, []);
+}
+
 /**
  * O caso repete? E, se não repete, fica anotado para a próxima linha do
  * MESMO arquivo — duas linhas iguais no lote também são repetição.
@@ -3926,7 +4180,9 @@ const RECC_REPETIDOS_LISTADOS = 50;
 function novosMotivosParaPular_(regra) {
   return { vazia: 0, repetida: 0, repetidaNoArquivo: 0, jaNoPgo: 0,
     listaNoArquivo: [], listaNoPgo: [], mes: regra && regra.mes ? regra.mes : '',
-    pelaProposta: !!(regra && regra.partir) };
+    pelaProposta: !!(regra && regra.partir),
+    // A regra 2 (Etapa 100): as que já estão no Prisma, e quantas foram puladas.
+    noPrisma: 0, noPrismaPuladas: 0, listaNoPrisma: [] };
 }
 
 function anotarORepetido_(motivos, regra, caso, porque) {
@@ -4097,7 +4353,7 @@ function jaEstaNaBase_(canal, cabecalho) {
  * outra, o laudo prometeria um número e a base receberia outro — e ninguém
  * descobre isso olhando a tela.
  */
-function contarOQueEntraEOQuePula_(corpo, cabecalhosDaFonte, dePara, regra, premios) {
+function contarOQueEntraEOQuePula_(corpo, cabecalhosDaFonte, dePara, regra, premios, jaNoPrisma) {
   var motivos = novosMotivosParaPular_(regra);
   var amostra = [];
   var entram = 0;
@@ -4113,6 +4369,7 @@ function contarOQueEntraEOQuePula_(corpo, cabecalhosDaFonte, dePara, regra, prem
       anotarORepetido_(motivos, regra, caso, porque);
       continue;
     }
+    if (pularPorqueJaEstaNoPrisma_(jaNoPrisma, caso, motivos)) continue;
 
     entram++;
     if (premios) somarPremios_(premios, caso);
@@ -4121,7 +4378,7 @@ function contarOQueEntraEOQuePula_(corpo, cabecalhosDaFonte, dePara, regra, prem
 
   return {
     entram: entram,
-    pulam: motivos.vazia + motivos.repetida,
+    pulam: motivos.vazia + motivos.repetida + motivos.noPrismaPuladas,
     motivos: motivos,
     amostra: amostra
   };
@@ -4579,7 +4836,9 @@ function importarCasosUmaVez_(idDoCanal, pedido) {
     : sugerirDeParaDaImportacao_(cabecalhosDaFonte, canal);
   exigirQueODeParaLeveAAlgumLugar_(dePara, canal);
 
-  var regra = regraDeRepeticao_(canal, pedido.colunaQueIdentifica);
+  // Lidas ANTES de gravar, numa memória que acaba antes da gravação.
+  var regras = regrasDaImportacao_(canal, pedido);
+  var regra = regras.regra;
 
   var analistas = analistasEscolhidos_(pedido.analistas, canal);
   var colunaDoAnalista = colunaDoResponsavel_(estruturaDaAba_(canal.aba));
@@ -4594,6 +4853,7 @@ function importarCasosUmaVez_(idDoCanal, pedido) {
   var pulados = novosMotivosParaPular_(regra);
   var premios = premiosDoDePara_(dePara, canal);
   var vistosNestaLeva = {};
+  var jaNoPrisma = regras.jaNoPrisma;   // Etapa 100
 
   for (var i = 0; i < corpo.length; i++) {
     var caso = linhaDaFonteParaOCaso_(corpo[i], cabecalhosDaFonte, dePara);
@@ -4606,6 +4866,7 @@ function importarCasosUmaVez_(idDoCanal, pedido) {
       anotarORepetido_(pulados, regra, caso, porque);
       continue;
     }
+    if (pularPorqueJaEstaNoPrisma_(jaNoPrisma, caso, pulados)) continue;
     somarPremios_(premios, caso);
     aplicarDataDeRecepcao_(caso, canal, pedido.dataDeRecepcao, agora);
 
@@ -4633,6 +4894,12 @@ function importarCasosUmaVez_(idDoCanal, pedido) {
     paraGravar.push(caso);
   }
 
+  // A decisão da regra 2 é OBRIGATÓRIA (decisão do PO): sem ela, nada é gravado.
+  if (pulados.noPrisma && !(jaNoPrisma && jaNoPrisma.decisao)) {
+    throw new Error(pulados.noPrisma + ' proposta(s) desta planilha já estão no Prisma. Escolha se elas '
+      + 'são puladas ou mantidas antes de importar. Nada foi gravado.');
+  }
+
   if (!paraGravar.length) {
     throw new Error('Nenhuma linha entraria: ' + pulados.vazia + ' em branco, '
       + pulados.jaNoPgo + ' já estão no PGO' + (pulados.mes ? ' em ' + pulados.mes : '')
@@ -4656,6 +4923,8 @@ function importarCasosUmaVez_(idDoCanal, pedido) {
   registrarAuditoria_('caso.importar', canal.aba, '',
     canal.nome + ' · ' + nomeDoLote + ' · ' + gravados.length + ' casos'
     + (pulados.repetida ? ' · ' + pulados.repetida + ' repetidos pulados' : '')
+    + (pulados.noPrisma ? ' · ' + pulados.noPrisma + ' já no Prisma: '
+      + (jaNoPrisma.decisao === 'pular' ? 'puladas' : 'mantidas') : '')
     + (agendamento ? ' · mudança de status agendada para '
       + formatarData_(agendamento.em, 'dd/MM/yyyy') + ', para "' + agendamento.para + '"' : ''));
 

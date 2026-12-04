@@ -32,10 +32,14 @@ function pedaco(nomes, estado) {
     laudo: null, resultado: null, opcoes: { analistas: [], statusDoCanal: [] },
     analistasMarcados: {}, nomeDoLote: '', agendarDias: '', agendarPara: '', canalDeOrigem: '',
     oQueImportar: 'casos', statusQueVale: () => '', diaDaqui: (d) => 'D+' + d,
+    decisaoJaNoPrisma: '',   // a escolha da regra 2 (Etapa 100)
   };
   const tudo = Object.assign(base, estado || {});
   const vars = Object.keys(tudo);
-  const corpo = nomes.map((n) => corpoDe(tela, n)).join('\n')
+  // A regra 2 (Etapa 100) entra no botão, no resumo e na contagem: vem sempre junto.
+  const comAjudantes = nomes.concat(['faltaDecidirOJaNoPrisma', 'desenharJaNoPrisma']
+    .filter((n) => nomes.indexOf(n) < 0));
+  const corpo = comAjudantes.map((n) => corpoDe(tela, n)).join('\n')
     + "\nfunction ehChat() { return oQueImportar === 'chat'; }"
     + "\nfunction oQue(p) { return ehChat() ? (p ? 'atendimentos' : 'atendimento') : (p ? 'casos' : 'caso'); }"
     + "\nfunction escapar(t) { return String(t).replace(/</g, '&lt;'); }"
@@ -127,6 +131,30 @@ function rodarTestesDaImportacaoEmPassos() {
       { laudo: { vaoEntrar: 3 }, opcoes: naRet, canalDeOrigem: 'URA' }).desenharBarra();
     verdadeiro(com.indexOf('disabled') < 0, 'escolhido, o botão vale');
     contem(com, 'canal de origem URA');
+  });
+
+  teste('RET: propostas que já estão no Prisma travam o botão até a escolha (Etapa 100)', () => {
+    const laudo = { vaoEntrar: 2, jaNoPrisma: { quantos: 1, lista: [{ proposta: '7-1', mes: 'outubro de 2026',
+      status: 'Retido' }], decisao: '', comARegraDoMes: true } };
+    const sem = pedaco(['desenharBarra', 'resumoDoLote', 'faltaOCanalDeOrigem'], { laudo }).desenharBarra();
+    contem(sem, 'id="importar-agora" disabled>');
+    contem(sem, 'escolha o que fazer com as 1 proposta(s) que já estão no Prisma');
+    const com = pedaco(['desenharBarra', 'resumoDoLote', 'faltaOCanalDeOrigem'],
+      { laudo, decisaoJaNoPrisma: 'manter' }).desenharBarra();
+    verdadeiro(com.indexOf('disabled') < 0, 'escolhido, o botão vale');
+  });
+
+  teste('a escolha mostra o mês e o status, e marca o que foi escolhido (Etapa 100)', () => {
+    const laudo = { jaNoPrisma: { quantos: 3, lista: [{ proposta: '7-1', mes: 'outubro de 2026', status: 'Retido' }],
+      decisao: 'pular', comARegraDoMes: true } };
+    const html = pedaco(['desenharJaNoPrisma'], { laudo, decisaoJaNoPrisma: 'pular' }).desenharJaNoPrisma();
+    contem(html, '3 proposta(s) desta planilha já estão no Prisma em outro mês');
+    contem(html, '<strong>7-1</strong> (outubro de 2026 · Retido)');
+    contem(html, ' e mais 2');
+    contem(html, 'value="pular" checked> Pular as 3');
+    contem(html, 'value="manter"> Manter as 3 (importar mesmo assim)');
+    igual(pedaco(['desenharJaNoPrisma'], { laudo: { jaNoPrisma: { quantos: 0 } } }).desenharJaNoPrisma(), '');
+    igual(pedaco(['desenharJaNoPrisma'], { laudo: { jaNoPrisma: null } }).desenharJaNoPrisma(), '');
   });
 
   /* ----------------------------------------------------------------------- */

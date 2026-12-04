@@ -163,6 +163,12 @@ function resumoDasConfiguracoesSemRelogio_() {
         quantidade: lerRegistros_('ANALISES').filter(function (linha) {
           return normalizarParaComparar_(linha.Ativo) === 'sim';
         }).length },
+      // Etapa 100: o analisador da proposta repetida (só a RET). A contagem
+      // fica em 0 de propósito — contar aqui leria a base inteira a cada vez
+      // que Configurações abre; a seção conta quando é escolhida.
+      { chave: 'propostas', titulo: 'Propostas repetidas',
+        descricao: 'A mesma proposta mais de uma vez na RET — e a exclusão da mais recente',
+        quantidade: 0 },
       { chave: 'estrutura', titulo: 'Estrutura',
         descricao: 'O laudo da planilha, a auditoria e a base antiga',
         quantidade: 0 }

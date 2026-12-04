@@ -292,14 +292,18 @@ class Faixa {
   }
 }
 
+let numeroDaProximaAba = 0;
 class Aba {
   constructor(nome, linhas = 1000, colunas = 26) {
     this.nome = nome;
+    // O "gid" do link da aba (Etapa 100): um número que não muda com o nome.
+    this.numeroDaAba = numeroDaProximaAba++;
     this.valores = Array.from({ length: linhas }, () => new Array(colunas).fill(''));
     this.formatos = Array.from({ length: linhas }, () => new Array(colunas).fill(''));
     this.congeladas = 0;
   }
   getName() { return this.nome; }
+  getSheetId() { return this.numeroDaAba; }
   /* O Sheets de verdade renomeia aba, e a migração de uma instalação
      existente depende disso. Sem este método, o teste da migração não teria
      como rodar — e migração sem teste é a que ninguém confere antes de usar

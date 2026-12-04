@@ -410,6 +410,13 @@ function pontePreparada(respostas) {
     + '      listarSinalizadores: function () {\n'
     + '        responder(respostas.configuracoes.sinalizadores);\n'
     + '      },\n'
+    // Etapa 100: o analisador mostra o que a base de exemplo tem; excluir recusa.
+    + '      propostasRepetidas: function () {\n'
+    + '        responder(respostas.configuracoes.propostasRepetidas);\n'
+    + '      },\n'
+    + '      excluirPropostaRepetida: function () {\n'
+    + '        recusar("Esta é uma prévia: nada é excluído.");\n'
+    + '      },\n'
 
     + '      conferirEstruturaDaPlanilha: function () {\n'
     + '        responder(respostas.configuracoes.laudo);\n'
@@ -1116,6 +1123,7 @@ function gerar(pastaDeSaida) {
     analises: chamar('listarAnalises()'),
     opcoesDeSinalizador: chamar('opcoesDeSinalizador()'),
     sinalizadores: chamar('listarSinalizadores()'),
+    propostasRepetidas: chamar('propostasRepetidas()'),
     diagnostico: chamar('diagnosticoDoSistema()'),
     raioX: chamar('raioXDaVelocidade()')
   };

@@ -2508,14 +2508,37 @@ function exigirQuePossaEscreverNaAbaDeFora_(nomeDaAba) {
  *
  * Nenhum contrato é aplicado ao que vem de fora. Ela é lida como está.
  */
+/*
+ * O LINK INTEIRO (Etapa 100, pedido do PO): "a aba de importação pode ler o
+ * link todo da planilha? Será mais fácil que só o Id". Do link
+ * https://docs.google.com/spreadsheets/d/<Id>/edit#gid=<aba> sai o Id; sem
+ * "/d/", o texto é o próprio Id, como antes.
+ */
+function idDaPlanilhaDoLink_(texto) {
+  var limpo = String(texto || '').trim();
+  var achado = /\/d\/([A-Za-z0-9_-]+)/.exec(limpo);
+  return achado ? achado[1] : limpo;
+}
+
+/**
+ * O número da aba que o link aponta (o "gid"), ou null. O link do Sheets traz
+ * dois ("edit?gid=0#gid=123") quando a pessoa trocou de aba sem recarregar: o
+ * do "#" é a aba aberta na hora de copiar, e vale ele.
+ */
+function abaDoLink_(texto) {
+  var limpo = String(texto || '');
+  var achado = /#(?:.*&)?gid=(\d+)/.exec(limpo) || /[?&]gid=(\d+)/.exec(limpo);
+  return achado ? Number(achado[1]) : null;
+}
+
 function abrirPlanilhaDeFora_(idDaPlanilha) {
-  var id = String(idDaPlanilha || '').trim();
-  if (!id) throw new Error('Informe o Id da planilha.');
+  var id = idDaPlanilhaDoLink_(idDaPlanilha);
+  if (!id) throw new Error('Informe o link ou o Id da planilha.');
   try {
     return SpreadsheetApp.openById(id);
   } catch (erro) {
     throw new Error('Não consegui abrir a planilha: ' + (erro.message || erro)
-      + ' Confira o Id — ele é o pedaço do endereço entre /d/ e /edit — e se '
+      + ' Confira o link (ou o Id, o pedaço do endereço entre /d/ e /edit) e se '
       + 'esta conta tem acesso a ela.');
   }
 }

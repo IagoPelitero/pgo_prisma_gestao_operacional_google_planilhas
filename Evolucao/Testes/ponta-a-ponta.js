@@ -252,7 +252,7 @@ async function rodar() {
     await pagina.waitForSelector('#painel', { timeout: 10000 });
     verdadeiro((await pagina.$$('[data-tela="inicio"]')).length === 0, 'a tela inicial saiu do menu');
     const versao = await pagina.$eval('.lateral-pe .versao', (el) => el.textContent);
-    verdadeiro(/Versão 1\.\d+/.test(versao), 'a versão no rodapé do menu: ' + versao);
+    verdadeiro(/Versão \d+\.\d{2}\b/.test(versao), 'a versão no rodapé do menu: ' + versao);
   });
 
   await teste('abrir o sistema não pede o pacote ao servidor', async () => {
@@ -2617,6 +2617,95 @@ async function rodar() {
     await pagina.click('#config-lista [data-canal="' + idDaMesa + '"]');
     await pagina.waitForSelector('#form-canal', { timeout: 10000 });
     igual(await pagina.locator('.config-bloco-competencia').count(), 0, 'só na RET');
+  });
+
+  console.log('\nA proposta repetida (Etapa 100)');
+
+  await teste('Importação: a proposta que já está no Prisma trava o Importar até "Pular" ou "Manter"', async () => {
+    vm.runInContext(`inserirVariosRegistros_('BASE_RET', [{ 'Código origem da proposta': '7',
+      'número da proposta': '9900001', 'nome do cliente': 'Já estava', analista: 'Ana Martins', status: 'Retido',
+      'data de recepção do protocolo': new Date(new Date().getFullYear(), new Date().getMonth() - 2, 15, 10) }])`,
+    contexto);
+    await pagina.setViewportSize({ width: 1366, height: 900 });
+    await pagina.click('[data-tela="importacao"]');
+    await pagina.waitForTimeout(600);
+    await pagina.locator('[data-canal]', { hasText: 'RET' }).first().click();
+    await pagina.waitForSelector('[data-fonte="colado"]', { timeout: 10000 });
+    await pagina.click('[data-fonte="colado"]');
+    await pagina.waitForSelector('#texto-colado', { timeout: 10000 });
+    await pagina.fill('#texto-colado', 'Código origem da proposta\tnúmero da proposta\tnome do cliente\n'
+      + '7\t9900001\tDe novo no lote\n7\t9900002\tNova no lote');
+    await pagina.click('#conferir-importacao');
+    await pagina.waitForSelector('#importar-agora', { timeout: 10000 });
+    if (await pagina.locator('#dialogo-aviso').count()) {
+      contem(await pagina.textContent('#dialogo-aviso'), 'já estão no Prisma', 'o aviso da conferência pede a escolha');
+      await pagina.click('#confirmar-aviso');
+    }
+    await pagina.selectOption('#canal-de-origem-do-lote', 'Central');
+    const quadro = await pagina.textContent('.imp-ja-no-prisma');
+    contem(quadro, '1 proposta(s) desta planilha já estão no Prisma em outro mês');
+    contem(quadro, '7-9900001');
+    contem(quadro, 'Retido');
+    igual(await pagina.isDisabled('#importar-agora'), true, 'sem a escolha, não importa');
+    contem(await pagina.textContent('#imp-resumo-do-lote'), 'escolha o que fazer com as 1 proposta(s)');
+
+    await pagina.check('input[name="ja-no-prisma"][value="pular"]');
+    await pagina.waitForFunction(() => {
+      const botao = document.getElementById('importar-agora');
+      return botao && !botao.disabled && /Importar 1\b/.test(botao.textContent);
+    }, null, { timeout: 10000 });
+    if (await pagina.locator('#dialogo-aviso').count()) await pagina.click('#confirmar-aviso');
+    verdadeiro(await pagina.isChecked('input[name="ja-no-prisma"][value="pular"]'), 'a escolha continua marcada');
+    igual(await pagina.inputValue('#canal-de-origem-do-lote'), 'Central', 'o Canal de origem também');
+
+    await pagina.fill('#nome-do-lote', 'Lote da regra 2');
+    await pagina.click('#importar-agora');
+    await pagina.waitForSelector('#dialogo-aviso', { timeout: 10000 });
+    await pagina.click('#confirmar-aviso');
+    await pagina.waitForSelector('#importar-outro-lote', { timeout: 10000 });
+    contem(await pagina.textContent('#importacao'), 'Já estavam no Prisma, puladas');
+    const nomes = naPlanilha('BASE_RET').map((l) => l['nome do cliente']);
+    igual(nomes.filter((n) => n === 'Nova no lote').length, 1);
+    igual(nomes.filter((n) => n === 'De novo no lote').length, 0, 'a que já estava foi pulada');
+  });
+
+  await teste('Configurações › Propostas repetidas: os dois modos, "a mais recente" e excluir com o aviso', async () => {
+    const ids = vm.runInContext(`(function () {
+      var mes = function (d) { return new Date(new Date().getFullYear(), new Date().getMonth() - 1, d, 10); };
+      return inserirVariosRegistros_('BASE_RET', [
+        { 'Código origem da proposta': '7', 'número da proposta': '9800001', 'nome do cliente': 'Repetida antiga',
+          analista: 'Ana Martins', status: 'Retido', 'data de recepção do protocolo': mes(10) },
+        { 'Código origem da proposta': '7', 'número da proposta': '9800001', 'nome do cliente': 'Repetida nova',
+          analista: 'Ana Martins', status: 'Novo', 'data de recepção do protocolo': mes(12) }
+      ]).map(function (r) { return r.__id; });
+    })()`, contexto);
+    await pagina.click('[data-tela="configuracoes"]');
+    await pagina.waitForTimeout(600);
+    await pagina.click('[data-secao="propostas"]');
+    await pagina.waitForSelector('#config-lista .repetida-grupo', { timeout: 15000 });
+    contem(await pagina.textContent('#config-painel'), 'Como funciona');
+    igual(await pagina.getAttribute('[data-modo-repetidas="mes"]', 'aria-pressed'), 'true', 'abre no mesmo mês');
+    const grupo = pagina.locator('.repetida-grupo', { hasText: '7-9800001' });
+    contem(await grupo.textContent(), 'a mais recente');
+    contem(await grupo.locator('tr.mais-recente').textContent(), ids[1]);
+
+    await pagina.click('[data-modo-repetidas="qualquer"]');
+    igual(await pagina.getAttribute('[data-modo-repetidas="qualquer"]', 'aria-pressed'), 'true');
+    contem(await pagina.textContent('#config-lista'), 'em qualquer mês');
+    // A Importação da regra 2 deixou a 9900001 duas vezes? Não: a do lote foi pulada.
+    igual(await pagina.locator('.repetida-grupo', { hasText: '7-9900001' }).count(), 0);
+
+    await pagina.click('[data-excluir-repetida="' + ids[1] + '"]');
+    await pagina.waitForSelector('#confirmar-exclusao', { timeout: 10000 });
+    contem(await pagina.textContent('#dialogo-exclusao'), 'excluir o caso ' + ids[1]);
+    await pagina.click('#confirmar-exclusao');
+    await pagina.waitForFunction((id) => !document.querySelector('[data-excluir-repetida="' + id + '"]'),
+      ids[1], { timeout: 10000 });
+    igual(await pagina.locator('.repetida-grupo', { hasText: '7-9800001' }).count(), 0, 'o grupo some: sobrou um caso');
+    const ficaram = naPlanilha('BASE_RET').filter((l) => l['número da proposta'] === '9800001'
+      || String(l['número da proposta']) === '9800001');
+    igual(ficaram.length, 1);
+    igual(ficaram[0]['nome do cliente'], 'Repetida antiga');
   });
 
   await navegador.close();

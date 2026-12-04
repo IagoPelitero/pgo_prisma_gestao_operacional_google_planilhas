@@ -413,7 +413,127 @@ var TelaConfiguracoes = (function () {
     if (secaoAtual === 'analises') return carregarAnalises();
     if (secaoAtual === 'sinalizadores') return carregarSinalizadores();
     if (secaoAtual === 'identidade') return desenharIdentidade();
+    if (secaoAtual === 'propostas') return carregarPropostasRepetidas();
     if (secaoAtual === 'estrutura') return carregarEstrutura();
+  }
+
+  /* ------------------------------------------- propostas repetidas (Etapa 100) */
+
+  /*
+    O ANALISADOR DA PROPOSTA REPETIDA (Etapa 100, pedido do PO). Só a RET. Duas
+    regras, num botão de alternar: "no mesmo mês" (a da Importação, que já pula)
+    e "em qualquer mês" (a proposta que entrou de novo, meses depois). Cada grupo
+    mostra os casos da proposta, e a mais recente — a recepção mais nova; no
+    empate, a que entrou por último — pode ser excluída, com o mesmo aviso e a
+    mesma auditoria do Excluir da fila.
+  */
+  var modoDasRepetidas = 'mes';
+
+  function carregarPropostasRepetidas() {
+    aguarde('Procurando propostas repetidas na RET…');
+    Servidor.chamar('propostasRepetidas')
+      .entao(function (resposta) {
+        dados.repetidas = resposta;
+        desenharPropostasRepetidas();
+      })
+      .senao(falhou);
+  }
+
+  function desenharPropostasRepetidas() {
+    if (respostaAtrasada('propostas')) return;
+    var resposta = dados.repetidas;
+    if (!resposta.canal) {
+      elemento('config-lista').innerHTML = '<p class="config-aviso forte">Nenhum canal com proposta '
+        + 'e competência foi encontrado — o analisador olha a RET. Confira, em Canais de trabalho, '
+        + 'se a RET está visível e tem a coluna da proposta.</p>';
+      elemento('config-painel').innerHTML = '';
+      return;
+    }
+    var doMes = modoDasRepetidas === 'mes';
+    var grupos = doMes ? resposta.mesmoMes : resposta.qualquerMes;
+    var total = doMes ? resposta.totalMesmoMes : resposta.totalQualquerMes;
+
+    var botaoDoModo = function (modo, rotulo, quantos) {
+      return '<button type="button" class="mostrar-quantos" data-modo-repetidas="' + modo + '"'
+        + ' aria-pressed="' + (modoDasRepetidas === modo ? 'true' : 'false') + '">'
+        + escapar(rotulo) + ' · ' + quantos + '</button>';
+    };
+
+    var desenhados = grupos.map(function (grupo) {
+      var linhas = grupo.casos.map(function (caso) {
+        return '<tr' + (caso.maisRecente ? ' class="mais-recente"' : '') + '>'
+          + '<th scope="row">' + escapar(caso.id)
+          + (caso.maisRecente ? '<span class="repetida-recente">a mais recente</span>' : '') + '</th>'
+          + '<td>' + escapar(caso.recebido) + '</td>'
+          + '<td>' + escapar(caso.status) + '</td>'
+          + '<td>' + escapar(caso.analista) + '</td></tr>';
+      }).join('');
+      return '<section class="repetida-grupo" aria-label="Proposta ' + escapar(grupo.proposta) + '">'
+        + '<h4>Proposta ' + escapar(grupo.proposta)
+        + '<small>' + grupo.casos.length + ' casos' + (grupo.mes ? ' · ' + escapar(grupo.mes) : '')
+        + '</small></h4>'
+        + '<div class="rolagem-tabela"><table class="tabela-repetida">'
+        + '<thead><tr><th scope="col">Caso</th><th scope="col">Recebido em</th>'
+        + '<th scope="col">Status</th><th scope="col">Analista</th></tr></thead>'
+        + '<tbody>' + linhas + '</tbody></table></div>'
+        + '<div class="config-acoes"><button type="button" class="botao perigo pequeno"'
+        + ' data-excluir-repetida="' + escapar(grupo.maisRecente) + '">'
+        + 'Excluir a mais recente (caso ' + escapar(grupo.maisRecente) + ')</button></div>'
+        + '</section>';
+    }).join('');
+
+    elemento('config-lista').innerHTML = '<div class="config-cabeca">'
+      + '<span class="config-titulo">' + total + ' proposta(s) repetida(s) '
+      + (doMes ? 'no mesmo mês' : 'em qualquer mês') + ' · ' + escapar(resposta.canal.nome) + '</span></div>'
+      + '<div class="mostrar-grupo repetidas-modo" role="group" aria-label="Qual regra olhar">'
+      + '<span>Repetida</span>'
+      + botaoDoModo('mes', 'No mesmo mês', resposta.totalMesmoMes)
+      + botaoDoModo('qualquer', 'Em qualquer mês', resposta.totalQualquerMes)
+      + '</div>'
+      + (total > grupos.length
+        ? '<p class="config-explica">Mostrando as ' + grupos.length + ' mais recentes de ' + total
+          + '. Excluir uma traz a próxima.</p>'
+        : '')
+      + (desenhados || '<p class="config-vazio">Nenhuma proposta repetida '
+        + (doMes ? 'no mesmo mês' : 'em qualquer mês') + '. Tudo certo por aqui.</p>');
+
+    elemento('config-painel').innerHTML = '<div class="config-form">'
+      + tituloDoPainel('Como funciona', 'As duas regras da proposta repetida')
+      + '<p class="config-explica"><strong>No mesmo mês</strong>: a mesma proposta recebida duas vezes '
+      + 'no mesmo mês. É a regra que a Importação já usa para pular — aqui aparecem as que entraram '
+      + 'antes dela, ou pelo cadastro manual.</p>'
+      + '<p class="config-explica"><strong>Em qualquer mês</strong>: a proposta que já está no Prisma, '
+      + 'em qualquer mês e em qualquer status. Na Importação, você decide se elas são puladas ou '
+      + 'mantidas — o Importar espera a escolha.</p>'
+      + '<p class="config-explica"><strong>A mais recente</strong> é a de recepção mais nova; no empate, '
+      + 'a que entrou por último na planilha. Só ela pode ser excluída daqui, uma de cada vez.</p>'
+      + '<p class="config-explica">Excluir é de vez, como o Excluir da fila: o que havia no caso fica '
+      + 'na auditoria, com quem excluiu e quando. Casos já excluídos não contam.</p>'
+      + '</div>';
+
+    ligarCliques('[data-modo-repetidas]', function (botao) {
+      modoDasRepetidas = botao.getAttribute('data-modo-repetidas');
+      desenharPropostasRepetidas();
+    });
+    ligarCliques('[data-excluir-repetida]', function (botao) {
+      var id = botao.getAttribute('data-excluir-repetida');
+      var regra = modoDasRepetidas;
+      Formulario.confirmarExclusao(id, function () {
+        botao.disabled = true;
+        Servidor.chamar('excluirPropostaRepetida', id, regra)
+          .entao(function (nova) {
+            dados.repetidas = nova;
+            desenharPropostasRepetidas();
+            avisarSalvo('Caso ' + id + ' excluído. A auditoria guardou o que ele tinha.');
+          })
+          .senao(function (erro) {
+            botao.disabled = false;
+            mostrarErroNoPainel(erro);
+            // A lista pode ter mudado (o erro diz): recarrega para a tela não mentir.
+            if (!respostaAtrasada('propostas')) carregarPropostasRepetidas();
+          });
+      });
+    });
   }
 
   /* --------------------------------------------------- campos do formulário */

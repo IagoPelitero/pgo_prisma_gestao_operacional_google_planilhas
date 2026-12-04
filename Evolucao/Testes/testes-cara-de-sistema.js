@@ -102,11 +102,14 @@ function rodarTestesDaCaraDeSistema() {
     // A regra do número: "1" é este sistema, construído do zero; depois do
     // ponto, a última etapa registrada em 05-progresso.md. Etapa nova sem
     // trocar a versão — ou versão nova sem a etapa registrada — falha aqui.
+    // Na Etapa 100 a conta vira a centena: 2.00 (e a 101 será a 2.01) — "1.100"
+    // se leria como menor que a 1.99.
     const t = preparar();
     const etapas = (fs.readFileSync(PROGRESSO, 'utf8').match(/^## Etapa (\d+)\b/gm) || [])
       .map((linha) => Number(linha.replace(/\D/g, '')));
     const ultima = Math.max.apply(null, etapas);
-    igual(t.chamar('RECC_VERSAO').numero, '1.' + ultima);
+    igual(t.chamar('RECC_VERSAO').numero,
+      (1 + Math.floor(ultima / 100)) + '.' + String(ultima % 100).padStart(2, '0'));
   });
 
   /* ----------------------------------------------------------------------- */
