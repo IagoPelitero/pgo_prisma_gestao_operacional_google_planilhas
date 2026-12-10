@@ -1178,6 +1178,40 @@ anterior (ver "Em que mês o caso da RET conta"). Os filtros de lista valem — 
 analista mostra a curva dele. Conta o caso que **está** Retido: o que reteve e
 depois mudou de status sai da soma.
 
+**A coluna de %** (versão 2.01): a tabela embaixo do gráfico ganhou "**dezembro x este mês**" —
+(mês atual − o mês) ÷ o mês, comparando **até o dia de hoje** de cada um, com uma casa decimal: "▲ acima
+105,0%" em verde, "▼ abaixo 12,4%" em vermelho. O mês atual é a referência ("—"); o mês com R$ 0,00 até
+aquele dia fica sem %.
+
+### O mês dia a dia e a meta da equipe (RET)
+
+Pedido do PO (versão 2.01), com a aba "Semanal" da planilha dele como modelo. Logo abaixo do retido
+acumulado:
+
+- **O calendário do mês**, de segunda a sexta, com o prêmio retido de cada dia útil (pela competência
+  da 1.98: o retido até o 3º dia útil de um caso do mês anterior conta no mês anterior). Feriado aparece
+  escrito; hoje vem destacado; os dias que ainda não chegaram ficam apagados.
+- **A % pequena de cada dia** compara com o **mesmo dia do mês passado** ("▲ 16,4% vs 06/11"). Se aquele
+  dia foi fim de semana ou feriado — ou é o dia 31 que o mês passado não teve —, vale o **último dia útil
+  antes dele**, e a data dele aparece ao lado (o 01/12/2026 compara com 30/10, porque 01/11 foi domingo e
+  02/11, Finados). Referência com R$ 0,00 fica "—". **Hoje também tem %**, e ela muda conforme os
+  retidos do dia entram.
+- **Os seis números**:
+
+| Número | Conta |
+|---|---|
+| Resultado atual | a soma do mês até agora |
+| Média por dia atual | o resultado ÷ os dias úteis **até hoje, contando hoje** |
+| Média por dia para bater a meta | a meta ÷ os dias úteis do **mês inteiro** (fixa no mês) |
+| Falta | a meta − o resultado ("Meta batida" quando passa) |
+| Valor alvo | a **meta do mês do aviso no Chat** (Configurações › Canais de trabalho › RET) |
+| Resultado previsto | a média atual × os dias úteis do mês |
+
+- **Sempre a equipe inteira**: o filtro de analista não muda o quadro (a meta é da equipe). Quem só vê a
+  própria produtividade não recebe o quadro. Sem a meta informada, a média para a meta, o que falta e o
+  valor alvo saem, e o quadro diz onde informar.
+- Usa os mesmos casos que o gráfico já leu: nenhuma ida a mais à planilha.
+
 ### A RET: os prêmios primeiro, a equipe por último
 
 Pedido do PO para a Produtividade da RET (Etapa 46; os outros canais seguem como

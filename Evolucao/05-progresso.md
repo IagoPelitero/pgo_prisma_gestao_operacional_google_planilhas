@@ -5080,6 +5080,65 @@ suja sem problema.
 
 ---
 
+## Etapa 101 — O mês dia a dia, a meta da equipe e a % contra os outros meses (versão 2.01)
+
+**Pedido do PO (10/12/2026)**, com a foto da aba "Semanal" da planilha dele: recriar na Produtividade a
+tabela do mês (o quanto se faz por dia) e a dos números da meta (resultado atual, média por dia atual,
+média por dia para bater a meta, falta, valor alvo — "igual ao que vai no chat" — e resultado previsto);
+e, na tabela do retido acumulado, "mais uma coluna com a % que mostra a diferença usando como referência
+sempre o mês atual". Depois da primeira imagem: "inclua no dia a dia a % de diferença no mesmo dia,
+pequeno", e "as % devem seguir o valor xxx,x%".
+
+**O que a foto mostrou:** o "Resultado atual" da planilha dele parava no dia 8, mas a média já contava o
+dia 9 (R$ 392.450,53 ÷ 7 = R$ 56.064,36). No Prisma, o total e a média usam os mesmos dias.
+
+**Decisões do PO:**
+
+| Pergunta | Resposta |
+|---|---|
+| Média atual | Os dias úteis **até hoje, contando hoje** |
+| Média para bater a meta | A meta ÷ os dias úteis do **mês inteiro** (fixa) |
+| Os 3 primeiros dias úteis | Pela **competência** da 1.98 |
+| Calendário | Segunda a sexta, feriado escrito e fora da conta |
+| Filtro de analista | **Não vale**: sempre a equipe |
+| A % do gráfico | Contra o **"Até o dia N"**, com uma casa decimal |
+| A % de cada dia | Contra o **mesmo dia do mês passado**; fim de semana ou feriado → o **último dia útil antes dele** |
+| Referência com R$ 0,00 | **"—"** |
+| A % de hoje | **Aparece**, e muda conforme os retidos entram |
+
+**O que mudou:**
+
+- `retidoAcumuladoNosTresMeses_` foi partido em `retidosDosTresMeses_` (a leitura: a coluna da data e as
+  linhas dos três meses, no alcance de quem vê) e `somarRetidosPorDia_` (a soma por dia, com a
+  competência). O gráfico soma com os filtros; o quadro novo soma os mesmos casos **sem** os filtros —
+  uma leitura, duas somas.
+- `metaDoMesDiaADia_` (só a RET; nada para quem só vê os próprios): o calendário (dias de semana,
+  feriados nacionais e as datas extras, hoje, os futuros), a referência de cada dia no mês passado (o
+  mesmo dia, ou o último dia útil antes dele — também atravessando para o mês anterior e para o ano
+  anterior, com os feriados dele), a % com uma casa, e os seis números. A meta é a de
+  `configuracaoDoChat_`.
+- **A tela** (`desenharMetaDoMes`, `diferencaEscrita`): o calendário em grade (rola por dentro no
+  celular), os seis números em cartões, "Meta batida" quando passa, e o recado de onde informar a meta
+  quando ela falta. A tabela do retido acumulado ganhou "dezembro x este mês".
+
+**Testes:** `testes-201.js` (novo), 22 testes — os seis números com os valores da foto, sem meta, meta
+batida; o calendário (só dias de semana, o Natal, hoje, os futuros); a % de cada dia (o mesmo dia, o
+fim de semana, Finados e a volta a outubro, a referência zerada, hoje mudando, o dia 31 de março contra
+26/02, janeiro contra dezembro do ano anterior); no painel (o filtro não muda a meta, quem só vê os
+próprios, fora da RET, uma leitura só) e a tela (a % escrita, a coluna nova, o quadro, sem meta, meta
+batida). No navegador, mais 1 (a coluna, o quadro com a meta do Chat, hoje marcado, Seg–Sex e o celular
+sem rolagem lateral).
+**Quebras de propósito** (7): a média sem contar hoje → 2 falham; o feriado como dia útil na referência
+→ 2; a referência sem voltar ao dia útil → 5; a referência zerada dando % → 2; a meta com o filtro → 1;
+a % sem casa decimal → 3; o previsto sem a média → 2.
+**Teste antigo ajustado:** o "a versão é a 2.00" de `testes-200.js` passou a aceitar a 2.00 ou mais nova.
+Suíte 2070/2070; ponta a ponta 65/65; responsividade (96 combinações) e varredura de cliques com a base
+suja sem problema.
+
+**Versão:** 2.01. O Excel marca com ◆ o que mudou desde a 2.00.
+
+---
+
 ## O que ainda está em aberto
 
 | Assunto | Situação |
