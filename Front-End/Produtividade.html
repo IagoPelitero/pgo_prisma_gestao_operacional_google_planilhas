@@ -106,6 +106,8 @@ var TelaProdutividade = (function () {
       + desenharCartoes()
       // Etapa 90 (aprovado): os prêmios e o retido acumulado lado a lado.
       + '<div class="dupla-de-graficos">' + desenharPremios() + desenharRetidoAcumulado() + '</div>'
+      // Etapa 101: o mês dia a dia e a meta, logo depois do retido acumulado.
+      + desenharMetaDoMes()
       + desenharPrazos()
       + Moldura.avisoDeJanela(painel, 'Estes gráficos')
       + (painel.componentes.length
@@ -190,15 +192,108 @@ var TelaProdutividade = (function () {
       + Graficos.desenharLinhas(grafico)
       + '<div class="rolagem-tabela"><table class="fila numeros">'
       + '<thead><tr><th>Mês</th><th class="direita">Até o dia ' + hoje + '</th>'
-      + '<th class="direita">No mês inteiro</th><th class="direita">Casos retidos</th></tr></thead><tbody>'
+      + '<th class="direita">No mês inteiro</th><th class="direita">Casos retidos</th>'
+      + '<th class="direita">' + escapar(nomeDoMes(atual)) + ' x este mês</th></tr></thead><tbody>'
       + grafico.meses.map(function (mes) {
         var noDia = mes.pontos[Math.min(hoje, mes.pontos.length) - 1];
         return '<tr><td>' + escapar(mes.rotulo) + '</td><td class="direita">'
           + emReais(noDia ? noDia.valor : 0) + '</td><td class="direita">'
           + (mes === atual ? '—' : emReais(mes.total)) + '</td><td class="direita">'
-          + mes.casos + '</td></tr>';
+          + mes.casos + '</td><td class="direita">'
+          + (mes === atual ? '— (referência)' : diferencaEscrita(valorAte(atual, hoje), valorAte(mes, hoje), true))
+          + '</td></tr>';
       }).join('') + '</tbody></table></div>'
+      + '<p class="grafico-legenda-linha">A % é (' + escapar(nomeDoMes(atual)) + ' − o mês) ÷ o mês, '
+      + 'comparando até o dia ' + hoje + ' de cada um.</p>'
       + '</section></div>';
+  }
+
+  /** "dezembro", de "dezembro de 2026". */
+  function nomeDoMes(mes) { return String(mes.rotulo).split(' de ')[0]; }
+
+  /** O acumulado do mês até o dia `dia` (ou o último que ele tem). */
+  function valorAte(mes, dia) {
+    var ponto = mes.pontos[Math.min(dia, mes.pontos.length) - 1];
+    return ponto ? ponto.valor : 0;
+  }
+
+  /**
+   * "▲ acima 105,0%" / "▼ abaixo 12,4%" (Etapa 101: uma casa decimal, pedido do
+   * PO). Sem base (o outro mês com R$ 0,00), um traço: não há o que comparar.
+   * `porcento` já calculada vem do servidor; senão, a conta (atual − base) ÷ base.
+   */
+  function diferencaEscrita(atual, base, comPalavra, porcento) {
+    var p = porcento !== undefined ? porcento
+      : (base > 0 ? Math.round((atual - base) / base * 1000) / 10 : null);
+    if (p === null || p === undefined) return '—';
+    var texto = Math.abs(p).toFixed(1).replace('.', ',') + '%';
+    return p >= 0
+      ? '<span class="acima">▲ ' + (comPalavra ? 'acima ' : '') + texto + '</span>'
+      : '<span class="abaixo">▼ ' + (comPalavra ? 'abaixo ' : '') + texto + '</span>';
+  }
+
+  /*
+    O MÊS DIA A DIA E A META (Etapa 101, pedido do PO, com a aba "Semanal" dele
+    como modelo): o calendário de segunda a sexta com o retido de cada dia e a %
+    contra o mesmo dia do mês passado, e embaixo os seis números da meta. As
+    contas vêm prontas do servidor (metaDoMesDiaADia_).
+  */
+  function desenharMetaDoMes() {
+    var meta = painel.retidoAcumulado && painel.retidoAcumulado.metaDoMes;
+    if (!meta) return '';
+    var semanas = [];
+    var semana = null;
+    meta.dias.forEach(function (dia) {
+      if (!semana || dia.coluna === 0 || (semana.length && dia.coluna <= semana.ultima)) {
+        semana = [null, null, null, null, null];
+        semana.ultima = -1;
+        semanas.push(semana);
+      }
+      semana[dia.coluna] = dia;
+      semana.ultima = dia.coluna;
+    });
+    var celula = function (dia) {
+      if (!dia) return '<td class="vazio"></td>';
+      var classe = dia.feriado ? 'feriado' : (dia.futuro ? 'futuro' : '');
+      return '<td class="' + classe + (dia.hoje ? ' hoje' : '') + '"' + (dia.hoje ? ' aria-current="date"' : '') + '>'
+        + '<span class="dia">' + dia.dia + '</span>'
+        + (dia.feriado ? '<strong>Feriado</strong>'
+          : dia.valor === null ? '' : '<strong>' + emReais(dia.valor) + '</strong>'
+            + '<small class="vs">' + (dia.referencia
+              ? diferencaEscrita(0, 0, false, dia.diferenca) + ' vs ' + escapar(dia.referencia.data) : '') + '</small>')
+        + '</td>';
+    };
+    var numero = function (rotulo, valor, explica) {
+      return '<div><span>' + escapar(rotulo) + '</span><strong>' + valor + '</strong>'
+        + '<small>' + explica + '</small></div>';
+    };
+    var temMeta = meta.meta > 0;
+    return '<section class="cartao grafico meta-do-mes" data-meta-do-mes="sim">'
+      + '<header class="grafico-cabeca"><h3>' + escapar(meta.rotulo) + ' dia a dia · meta da equipe</h3></header>'
+      + '<p class="grafico-legenda-linha">O prêmio retido de cada dia útil, pela competência (o retido até o '
+      + '3º dia útil de um caso do mês anterior conta no mês anterior). Sempre a equipe inteira, sem o filtro '
+      + 'de analista. A % pequena compara com o mesmo dia do mês passado; se ele foi fim de semana ou '
+      + 'feriado, com o último dia útil antes dele (a data aparece ao lado).</p>'
+      + '<div class="rolagem-tabela"><table class="calendario-do-mes">'
+      + '<thead><tr><th>Seg</th><th>Ter</th><th>Qua</th><th>Qui</th><th>Sex</th></tr></thead><tbody>'
+      + semanas.map(function (s) { return '<tr>' + s.map(celula).join('') + '</tr>'; }).join('')
+      + '</tbody></table></div>'
+      + '<div class="numeros-da-meta">'
+      + numero('Resultado atual', emReais(meta.resultado), meta.diasUteisAteHoje + ' dia(s) útil(eis), contando hoje')
+      + numero('Média por dia atual', emReais(meta.media), emReais(meta.resultado) + ' ÷ ' + meta.diasUteisAteHoje)
+      + (temMeta
+        ? numero('Média por dia para bater a meta', emReais(meta.mediaParaAMeta),
+          emReais(meta.meta) + ' ÷ ' + meta.diasUteisNoMes + ' dias úteis do mês')
+          + numero('Falta', meta.falta > 0 ? emReais(meta.falta) : 'Meta batida',
+            meta.falta > 0 ? 'valor alvo − resultado atual' : 'passou ' + emReais(-meta.falta) + ' da meta')
+          + numero('Valor alvo', emReais(meta.meta), 'a meta do mês (a mesma do Chat)')
+        : '')
+      + numero('Resultado previsto', emReais(meta.previsto), 'média atual × ' + meta.diasUteisNoMes + ' dias úteis')
+      + '</div>'
+      + (temMeta ? '' : '<p class="grafico-legenda-linha">Sem a meta do mês: informe em Configurações › '
+        + 'Canais de trabalho › RET (a mesma do aviso no Chat) para ver a média para bater a meta, o que '
+        + 'falta e o valor alvo.</p>')
+      + '</section>';
   }
 
   /** 1,6 — a média com vírgula, ou um traço quando não há sucesso. */

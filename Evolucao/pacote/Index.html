@@ -2128,6 +2128,28 @@ table.fila.legado td { color: var(--suave); }
 .mostrar-salvo { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--suave); }
 .mostrar-salvo svg { width: 14px; height: 14px; }
 
+.meta-do-mes { margin-top: 18px; }
+.calendario-do-mes { width: 100%; min-width: 560px; border-collapse: separate; border-spacing: 6px; table-layout: fixed; }
+.calendario-do-mes th { font-size: 12px; color: var(--suave); text-align: left; padding: 0 6px; }
+.calendario-do-mes td {
+  border: 1px solid var(--linha); border-radius: var(--raio); padding: 6px 8px; height: 66px;
+  vertical-align: top; background: var(--superficie);
+}
+.calendario-do-mes td .dia { display: block; font-size: 12px; color: var(--suave); font-weight: 700; }
+.calendario-do-mes td strong { display: block; font-family: var(--fonte-dado); font-size: 13px; }
+.calendario-do-mes td.vazio { border: none; background: none; }
+.calendario-do-mes td.hoje { border-color: var(--destaque); box-shadow: 0 0 0 1px var(--destaque); }
+.calendario-do-mes td.feriado strong { color: var(--suave); font-family: var(--fonte); }
+.calendario-do-mes td.futuro { background: var(--superficie-2); }
+.calendario-do-mes small.vs { display: block; font-size: 11.5px; color: var(--suave); margin-top: 3px; }
+.acima { color: var(--bom); font-weight: 700; }
+.abaixo { color: var(--ruim); font-weight: 700; }
+.numeros-da-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-top: 14px; }
+.numeros-da-meta > div { border: 1px solid var(--linha); border-radius: var(--raio); padding: 10px 12px; min-width: 0; }
+.numeros-da-meta span { display: block; font-size: 12px; color: var(--suave); }
+.numeros-da-meta strong { display: block; font-size: 18px; }
+.numeros-da-meta small { display: block; font-size: 11.5px; color: var(--suave); margin-top: 2px; }
+
 .imp-ja-no-prisma {
   margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--atencao);
   border-radius: var(--raio); background: var(--superficie-2);
@@ -9246,6 +9268,8 @@ var TelaProdutividade = (function () {
       + desenharCartoes()
 
       + '<div class="dupla-de-graficos">' + desenharPremios() + desenharRetidoAcumulado() + '</div>'
+
+      + desenharMetaDoMes()
       + desenharPrazos()
       + Moldura.avisoDeJanela(painel, 'Estes gráficos')
       + (painel.componentes.length
@@ -9312,15 +9336,95 @@ var TelaProdutividade = (function () {
       + Graficos.desenharLinhas(grafico)
       + '<div class="rolagem-tabela"><table class="fila numeros">'
       + '<thead><tr><th>Mês</th><th class="direita">Até o dia ' + hoje + '</th>'
-      + '<th class="direita">No mês inteiro</th><th class="direita">Casos retidos</th></tr></thead><tbody>'
+      + '<th class="direita">No mês inteiro</th><th class="direita">Casos retidos</th>'
+      + '<th class="direita">' + escapar(nomeDoMes(atual)) + ' x este mês</th></tr></thead><tbody>'
       + grafico.meses.map(function (mes) {
         var noDia = mes.pontos[Math.min(hoje, mes.pontos.length) - 1];
         return '<tr><td>' + escapar(mes.rotulo) + '</td><td class="direita">'
           + emReais(noDia ? noDia.valor : 0) + '</td><td class="direita">'
           + (mes === atual ? '—' : emReais(mes.total)) + '</td><td class="direita">'
-          + mes.casos + '</td></tr>';
+          + mes.casos + '</td><td class="direita">'
+          + (mes === atual ? '— (referência)' : diferencaEscrita(valorAte(atual, hoje), valorAte(mes, hoje), true))
+          + '</td></tr>';
       }).join('') + '</tbody></table></div>'
+      + '<p class="grafico-legenda-linha">A % é (' + escapar(nomeDoMes(atual)) + ' − o mês) ÷ o mês, '
+      + 'comparando até o dia ' + hoje + ' de cada um.</p>'
       + '</section></div>';
+  }
+
+  function nomeDoMes(mes) { return String(mes.rotulo).split(' de ')[0]; }
+
+  function valorAte(mes, dia) {
+    var ponto = mes.pontos[Math.min(dia, mes.pontos.length) - 1];
+    return ponto ? ponto.valor : 0;
+  }
+
+  function diferencaEscrita(atual, base, comPalavra, porcento) {
+    var p = porcento !== undefined ? porcento
+      : (base > 0 ? Math.round((atual - base) / base * 1000) / 10 : null);
+    if (p === null || p === undefined) return '—';
+    var texto = Math.abs(p).toFixed(1).replace('.', ',') + '%';
+    return p >= 0
+      ? '<span class="acima">▲ ' + (comPalavra ? 'acima ' : '') + texto + '</span>'
+      : '<span class="abaixo">▼ ' + (comPalavra ? 'abaixo ' : '') + texto + '</span>';
+  }
+
+  function desenharMetaDoMes() {
+    var meta = painel.retidoAcumulado && painel.retidoAcumulado.metaDoMes;
+    if (!meta) return '';
+    var semanas = [];
+    var semana = null;
+    meta.dias.forEach(function (dia) {
+      if (!semana || dia.coluna === 0 || (semana.length && dia.coluna <= semana.ultima)) {
+        semana = [null, null, null, null, null];
+        semana.ultima = -1;
+        semanas.push(semana);
+      }
+      semana[dia.coluna] = dia;
+      semana.ultima = dia.coluna;
+    });
+    var celula = function (dia) {
+      if (!dia) return '<td class="vazio"></td>';
+      var classe = dia.feriado ? 'feriado' : (dia.futuro ? 'futuro' : '');
+      return '<td class="' + classe + (dia.hoje ? ' hoje' : '') + '"' + (dia.hoje ? ' aria-current="date"' : '') + '>'
+        + '<span class="dia">' + dia.dia + '</span>'
+        + (dia.feriado ? '<strong>Feriado</strong>'
+          : dia.valor === null ? '' : '<strong>' + emReais(dia.valor) + '</strong>'
+            + '<small class="vs">' + (dia.referencia
+              ? diferencaEscrita(0, 0, false, dia.diferenca) + ' vs ' + escapar(dia.referencia.data) : '') + '</small>')
+        + '</td>';
+    };
+    var numero = function (rotulo, valor, explica) {
+      return '<div><span>' + escapar(rotulo) + '</span><strong>' + valor + '</strong>'
+        + '<small>' + explica + '</small></div>';
+    };
+    var temMeta = meta.meta > 0;
+    return '<section class="cartao grafico meta-do-mes" data-meta-do-mes="sim">'
+      + '<header class="grafico-cabeca"><h3>' + escapar(meta.rotulo) + ' dia a dia · meta da equipe</h3></header>'
+      + '<p class="grafico-legenda-linha">O prêmio retido de cada dia útil, pela competência (o retido até o '
+      + '3º dia útil de um caso do mês anterior conta no mês anterior). Sempre a equipe inteira, sem o filtro '
+      + 'de analista. A % pequena compara com o mesmo dia do mês passado; se ele foi fim de semana ou '
+      + 'feriado, com o último dia útil antes dele (a data aparece ao lado).</p>'
+      + '<div class="rolagem-tabela"><table class="calendario-do-mes">'
+      + '<thead><tr><th>Seg</th><th>Ter</th><th>Qua</th><th>Qui</th><th>Sex</th></tr></thead><tbody>'
+      + semanas.map(function (s) { return '<tr>' + s.map(celula).join('') + '</tr>'; }).join('')
+      + '</tbody></table></div>'
+      + '<div class="numeros-da-meta">'
+      + numero('Resultado atual', emReais(meta.resultado), meta.diasUteisAteHoje + ' dia(s) útil(eis), contando hoje')
+      + numero('Média por dia atual', emReais(meta.media), emReais(meta.resultado) + ' ÷ ' + meta.diasUteisAteHoje)
+      + (temMeta
+        ? numero('Média por dia para bater a meta', emReais(meta.mediaParaAMeta),
+          emReais(meta.meta) + ' ÷ ' + meta.diasUteisNoMes + ' dias úteis do mês')
+          + numero('Falta', meta.falta > 0 ? emReais(meta.falta) : 'Meta batida',
+            meta.falta > 0 ? 'valor alvo − resultado atual' : 'passou ' + emReais(-meta.falta) + ' da meta')
+          + numero('Valor alvo', emReais(meta.meta), 'a meta do mês (a mesma do Chat)')
+        : '')
+      + numero('Resultado previsto', emReais(meta.previsto), 'média atual × ' + meta.diasUteisNoMes + ' dias úteis')
+      + '</div>'
+      + (temMeta ? '' : '<p class="grafico-legenda-linha">Sem a meta do mês: informe em Configurações › '
+        + 'Canais de trabalho › RET (a mesma do aviso no Chat) para ver a média para bater a meta, o que '
+        + 'falta e o valor alvo.</p>')
+      + '</section>';
   }
 
   function comVirgula(numero) {

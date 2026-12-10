@@ -9,7 +9,7 @@
 
        node Evolucao/Testes/gerar-pacote.js
 
-   Gerado em 2026-12-04 18:40
+   Gerado em 2026-12-10 13:56
    ========================================================================== */
 
 
@@ -10563,8 +10563,8 @@ function montarPacoteDePartida_(quem) {
 }
 
 const RECC_VERSAO = {
-  numero: '2.00',
-  data: '04/12/2026'
+  numero: '2.01',
+  data: '10/12/2026'
 };
 
 const RECC_TEMAS = ['padrao', 'rosa', 'dark', 'brasil'];
@@ -13751,6 +13751,29 @@ function colunasDosPremios_(canal) {
 }
 
 function retidoAcumuladoNosTresMeses_(canal, quem, disponiveis, filtros) {
+  var lido = retidosDosTresMeses_(canal, quem);
+  if (!lido) return null;
+  var meses = somarRetidosPorDia_(lido, aplicarFiltros_(lido.casos, disponiveis, filtros || {}));
+  return {
+    titulo: 'Valor retido acumulado: os últimos 3 meses',
+    colunaDaData: lido.colunaDaData,
+    colunaDoValor: lido.colunaDoValor,
+    meses: meses.map(function (mes) {
+      var soma = 0;
+      var pontos = [];
+      for (var dia = 1; dia <= mes.ultimoDia; dia++) {
+        soma += mes.porDia[dia] || 0;
+        pontos.push({ dia: dia, valor: Math.round(soma * 100) / 100 });
+      }
+      return { chave: mes.chave, rotulo: mes.rotulo, serie: mes.serie, pontos: pontos,
+        total: Math.round(soma * 100) / 100, casos: mes.casos };
+    }),
+
+    metaDoMes: metaDoMesDiaADia_(canal, quem, somarRetidosPorDia_(lido, lido.casos))
+  };
+}
+
+function retidosDosTresMeses_(canal, quem) {
   var estrutura = estruturaDaAba_(canal.aba);
   var retido = situacoesPorChave_(canal)[normalizarParaComparar_('Retido')];
   var iValor = posicaoDaColuna_(estrutura, 'valor do prêmio retido');
@@ -13758,8 +13781,26 @@ function retidoAcumuladoNosTresMeses_(canal, quem, disponiveis, filtros) {
   if (!retido || !canal.colunaDoStatus || iValor < 0 || iData < 0) return null;
   var colunaDoValor = estrutura.cabecalhos[iValor];
   var colunaDaData = estrutura.cabecalhos[iData];
-
   var hoje = new Date();
+  var chaves = {};
+  [2, 1, 0].forEach(function (atras) {
+    chaves[formatarData_(new Date(hoje.getFullYear(), hoje.getMonth() - atras, 1), 'yyyy-MM')] = true;
+  });
+  var linhas = [];
+  lerColunaInteira_(canal.aba, colunaDaData).forEach(function (valor, i) {
+    var data = converterParaData_(valor);
+    if (data && chaves[formatarData_(data, 'yyyy-MM-dd').slice(0, 7)]) linhas.push(i + 2);
+  });
+  return {
+    hoje: hoje, retido: retido, colunaDoValor: colunaDoValor, colunaDaData: colunaDaData,
+    canalDaCompetencia: canalComCompetencia_(canal), colunaDoStatus: canal.colunaDoStatus,
+    casos: alcanceDaProdutividade_(
+      semExcluidasNemVazias_(estrutura, lerLinhasEspecificas_(canal.aba, linhas)), canal, quem)
+  };
+}
+
+function somarRetidosPorDia_(lido, casos) {
+  var hoje = lido.hoje;
   var meses = [2, 1, 0].map(function (atras, ordem) {
     var primeiro = new Date(hoje.getFullYear(), hoje.getMonth() - atras, 1);
     var numero = primeiro.getMonth() + 1;
@@ -13775,20 +13816,11 @@ function retidoAcumuladoNosTresMeses_(canal, quem, disponiveis, filtros) {
   });
   var porChave = {};
   meses.forEach(function (mes) { porChave[mes.chave] = mes; });
+  var canalDaCompetencia = lido.canalDaCompetencia;
 
-  var linhas = [];
-  lerColunaInteira_(canal.aba, colunaDaData).forEach(function (valor, i) {
-    var data = converterParaData_(valor);
-    if (data && porChave[formatarData_(data, 'yyyy-MM-dd').slice(0, 7)]) linhas.push(i + 2);
-  });
-  var casos = aplicarFiltros_(alcanceDaProdutividade_(
-    semExcluidasNemVazias_(estrutura, lerLinhasEspecificas_(canal.aba, linhas)), canal, quem),
-    disponiveis, filtros || {});
-
-  var canalDaCompetencia = canalComCompetencia_(canal);
   casos.forEach(function (caso) {
-    if (normalizarParaComparar_(caso[canal.colunaDoStatus]) !== retido.chave) return;
-    var data = converterParaData_(caso[colunaDaData]);
+    if (normalizarParaComparar_(caso[lido.colunaDoStatus]) !== lido.retido.chave) return;
+    var data = converterParaData_(caso[lido.colunaDaData]);
 
     var escrita = data ? formatarData_(data, 'yyyy-MM-dd') : '';
     var mes = porChave[escrita.slice(0, 7)];
@@ -13801,27 +13833,89 @@ function retidoAcumuladoNosTresMeses_(canal, quem, disponiveis, filtros) {
         if (mes) dia = mes.ultimoDia;
       }
     }
-    var valor = converterParaNumero_(caso[colunaDoValor]);
+    var valor = converterParaNumero_(caso[lido.colunaDoValor]);
     if (!mes || valor === '' || valor === null || isNaN(valor)) return;
     if (dia > mes.ultimoDia) return;
     mes.porDia[dia] = (mes.porDia[dia] || 0) + Number(valor);
     mes.casos++;
   });
+  return meses;
+}
 
-  return {
-    titulo: 'Valor retido acumulado: os últimos 3 meses',
-    colunaDaData: colunaDaData,
-    colunaDoValor: colunaDoValor,
-    meses: meses.map(function (mes) {
-      var soma = 0;
-      var pontos = [];
-      for (var dia = 1; dia <= mes.ultimoDia; dia++) {
-        soma += mes.porDia[dia] || 0;
-        pontos.push({ dia: dia, valor: Math.round(soma * 100) / 100 });
+function metaDoMesDiaADia_(canal, quem, meses) {
+  if (!ehCanalComCompetencia_(canal)) return null;
+  if ((quem.permissoes.escopoNaProdutividade || 'EQUIPE') === 'PROPRIOS') return null;
+  var competencia = canalComCompetencia_(canal).competencia
+    || { terceiros: {}, feriados: {}, extras: null };
+  var atual = meses[meses.length - 1];
+  var ano = Number(atual.chave.slice(0, 4));
+  var numeroDoMes = Number(atual.chave.slice(5, 7));
+  var hoje = atual.ultimoDia;
+  var porChave = {};
+  meses.forEach(function (mes) { porChave[mes.chave] = mes; });
+
+  var oDia = function (a, m, d) {
+    var texto = textoDoDia_(a, m, d);
+    var semana = new Date(Date.UTC(Number(texto.slice(0, 4)), Number(texto.slice(5, 7)) - 1,
+      Number(texto.slice(8, 10)))).getUTCDay();
+    return { texto: texto, semana: semana, feriado: feriadosDoAno_(Number(texto.slice(0, 4)), competencia)[texto] || '' };
+  };
+  var ehUtil = function (dia) { return dia.semana !== 0 && dia.semana !== 6 && !dia.feriado; };
+
+  var referencia = function (d) {
+    var ultimoDoAnterior = new Date(Date.UTC(ano, numeroDoMes - 1, 0)).getUTCDate();
+    var passo = 0;
+    var dia = oDia(ano, numeroDoMes - 1, Math.min(d, ultimoDoAnterior));
+    while (!ehUtil(dia) && passo < 15) {
+      passo++;
+      dia = oDia(ano, numeroDoMes - 1, Math.min(d, ultimoDoAnterior) - passo);
+    }
+    var mes = porChave[dia.texto.slice(0, 7)];
+    var numero = Number(dia.texto.slice(8, 10));
+    var valor = mes && numero <= mes.ultimoDia ? (mes.porDia[numero] || 0) : 0;
+    return { data: dia.texto.slice(8, 10) + '/' + dia.texto.slice(5, 7), valor: Math.round(valor * 100) / 100 };
+  };
+
+  var ultimoDia = new Date(Date.UTC(ano, numeroDoMes, 0)).getUTCDate();
+  var dias = [];
+  var uteisNoMes = 0;
+  var uteisAteHoje = 0;
+  for (var d = 1; d <= ultimoDia; d++) {
+    var dia = oDia(ano, numeroDoMes, d);
+    if (dia.semana === 0 || dia.semana === 6) continue;
+    var util = !dia.feriado;
+    if (util) { uteisNoMes++; if (d <= hoje) uteisAteHoje++; }
+    var item = { dia: d, coluna: dia.semana - 1, feriado: dia.feriado, futuro: d > hoje, hoje: d === hoje,
+      valor: null, referencia: null, diferenca: null };
+    if (!item.futuro && util) {
+      item.valor = Math.round((atual.porDia[d] || 0) * 100) / 100;
+      item.referencia = referencia(d);
+      if (item.referencia.valor > 0) {
+        item.diferenca = Math.round((item.valor - item.referencia.valor) / item.referencia.valor * 1000) / 10;
       }
-      return { chave: mes.chave, rotulo: mes.rotulo, serie: mes.serie, pontos: pontos,
-        total: Math.round(soma * 100) / 100, casos: mes.casos };
-    })
+    }
+    dias.push(item);
+  }
+
+  var resultado = 0;
+  Object.keys(atual.porDia).forEach(function (dia) { resultado += atual.porDia[dia]; });
+  resultado = Math.round(resultado * 100) / 100;
+  var media = uteisAteHoje ? resultado / uteisAteHoje : 0;
+  var meta = configuracaoDoChat_(canal).metaDoMes || 0;
+  var dinheiro = function (n) { return Math.round(n * 100) / 100; };
+  return {
+    rotulo: RECC_NOMES_DOS_MESES[numeroDoMes - 1].charAt(0).toUpperCase()
+      + RECC_NOMES_DOS_MESES[numeroDoMes - 1].slice(1),
+    hoje: hoje,
+    dias: dias,
+    diasUteisNoMes: uteisNoMes,
+    diasUteisAteHoje: uteisAteHoje,
+    resultado: resultado,
+    media: dinheiro(media),
+    previsto: dinheiro(media * uteisNoMes),
+    meta: meta,
+    mediaParaAMeta: meta && uteisNoMes ? dinheiro(meta / uteisNoMes) : 0,
+    falta: meta ? dinheiro(meta - resultado) : 0
   };
 }
 

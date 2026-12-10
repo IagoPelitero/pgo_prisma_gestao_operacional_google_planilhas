@@ -2669,6 +2669,33 @@ async function rodar() {
     igual(nomes.filter((n) => n === 'De novo no lote').length, 0, 'a que já estava foi pulada');
   });
 
+  console.log('\nO mês dia a dia e a meta (Etapa 101)');
+
+  await teste('Produtividade (RET): a coluna de % no retido acumulado e o mês dia a dia com a meta', async () => {
+    const idDaRet = vm.runInContext(`canaisVisiveis_().filter(function (c) { return c.aba === 'BASE_RET'; })[0].id`, contexto);
+    vm.runInContext(`atualizarRegistro_('CANAIS', '${idDaRet}', { MetaDeRetencaoDoMes: 1400000 })`, contexto);
+    await pagina.setViewportSize({ width: 1366, height: 900 });
+    await pagina.click('[data-tela="produtividade"]');
+    await pagina.waitForTimeout(600);
+    const naRet = pagina.locator('[data-canal]', { hasText: 'RET' }).first();
+    if (await naRet.count()) await naRet.click();
+    await pagina.waitForSelector('[data-meta-do-mes]', { timeout: 15000 });
+    contem(await pagina.textContent('[data-retido-acumulado] thead'), 'x este mês');
+    contem(await pagina.textContent('[data-retido-acumulado]'), '(referência)');
+    const quadro = await pagina.textContent('[data-meta-do-mes]');
+    contem(quadro, 'dia a dia · meta da equipe');
+    contem(quadro, 'R$ 1.400.000,00', 'o valor alvo é a meta do Chat');
+    contem(quadro, 'Resultado previsto');
+    igual(await pagina.locator('[data-meta-do-mes] td[aria-current="date"]').count(), 1, 'hoje marcado');
+    const colunas = await pagina.$$eval('[data-meta-do-mes] thead th', (es) => es.map((e) => e.textContent).join(','));
+    igual(colunas, 'Seg,Ter,Qua,Qui,Sex');
+    // No celular, o calendário rola dentro do quadro: a página não ganha rolagem para o lado.
+    await pagina.setViewportSize({ width: 360, height: 800 });
+    await pagina.waitForTimeout(300);
+    verdadeiro(await pagina.evaluate(() => document.documentElement.scrollWidth <= 360), 'sem rolagem lateral');
+    await pagina.setViewportSize({ width: 1366, height: 900 });
+  });
+
   await teste('Configurações › Propostas repetidas: os dois modos, "a mais recente" e excluir com o aviso', async () => {
     const ids = vm.runInContext(`(function () {
       var mes = function (d) { return new Date(new Date().getFullYear(), new Date().getMonth() - 1, d, 10); };

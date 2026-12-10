@@ -2593,6 +2593,28 @@ table.fila.legado td { color: var(--suave); }
 .mostrar-quantos[aria-pressed="true"] { position: relative; z-index: 1; }
 .mostrar-salvo { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--suave); }
 .mostrar-salvo svg { width: 14px; height: 14px; }
+/* O mês dia a dia e a meta (Etapa 101), na Produtividade. */
+.meta-do-mes { margin-top: 18px; }
+.calendario-do-mes { width: 100%; min-width: 560px; border-collapse: separate; border-spacing: 6px; table-layout: fixed; }
+.calendario-do-mes th { font-size: 12px; color: var(--suave); text-align: left; padding: 0 6px; }
+.calendario-do-mes td {
+  border: 1px solid var(--linha); border-radius: var(--raio); padding: 6px 8px; height: 66px;
+  vertical-align: top; background: var(--superficie);
+}
+.calendario-do-mes td .dia { display: block; font-size: 12px; color: var(--suave); font-weight: 700; }
+.calendario-do-mes td strong { display: block; font-family: var(--fonte-dado); font-size: 13px; }
+.calendario-do-mes td.vazio { border: none; background: none; }
+.calendario-do-mes td.hoje { border-color: var(--destaque); box-shadow: 0 0 0 1px var(--destaque); }
+.calendario-do-mes td.feriado strong { color: var(--suave); font-family: var(--fonte); }
+.calendario-do-mes td.futuro { background: var(--superficie-2); }
+.calendario-do-mes small.vs { display: block; font-size: 11.5px; color: var(--suave); margin-top: 3px; }
+.acima { color: var(--bom); font-weight: 700; }
+.abaixo { color: var(--ruim); font-weight: 700; }
+.numeros-da-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-top: 14px; }
+.numeros-da-meta > div { border: 1px solid var(--linha); border-radius: var(--raio); padding: 10px 12px; min-width: 0; }
+.numeros-da-meta span { display: block; font-size: 12px; color: var(--suave); }
+.numeros-da-meta strong { display: block; font-size: 18px; }
+.numeros-da-meta small { display: block; font-size: 11.5px; color: var(--suave); margin-top: 2px; }
 /* A regra 2 da Importação (Etapa 100): a proposta que já está no Prisma, e a escolha. */
 .imp-ja-no-prisma {
   margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--atencao);

@@ -406,8 +406,9 @@ function rodarTestesDa200() {
     contem(ler('Comuns.html'), '    propostas:\n');
   });
 
-  teste('a versão é a 2.00', () => {
-    contem(ler('Entrada.gs', 'Back-End'), "numero: '2.00'");
+  teste('a versão é a 2.00 ou mais nova', () => {
+    const numero = /numero: '(\d+\.\d+)'/.exec(ler('Entrada.gs', 'Back-End'))[1];
+    verdadeiro(Number(numero) >= 2, 'versão ' + numero);
   });
 }
 
