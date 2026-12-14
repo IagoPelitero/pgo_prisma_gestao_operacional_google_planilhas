@@ -1325,6 +1325,9 @@ chat; escolhida uma origem, só o total dela.
 | **Top 5 consultores** | o consultor também vem do cadastro de corretoras, pela SUSEP |
 | **Vida individual ou Vida em grupo** | uma rosca, **só na visão Total** (num ramo só seria uma fatia de 100%). `VG`, `vida em grupo`, `VI` e `Vida Individual` valem; outro texto fica como veio |
 | **Atendimentos do chat por fila** | pedido do PO (29/10): uma barra por fila (até 15), **só das linhas do chat** — o caso do sistema não tem fila, e por isso a visão E-mail não traz o gráfico. A coluna **Fila** nasce em branco na aba `ATENDIMENTOS_CHAT` e já aparece no de-para da importação; a linha sem fila é contada à parte, no rodapé |
+| **Área responsável (e-mail)** | versão 2.02, pedido do PO: as **5 áreas** com mais casos de e-mail e, sempre por último e em cinza, os casos **sem área** em duas barras — **"resolvido na célula"** (finalizado sem área) e **"em aberto"** (ainda sem finalização). Aparece em **Todos** e **E-mail**, contando só os casos do sistema; a visão Chat não traz o gráfico |
+| **Atendimentos do chat por tabulação** | versão 2.02: as **5 tabulações** com mais atendimentos, **só do chat** (aparece em Todos e Chat). A linha sem tabulação é contada à parte, no rodapé |
+| **Atendimentos do chat por sub assunto** | versão 2.02: os **5 sub assuntos** com mais atendimentos, só do chat, do mesmo jeito |
 
 Cada gráfico traz, embaixo, a **tabela com os atendimentos** — uma coluna só,
 porque o número é o pedido; quem quer ver só e-mail ou só chat usa o seletor de

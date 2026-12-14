@@ -5139,6 +5139,47 @@ suja sem problema.
 
 ---
 
+## Etapa 102 — A área responsável, a tabulação e o sub assunto na Mesa Diamante (versão 2.02)
+
+**Pedido do PO (14/12/2026):** "na produtividade RECC, aba da Mesa Diamante, (…) um [gráfico] para trazer a
+área responsável nos casos de e-mail; outro para o chat trazendo as tabulações e sub assuntos". Depois da
+imagem aprovada: "valida os demais e ajusta".
+
+**Decisões do PO:** a área em Todos e E-mail, só os casos de e-mail; a tabulação e o sub assunto em Todos
+e Chat, só o chat — como a Fila (1a); os casos sem área entram no gráfico (2a); dois gráficos separados
+para o chat (3a); as 5 maiores (4b); barras deitadas com a tabela, como os outros (5).
+
+**O que mudou:**
+
+- `atendimentosDaMesa_`: cada atendimento ganhou `area` (do caso de e-mail, pela coluna da área do canal),
+  `tabulacao` e `subassunto` (do chat). Três gráficos novos, depois da Fila.
+- **Os sem área**, em duas barras cinza e sempre por último, fora da disputa do topo: "Sem área
+  (resolvido na célula)" — finalizado sem área, a mesma conta do cartão "Finalizados na célula" — e "Sem
+  área (em aberto)". A imagem tinha uma barra só; separar evita chamar de "resolvido" o caso que ainda
+  está em andamento.
+- `graficoDeAtendidos_` ganhou `semForaDoTopo` (os baldes "sem…" ficam depois dos maiores) e pinta de
+  cinza o balde "sem…" das barras — também o "Sem analista" de antes.
+- **A conferência dos que já existiam** (o "valida os demais"): em todas as nove visões, cada gráfico
+  soma o que diz contar (o total = e-mail + chat; cada barra = e-mail + chat; as barras mais as sem
+  informação = a base, quando nada saiu do topo), nenhum título repete e nenhum passa do topo dele.
+  Nada errado nos números de antes. O ajuste foi na tela: o rodapé "Os N maiores" passaria a contar as
+  barras cinza — agora conta só as maiores e cita os casos sem área à parte.
+
+**Testes:** `testes-202.js` (novo), 13 testes — a área (as 5 maiores e os dois sem área, sempre presentes,
+em cinza; Todos = E-mail e sem a visão Chat; o ramo; o canal sem a coluna), a tabulação e o sub assunto
+(as 5 maiores, a linha sem informação, as visões, o ramo, a ordem), a conferência das nove visões e o
+rodapé. `testes-chat-da-mesa.js`: os dois testes que listam os gráficos ganharam os três novos.
+**Quebras de propósito** (6): os sem área disputando o topo → 3 falham; num balde só → 2; a área contando
+o chat → 4; a tabulação na visão E-mail → 1; top 15 na tabulação → 3; o rodapé contando os sem área → 1.
+**Teste antigo ajustado:** a versão em `testes-201.js` passou a aceitar a 2.01 ou mais nova; no navegador, o
+teste do chat da Mesa ganhou os três gráficos e confere as visões E-mail e Chat.
+Suíte 2083/2083; ponta a ponta 65/65; responsividade (96 combinações) e varredura de cliques com a base
+suja sem problema.
+
+**Versão:** 2.02. O Excel marca com ◆ o que mudou desde a 2.01.
+
+---
+
 ## O que ainda está em aberto
 
 | Assunto | Situação |
