@@ -787,7 +787,10 @@ var TelaProdutividade = (function () {
    * somam o que aparece — e isto diz, para ninguém ler a soma como o total.
    */
   function soOsMaiores(componente) {
-    return 'Os ' + componente.pontos.length + ' maiores (soma e % entre eles).';
+    // Os baldes "sem…" (a área do e-mail, Etapa 102) ficam fora da conta do topo.
+    var sem = componente.pontos.filter(function (ponto) { return String(ponto.chave).indexOf('__sem') === 0; });
+    return 'Os ' + (componente.pontos.length - sem.length) + ' maiores (soma e % entre eles)'
+      + (sem.length ? ' e, por último, os casos sem área' : '') + '.';
   }
 
   /* --------------------------------------------------------- comportamento */

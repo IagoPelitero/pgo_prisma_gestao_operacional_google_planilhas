@@ -9830,7 +9830,10 @@ var TelaProdutividade = (function () {
   }
 
   function soOsMaiores(componente) {
-    return 'Os ' + componente.pontos.length + ' maiores (soma e % entre eles).';
+
+    var sem = componente.pontos.filter(function (ponto) { return String(ponto.chave).indexOf('__sem') === 0; });
+    return 'Os ' + (componente.pontos.length - sem.length) + ' maiores (soma e % entre eles)'
+      + (sem.length ? ' e, por último, os casos sem área' : '') + '.';
   }
 
   function ligarPainel() {

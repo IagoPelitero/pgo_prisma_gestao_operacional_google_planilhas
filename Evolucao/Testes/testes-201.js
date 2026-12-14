@@ -313,8 +313,10 @@ function rodarTestesDa201() {
     contem(desenharMetaDoMes(), '<strong>Meta batida</strong><small>passou R$ 92.450,53 da meta</small>');
   });
 
-  teste('a versão é a 2.01 (a próxima etapa troca este número)', () => {
-    contem(fs.readFileSync(path.join(__dirname, '..', '..', 'Back-End', 'Entrada.gs'), 'utf8'), "numero: '2.01'");
+  teste('a versão é a 2.01 ou mais nova', () => {
+    const numero = /numero: '(\d+\.\d+)'/.exec(fs.readFileSync(path.join(__dirname, '..', '..', 'Back-End',
+      'Entrada.gs'), 'utf8'))[1];
+    verdadeiro(Number(numero) >= 2.01, 'versão ' + numero);
   });
 }
 

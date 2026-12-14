@@ -5339,7 +5339,18 @@ function atendimentosDaMesa_(casosDoSistema, canal, quem, periodo) {
       })(),
       ramo: [ramo.chave, ramo.rotulo],
       // Só o chat tem fila; o caso do sistema chega sem ela.
-      fila: [normalizarParaComparar_(bruto.fila), String(bruto.fila || '').trim()]
+      fila: [normalizarParaComparar_(bruto.fila), String(bruto.fila || '').trim()],
+      // Etapa 102: a área responsável é do e-mail (o caso do sistema); a
+      // tabulação e o sub assunto, do chat. Sem área, o caso de e-mail vai para
+      // um de dois baldes: resolvido na célula (finalizado) ou ainda em aberto.
+      area: (function () {
+        var nome = String(bruto.area === undefined || bruto.area === null ? '' : bruto.area).trim();
+        if (nome || origem !== 'sistema') return [normalizarParaComparar_(nome), nome];
+        return bruto.finalizado ? ['__sem', 'Sem área (resolvido na célula)']
+          : ['__sem_aberto', 'Sem área (em aberto)'];
+      })(),
+      tabulacao: [normalizarParaComparar_(bruto.tabulacao), String(bruto.tabulacao || '').trim()],
+      subassunto: [normalizarParaComparar_(bruto.subassunto), String(bruto.subassunto || '').trim()]
     });
   }
 
@@ -5349,7 +5360,9 @@ function atendimentosDaMesa_(casosDoSistema, canal, quem, periodo) {
       susep: colunas.susep ? caso[colunas.susep] : '',
       corretora: colunas.corretora ? caso[colunas.corretora] : '',
       assunto: colunas.assunto ? caso[colunas.assunto] : '',
-      ramo: colunas.ramo ? caso[colunas.ramo] : ''
+      ramo: colunas.ramo ? caso[colunas.ramo] : '',
+      area: canal.colunaDaAreaResponsavel ? caso[canal.colunaDaAreaResponsavel] : '',
+      finalizado: !!(canal.colunaDaFinalizacao && String(caso[canal.colunaDaFinalizacao] || '').trim())
     });
   });
   doChatNoPeriodo.forEach(function (linha) { acrescentar('chat', linha); });
@@ -5404,10 +5417,26 @@ function atendimentosDaMesa_(casosDoSistema, canal, quem, periodo) {
       }
       // A FILA é coluna só do chat (pedido do PO, 29/10): conta só as linhas
       // do chat, e a visão "E-mail" não tem o gráfico.
+      var soDo = function (nome) {
+        return recorte.filter(function (atendimento) { return atendimento.origem === nome; });
+      };
       if (origem[0] !== 'sistema') {
-        visao.graficos.push(graficoDeAtendidos_(recorte.filter(function (atendimento) {
-          return atendimento.origem === 'chat';
-        }), 'fila', 'Atendimentos do chat por fila', 'Fila', 'barrasDeitadas', 1, 15, ''));
+        visao.graficos.push(graficoDeAtendidos_(soDo('chat'), 'fila', 'Atendimentos do chat por fila', 'Fila',
+          'barrasDeitadas', 1, 15, ''));
+      }
+      // ETAPA 102 (pedido do PO): a área responsável dos casos de e-mail — em
+      // Todos e em E-mail, só os casos do sistema — e a tabulação e o sub
+      // assunto do chat — em Todos e em Chat, só o chat. As 5 maiores; os sem
+      // área ficam SEMPRE, por último (o resolvido na célula não pode sumir).
+      if (origem[0] !== 'chat' && canal.colunaDaAreaResponsavel) {
+        visao.graficos.push(graficoDeAtendidos_(soDo('sistema'), 'area', 'Área responsável (e-mail)',
+          'Área responsável', 'barrasDeitadas', 1, 5, 'Sem área', true));
+      }
+      if (origem[0] !== 'sistema') {
+        visao.graficos.push(graficoDeAtendidos_(soDo('chat'), 'tabulacao', 'Atendimentos do chat por tabulação',
+          'Tabulação', 'barrasDeitadas', 1, 5, ''));
+        visao.graficos.push(graficoDeAtendidos_(soDo('chat'), 'subassunto',
+          'Atendimentos do chat por sub assunto', 'Sub assunto', 'barrasDeitadas', 1, 5, ''));
       }
       if (origem[0] === 'todos' && ramo[0] === 'total') padrao = visao;
       else visoes[origem[0] + '|' + ramo[0]] = visao;
@@ -5442,7 +5471,7 @@ function atendimentosDaMesa_(casosDoSistema, canal, quem, periodo) {
  * situação).
  */
 function graficoDeAtendidos_(atendimentos, dimensao, titulo, rotuloDaDimensao, tipo, largura,
-  topo, semNome) {
+  topo, semNome, semForaDoTopo) {
   var baldes = {};
   var ordem = [];
   var semInformacao = 0;
@@ -5468,20 +5497,28 @@ function graficoDeAtendidos_(atendimentos, dimensao, titulo, rotuloDaDimensao, t
       valor: balde.sistema + balde.chat, casos: balde.sistema + balde.chat, ehOutros: false };
   }).sort(function (um, outro) {
     // O balde "sem informação" fica por último, e o resto por tamanho.
-    if ((um.chave === '__sem') !== (outro.chave === '__sem')) return um.chave === '__sem' ? 1 : -1;
+    var semUm = um.chave.indexOf('__sem') === 0;
+    var semOutro = outro.chave.indexOf('__sem') === 0;
+    if (semUm !== semOutro) return semUm ? 1 : -1;
     return outro.valor - um.valor || (um.rotulo < outro.rotulo ? -1 : (um.rotulo > outro.rotulo ? 1 : 0));
   });
 
+  // `semForaDoTopo` (Etapa 102): os baldes "sem…" não disputam o topo — ficam
+  // todos, depois dos `topo` maiores.
+  var baldesSem = semForaDoTopo ? pontos.filter(function (ponto) { return ponto.chave.indexOf('__sem') === 0; }) : [];
+  if (semForaDoTopo) pontos = pontos.filter(function (ponto) { return ponto.chave.indexOf('__sem') !== 0; });
   var foraDoTopo = 0;
   if (topo && pontos.length > topo) {
     foraDoTopo = pontos.length - topo;
     pontos = pontos.slice(0, topo);
   }
+  pontos = pontos.concat(baldesSem);
 
   pontos = pontos.map(function (ponto, i) {
     // Barra: um tom só (a magnitude é o que importa). Rosca: uma cor por fatia.
     return Object.assign(ponto, {
-      tom: ponto.ehOutros ? 'neutro' : '',
+      // O balde "sem…" em cinza na barra: não é um valor como os outros (Etapa 102).
+      tom: ponto.ehOutros || (tipo !== 'pizza' && ponto.chave.indexOf('__sem') === 0) ? 'neutro' : '',
       serie: tipo === 'pizza' ? (ponto.ehOutros ? 0 : (i % 6) + 1) : 0
     });
   });

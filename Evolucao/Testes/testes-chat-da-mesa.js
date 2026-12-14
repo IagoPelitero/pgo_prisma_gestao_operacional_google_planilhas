@@ -501,7 +501,8 @@ function rodarTestesDoChatDaMesa() {
     igual(a.totais.total, 6);
     igual(a.graficos.map((g) => g.titulo).join('|'), 'Atendidos por analista|Top 5 corretoras|'
       + 'Top 5 SUSEPs|Top 5 sucursais|Top 5 assuntos|Top 5 consultores|Vida individual ou Vida em grupo|'
-      + 'Atendimentos do chat por fila');
+      + 'Atendimentos do chat por fila|Área responsável (e-mail)|Atendimentos do chat por tabulação|'
+      + 'Atendimentos do chat por sub assunto');   // os três da Etapa 102
   });
 
   teste('Vida em grupo: o top 5 é só dos atendimentos de Vida em grupo', () => {
@@ -636,7 +637,8 @@ function rodarTestesDoChatDaMesa() {
     igual(a.chat.ligado, false);
     igual(a.totais.sistema, 2);
     igual(a.totais.chat, 0);
-    verdadeiro(a.graficos.length === 8, 'os oito gráficos existem mesmo assim');
+    // Os oito de antes e os três da Etapa 102 (área, tabulação, sub assunto).
+    verdadeiro(a.graficos.length === 11, 'os onze gráficos existem mesmo assim');
     contem(lerTela('Produtividade.html'), 'Traga o chat pela tela de Importação');
   });
 

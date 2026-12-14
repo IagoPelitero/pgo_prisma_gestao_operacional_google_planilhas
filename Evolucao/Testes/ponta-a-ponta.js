@@ -1281,7 +1281,19 @@ async function rodar() {
 
     const titulos = () => pagina.$$eval('.atendimentos + .graficos .grafico h3', (es) => es.map((e) => e.textContent));
     igual((await titulos()).join('|'), 'Atendidos por analista|Top 5 corretoras|Top 5 SUSEPs|Top 5 sucursais'
-      + '|Top 5 assuntos|Top 5 consultores|Vida individual ou Vida em grupo|Atendimentos do chat por fila');
+      + '|Top 5 assuntos|Top 5 consultores|Vida individual ou Vida em grupo|Atendimentos do chat por fila'
+      // Etapa 102: a área do e-mail, a tabulação e o sub assunto do chat.
+      + '|Área responsável (e-mail)|Atendimentos do chat por tabulação|Atendimentos do chat por sub assunto');
+    // Na visão E-mail, a área fica e os dois do chat saem.
+    await pagina.click('[data-origem-dos-atendidos="sistema"]');
+    const doEmail = await titulos();
+    verdadeiro(doEmail.indexOf('Área responsável (e-mail)') >= 0
+      && doEmail.indexOf('Atendimentos do chat por tabulação') < 0, doEmail.join('|'));
+    await pagina.click('[data-origem-dos-atendidos="chat"]');
+    const doChat = await titulos();
+    verdadeiro(doChat.indexOf('Área responsável (e-mail)') < 0
+      && doChat.indexOf('Atendimentos do chat por sub assunto') >= 0, doChat.join('|'));
+    await pagina.click('[data-origem-dos-atendidos="todos"]');
     const analistas = () => pagina.$$eval('.atendimentos + .graficos .grafico:first-child tbody tr',
       (es) => es.map((e) => Array.from(e.querySelectorAll('td')).map((c) => c.textContent).join(' ')));
     const numeros = () => pagina.$$eval('.atendimentos .indicador .numero', (es) => es.map((e) => e.textContent));
