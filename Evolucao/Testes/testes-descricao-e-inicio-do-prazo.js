@@ -20,7 +20,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { carregar, secao, teste, igual, verdadeiro, contem, pecaRodando, comAFilaDaTela } = require('./ferramentas');
+const { carregar, secao, teste, igual, verdadeiro, contem, pecaRodando, comAFilaDaTela, colunaNaPlanilha } = require('./ferramentas');
 const { retComAParada } = require('./testes-parada-da-ret');
 
 const lerTela = (nome) => fs.readFileSync(
@@ -45,7 +45,7 @@ function instalado() {
   t.reescreverCabecalho = (aba, de, para) => {
     const folha = t.ambiente.planilha.getSheetByName(aba);
     const cabecalhos = folha.getRange(1, 1, 1, folha.getLastColumn()).getValues()[0];
-    const i = cabecalhos.indexOf(de);
+    const i = colunaNaPlanilha(cabecalhos, aba, de);   // o nome novo também (Etapa 103)
     if (i < 0) throw new Error('não achei "' + de + '" em ' + aba);
     folha.getRange(1, i + 1).setValue(para);
     t.chamar('esquecerEstruturaLida_()');

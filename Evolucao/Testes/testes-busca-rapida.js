@@ -15,7 +15,7 @@
  * ============================================================================
  */
 
-const { carregar, secao, teste, igual, verdadeiro, contem, lanca } = require('./ferramentas');
+const { carregar, secao, teste, igual, verdadeiro, contem, lanca, colunaNaPlanilha } = require('./ferramentas');
 
 function preparar(desligada) {
   const t = carregar('primeiro.adm@exemplo.com');
@@ -115,7 +115,7 @@ function rodarTestesDaBuscaRapida() {
     t.chamar('cadastrarCaso')(t.ret.id, { nomedocliente: 'Cópia', status: 'Pendente' });
     const aba = t.ambiente.planilha.getSheetByName('BASE_RET');
     const cabecalhos = aba.getRange(1, 1, 1, aba.getLastColumn()).getValues()[0];
-    aba.getRange(3, cabecalhos.indexOf('id') + 1).setValue(a.id);   // a cópia ganha o Id do original
+    aba.getRange(3, colunaNaPlanilha(cabecalhos, 'BASE_RET', 'id') + 1).setValue(a.id);   // a cópia ganha o Id do original
     t.chamar('esquecerEstruturaLida_')('BASE_RET');
     lanca(() => t.chamar('atualizarRegistro_')('BASE_RET', a.id, { status: 'Pago' }), 'aparece em 2 linhas');
   });

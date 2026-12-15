@@ -37,29 +37,30 @@ function rodarTestesDeCadastrosDeFora() {
       // Sem elas a aba abre só para leitura, e há testes para esse caso.
       CORRETORAS: [
         ['Id', 'SUSEP', 'Corretora', 'Sucursal', 'Segmento', 'Consultor',
-          '_Visivel', '_ExcluidoEm', '_ExcluidoPor', '_Origem'],
+          '_Visivel', '_Excluido_em', '_Excluido_por', '_Origem'],
         ['0000000001', 'RETF01', 'Corretora de Fora', '12',
           'Diamante', 'Consultor Um', 'SIM', '', '', 'PLANILHA']
       ],
       SUSEP_BLOQUEADAS: [
         ['Id', 'SUSEP', 'NomeCorretora', 'Sucursal', 'CoordenadorComercial',
           'BloqueadaEm',
-          '_Visivel', '_ExcluidoEm', '_ExcluidoPor', '_Origem'],
+          '_Visivel', '_Excluido_em', '_Excluido_por', '_Origem'],
         ['0000000001', 'RETF99', 'Bloqueada de Fora', '58', 'Coordenação Sul',
           '01/01/2026', 'SIM', '', '', 'PLANILHA']
       ],
+      // As listas de analistas com as colunas da Etapa 103 (pedido do PO).
       ANALISTAS_CENTRAL: [
-        ['Id', 'Nome', 'Matricula', 'Equipe', 'Ativo',
-          '_Visivel', '_ExcluidoEm', '_ExcluidoPor', '_Origem'],
-        ['0000000001', 'Rita da Central', '12345', 'Central A', 'SIM',
+        ['Id', 'Nome_colab', 'Cargo_colab', '_Ativo',
+          '_Visivel', '_Excluido_em', '_Excluido_por', '_Origem'],
+        ['0000000001', 'Rita da Central', 'Analista', 'SIM',
           'SIM', '', '', 'PLANILHA'],
-        ['0000000002', 'Quem Saiu', '54321', 'Central A', 'NAO',
+        ['0000000002', 'Quem Saiu', 'Analista', 'NAO',
           'SIM', '', '', 'PLANILHA']
       ],
       ANALISTAS_COBRANCA: [
-        ['Id', 'Nome', 'Matricula', 'Equipe', 'Ativo',
-          '_Visivel', '_ExcluidoEm', '_ExcluidoPor', '_Origem'],
-        ['0000000001', 'Bruno da Cobrança', '67890', 'Cobrança', 'SIM',
+        ['Id', 'Nome_colab', 'Cargo_colab', '_Ativo',
+          '_Visivel', '_Excluido_em', '_Excluido_por', '_Origem'],
+        ['0000000001', 'Bruno da Cobrança', 'Analista', 'SIM',
           'SIM', '', '', 'PLANILHA']
       ]
     };

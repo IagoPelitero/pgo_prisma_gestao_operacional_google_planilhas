@@ -9,7 +9,7 @@
 
        node Evolucao/Testes/gerar-pacote.js
 
-   Gerado em 2026-12-14 21:13
+   Gerado em 2026-12-15 13:54
    ========================================================================== */
 
 
@@ -131,12 +131,126 @@ function faixaDaCelula_(nomeDaAba, cabecalho, valor) {
 
 const RECC_COLUNAS_DE_CONTROLE = [
   { cabecalho: '_Visivel', tipo: 'texto', protegido: true },
-  { cabecalho: '_ExcluidoEm', tipo: 'dataHora', protegido: true },
-  { cabecalho: '_ExcluidoPor', tipo: 'identificador', protegido: true },
+
+  { cabecalho: '_Excluido_em', tipo: 'dataHora', protegido: true },
+  { cabecalho: '_Excluido_por', tipo: 'identificador', protegido: true },
   { cabecalho: '_Origem', tipo: 'texto', protegido: true }
 ];
 
-const RECC_CARIMBO_DE_EXCLUSAO = ['_ExcluidoEm', '_ExcluidoPor'];
+var RECC_NOMES_NOVOS_DAS_COLUNAS = {
+  BASE_RET: [
+    ['id', 'Id_caso'],
+    ['data de recepção do protocolo', 'Data_recepcao_protocolo'],
+    ['analista', 'Analista'],
+    ['SUSEP', 'SUSEP'],
+    ['segmento', 'Segmento'],
+    ['Código origem da proposta', 'Cod_origem_proposta'],
+    ['número da proposta', 'Numero_origem_proposta'],
+    ['nome do cliente', 'Nome_segurado'],
+    ['cod produto', 'Cod_produto'],
+    ['produto', 'Nome_produto'],
+    ['sistema', 'Sistema_atd_produto'],
+    ['valor do prêmio', 'Valor_premio_anual'],
+    ['valor do prêmio retido', 'Valor_premio_retido'],
+    ['prêmio mensal', 'Valor_premio_mensal'],
+    ['nome de quem transferiu', 'Analista_transferencia'],
+    ['canal', 'Canal_origem_caso'],
+    ['contato', 'Tipo_contato'],
+    ['protocolo', 'Protocolo_caso_central'],
+    ['cod_sucursal', 'Cod_sucursal'],
+    ['cod_ramo', 'Cod_ramo'],
+    ['Num_apolice', 'Num_apolice'],
+    ['CPF', 'CPF'],
+    ['status', 'Status_caso'],
+    ['Forma de pagamento', 'Forma_pagamento'],
+    ['dados do pagamento', 'Dados_pagamento'],
+    ['telefones de contato', 'Telefone_contato_segurado'],
+    ['e-mail', 'E-mail_segurado'],
+    ['Novo cod origem proposta', 'Novo_cod_proposta'],
+    ['novo numero da proposta', 'Novo_numero_proposta'],
+    ['motivo do cancelamento', 'Motivo_cancelamento'],
+    ['descrição', 'Descricao_caso'],
+    ['data da transmissão', 'Data_envio_emissao'],
+    ['tentativas de contato', 'Tentativas_contato'],
+    ['Data aguardando transmissão', 'Data_aguardando_transmissao'],
+    ['Data pendente', 'Data_pendente'],
+    ['Data do 1º contato', 'Data_1_contato'],
+    ['Data do 2º contato', 'Data_2_contato'],
+    ['Data não reteve', 'Data_nao_reteve'],
+    ['Data reteve', 'Data_reteve'],
+    ['Data da última mudança de status', 'Data_ultimo_status'],
+    ['Quem mudou o status', 'Colab_alteracao_status'],
+    ['Mudanças de status', 'Mudancas_status'],
+    ['Origem da importação', 'Origem_importacao'],
+    ['Data da importação', 'Data_importacao'],
+    ['Data concluído', 'Data_concluido'],
+    ['Tipo de emissão', 'Tipo_emissao'],
+    ['Status proposta', 'Status_proposta'],
+    ['Data do status proposta', 'Data_status_proposta'],
+    ['Data da primeira mudança de status', 'Data_primeira_mudanca_status'],
+    ['Qual motivo?', 'Motivo_nao_retido'],
+    ['Cálculo PPW', 'Numero_calculo_ppw'],
+    ['Mudar status em', 'Mudar_status_em'],
+    ['Mudar status para', 'Mudar_status_para'],
+    ['Descrição da solicitação manual', 'Descricao_solicitacao_emissao_manual']
+  ],
+  BASE_MESA: [
+    ['ID', 'Id_caso'],
+    ['Analista', 'Analista_responsavel_e-mail'],
+    ['Status', 'Status'],
+    ['Canal', 'Canal_resposta'],
+    ['Data de entrada', 'Data_entrada'],
+    ['Horário', 'Horario_entrada'],
+    ['Tipo', 'Tipo'],
+    ['Abertura indevida', 'Abertura_indevida'],
+    ['Título do e-mail', 'Titulo_e-mail'],
+    ['Nome do segurado', 'Nome_segurado'],
+    ['Documento (CPF)', 'CPF_CNPJ'],
+    ['Corretora', 'Nome_corretora'],
+    ['SUSEP', 'SUSEP'],
+    ['Ramo', 'Ramo'],
+    ['Assunto', 'Assunto'],
+    ['Área responsável', 'Area_responsavel_caso'],
+    ['Data resposta', 'Data_resposta'],
+    ['Hora resposta', 'Horario_resposta'],
+    ['Data da finalização', 'Data_finalizacao'],
+    ['horário da finalização', 'Horario_finalizacao'],
+    ['Data da última mudança de status', 'Data_ultimo_status'],
+    ['Quem mudou o status', 'Colab_alteracao_status'],
+    ['Mudanças de status', 'Mudancas_status'],
+    ['Origem da importação', 'Origem_importacao'],
+    ['Data da importação', 'Data_importacao'],
+    ['Descrição', 'Descricao'],
+    ['Data do encaminhamento', 'Data_encaminhamento'],
+    ['Data em andamento', 'Data_andamento']
+  ],
+  ANALISTAS_CENTRAL: [['Nome', 'Nome_colab'], ['Ativo', '_Ativo']],
+  ANALISTAS_COBRANCA: [['Nome', 'Nome_colab'], ['Ativo', '_Ativo']]
+};
+
+function nomesNovosDaAba_(nomeDaAba) {
+  return RECC_NOMES_NOVOS_DAS_COLUNAS[nomeDaAba] || [];
+}
+
+function nomeNaPlanilha_(nomeDaAba, cabecalho) {
+  var chave = normalizarParaComparar_(cabecalho);
+  var achado = nomesNovosDaAba_(nomeDaAba).filter(function (par) {
+    return normalizarParaComparar_(par[0]) === chave;
+  })[0];
+  return achado ? achado[1] : cabecalho;
+}
+
+function nomeDeDentro_(nomeDaAba, cabecalho) {
+  var chave = normalizarParaComparar_(cabecalho);
+  var achado = nomesNovosDaAba_(nomeDaAba).filter(function (par) {
+
+    if (normalizarParaComparar_(par[1]) !== chave) return false;
+    return normalizarParaComparar_(par[0]) !== chave || String(cabecalho).trim() === par[1];
+  })[0];
+  return achado ? achado[0] : cabecalho;
+}
+
+const RECC_CARIMBO_DE_EXCLUSAO = ['_Excluido_em', '_Excluido_por'];
 
 function colunasDeControleDe_(ehBaseDeCaso) {
   return RECC_COLUNAS_DE_CONTROLE.filter(function (coluna) {
@@ -280,8 +394,6 @@ const RECC_ESQUEMA = {
 
       { cabecalho: RECC_COLUNA_DATA_EM_ANDAMENTO, tipo: 'dataHora', protegido: false, preenchidoPeloSistema: true },
 
-      { cabecalho: RECC_COLUNA_MUDAR_STATUS_EM, tipo: 'data', protegido: false, preenchidoPeloSistema: true },
-      { cabecalho: RECC_COLUNA_MUDAR_STATUS_PARA, tipo: 'texto', protegido: false, preenchidoPeloSistema: true }
     ]
   },
 
@@ -376,10 +488,10 @@ const RECC_ESQUEMA = {
     controle: true,
     reserva: 500,
     colunas: [
+
       { cabecalho: 'Id', tipo: 'identificador', protegido: true },
       { cabecalho: 'Nome', tipo: 'texto', protegido: true },
-      { cabecalho: 'Matricula', tipo: 'identificador', protegido: false },
-      { cabecalho: 'Equipe', tipo: 'texto', protegido: false },
+      { cabecalho: 'Cargo_colab', tipo: 'texto', protegido: false, opcionalNaBaseDeFora: true },
       { cabecalho: 'Ativo', tipo: 'simOuNao', protegido: false }
     ]
   },
@@ -390,10 +502,10 @@ const RECC_ESQUEMA = {
     controle: true,
     reserva: 500,
     colunas: [
+
       { cabecalho: 'Id', tipo: 'identificador', protegido: true },
       { cabecalho: 'Nome', tipo: 'texto', protegido: true },
-      { cabecalho: 'Matricula', tipo: 'identificador', protegido: false },
-      { cabecalho: 'Equipe', tipo: 'texto', protegido: false },
+      { cabecalho: 'Cargo_colab', tipo: 'texto', protegido: false, opcionalNaBaseDeFora: true },
       { cabecalho: 'Ativo', tipo: 'simOuNao', protegido: false }
     ]
   },
@@ -1176,8 +1288,17 @@ function estruturaDaAba_(nomeDaAba, recarregar) {
     throw new Error('A aba "' + nomeDaAba + '" está sem cabeçalho na linha 1.');
   }
 
-  var cabecalhos = aba.getRange(1, 1, 1, largura).getValues()[0].map(function (v) {
+  var naPlanilha = aba.getRange(1, 1, 1, largura).getValues()[0].map(function (v) {
     return String(v === null || v === undefined ? '' : v).trim();
+  });
+
+  var jaNaPlanilha = {};
+  naPlanilha.forEach(function (c) { jaNaPlanilha[normalizarParaComparar_(c)] = true; });
+  var cabecalhos = naPlanilha.map(function (cabecalho) {
+    var deDentro = nomeDeDentro_(nomeDaAba, cabecalho);
+    var outraColuna = normalizarParaComparar_(deDentro) !== normalizarParaComparar_(cabecalho)
+      && jaNaPlanilha[normalizarParaComparar_(deDentro)];
+    return outraColuna ? cabecalho : deDentro;
   });
 
   var mapa = {};
@@ -1198,6 +1319,12 @@ function estruturaDaAba_(nomeDaAba, recarregar) {
       'ambígua — renomeie um deles antes de continuar.');
   }
 
+  nomesNovosDaAba_(nomeDaAba).forEach(function (par) {
+    var deDentro = mapa[normalizarParaComparar_(par[0])];
+    var novo = normalizarParaComparar_(par[1]);
+    if (deDentro !== undefined && mapa[novo] === undefined) mapa[novo] = deDentro;
+  });
+
   var tiposDoContrato = {};
   if (RECC_ESQUEMA[nomeDaAba]) {
     var esquema = esquemaDaAba_(nomeDaAba);
@@ -1217,7 +1344,9 @@ function estruturaDaAba_(nomeDaAba, recarregar) {
     aba: aba,
     cabecalhos: cabecalhos,
     mapa: mapa,
-    tipos: tipos
+    tipos: tipos,
+
+    naPlanilha: naPlanilha
   };
   estruturasJaLidas[nomeDaAba] = estrutura;
   return estrutura;
@@ -2100,8 +2229,8 @@ function ocultarRegistro_(nomeDaAba, id, usuarioId) {
   }
   return atualizarRegistro_(nomeDaAba, id, comCarimboSeHouver_(nomeDaAba, {
     _Visivel: RECC_VISIVEL_NAO,
-    _ExcluidoEm: new Date(),
-    _ExcluidoPor: usuarioId || ''
+    _Excluido_em: new Date(),
+    _Excluido_por: usuarioId || ''
   }));
 }
 
@@ -2172,7 +2301,7 @@ function adicionarColuna_(nomeDaAba, cabecalho, tipo) {
       aba.insertColumnsAfter(aba.getMaxColumns(), nova - aba.getMaxColumns());
     }
     aba.getRange(1, nova).setNumberFormat('@');
-    aba.getRange(1, nova).setValue(texto).setFontWeight('bold');
+    aba.getRange(1, nova).setValue(nomeNaPlanilha_(nomeDaAba, texto)).setFontWeight('bold');
     var altura = Math.max(aba.getMaxRows() - 1, 1);
     aba.getRange(2, nova, altura, 1).setNumberFormat(RECC_FORMATO_DA_CELULA[tipo]);
     esquecerEstruturaLida_(nomeDaAba);
@@ -10375,7 +10504,9 @@ function conferirPlanilhaDeCadastros(planilhaId, abasEscolhidas) {
     var ausentes = (esquema ? esquema.colunas : [])
       .filter(function (coluna) {
         if (coluna.cabecalho.charAt(0) === '_') return false;
-        return cabecalhos.indexOf(normalizarParaComparar_(coluna.cabecalho)) < 0;
+
+        return cabecalhos.indexOf(normalizarParaComparar_(coluna.cabecalho)) < 0
+          && cabecalhos.indexOf(normalizarParaComparar_(nomeNaPlanilha_(nome, coluna.cabecalho))) < 0;
       });
 
     ausentes.filter(function (coluna) { return coluna.opcionalNaBaseDeFora; })
@@ -10563,8 +10694,8 @@ function montarPacoteDePartida_(quem) {
 }
 
 const RECC_VERSAO = {
-  numero: '2.02',
-  data: '14/12/2026'
+  numero: '2.03',
+  data: '15/12/2026'
 };
 
 const RECC_TEMAS = ['padrao', 'rosa', 'dark', 'brasil'];
@@ -15857,7 +15988,7 @@ function criarAbaDoContrato_(planilha, esquema) {
     aba.deleteRows(altura + 1, aba.getMaxRows() - altura);
   }
 
-  var cabecalhos = esquema.colunas.map(function (coluna) { return coluna.cabecalho; });
+  var cabecalhos = esquema.colunas.map(function (coluna) { return nomeNaPlanilha_(esquema.aba, coluna.cabecalho); });
   var linha1 = aba.getRange(1, 1, 1, largura);
   linha1.setNumberFormat('@');
   linha1.setValues([cabecalhos]);
@@ -16141,7 +16272,7 @@ function semearDadosIniciais_(emailDoInstalador) {
     novaConfiguracao_('IDENTIDADE.FRASE',
       'Um espaço para cuidar de cada atendimento.',
       'A frase do painel da tela de quem não está cadastrado.'),
-    novaConfiguracao_('IDENTIDADE.PLATAFORMA', 'PGO — Prisma Gestão Operacional',
+    novaConfiguracao_('IDENTIDADE.PLATAFORMA', 'Prisma - RECC',
       'A plataforma, exibida no rodapé do menu lateral.'),
     novaConfiguracao_('IDENTIDADE.FABRICANTE', 'by Pelitero labs',
       'Quem construiu, exibido no rodapé do menu lateral.'),
@@ -16677,7 +16808,8 @@ function atualizarPGO() {
 
   lerRegistros_('CANAIS').forEach(function (linhaDoCanal) {
     var abaDoCanal = String(linhaDoCanal.Aba || '').trim();
-    if (!abaDoCanal) return;
+
+    if (!abaDoCanal || abaDoCanal === 'BASE_MESA') return;
     feito = feito.concat(criarUmaColunaDoSistema_(abaDoCanal, RECC_COLUNA_MUDAR_STATUS_EM,
       'o dia em que o caso muda de status sozinho', pulados, RECC_TIPO_DE_DADO.DATA));
     feito = feito.concat(criarUmaColunaDoSistema_(abaDoCanal, RECC_COLUNA_MUDAR_STATUS_PARA,
@@ -16742,6 +16874,10 @@ function atualizarPGO() {
   feito = feito.concat(trocarAsDescricoesDosCanais_(pulados, paraVoce));
 
   feito = feito.concat(prepararOAvisoNoChatDaRet_(pulados));
+
+  var dosNomes = migrarNomesDasColunas_();
+  feito = feito.concat(dosNomes.feito);
+  pulados = pulados.concat(dosNomes.pulados);
 
   esquecerCacheDaConfiguracao_();
   var recado = laudoDaAtualizacao_('ATUALIZAÇÃO DO PGO', feito, pulados, paraVoce);
@@ -20006,4 +20142,79 @@ function montarOsCardsDaRet_(pulados, paraVoce) {
   feito.push('RET: os cards do Trabalho ficaram Total de casos, Aguardando transmissão (do '
     + 'Status proposta), Pendente e Contatando — os outros foram desligados');
   return feito;
+}
+
+var RECC_PLATAFORMA_ANTIGA = 'PGO — Prisma Gestão Operacional';
+var RECC_PLATAFORMA_NOVA = 'Prisma - RECC';
+
+function migrarNomesDasColunas_() {
+  var feito = [];
+  var pulados = [];
+  var planilha = planilhaAtiva_();
+
+  planilha.getSheets().forEach(function (aba) {
+    var nomeDaAba = aba.getName();
+    var largura = aba.getLastColumn();
+    if (largura < 1) return;
+    var faixa = aba.getRange(1, 1, 1, largura);
+    var cabecalhos = faixa.getValues()[0].map(function (v) { return String(v === null || v === undefined ? '' : v).trim(); });
+    var existentes = {};
+    cabecalhos.forEach(function (c) { existentes[c] = true; });
+    var pares = nomesNovosDaAba_(nomeDaAba).concat([['_ExcluidoEm', '_Excluido_em'], ['_ExcluidoPor', '_Excluido_por']]);
+    var trocados = [];
+    var novos = cabecalhos.map(function (cabecalho) {
+      if (!cabecalho) return cabecalho;
+      var par = pares.filter(function (um) {
+        return normalizarParaComparar_(um[0]) === normalizarParaComparar_(cabecalho)
+          || normalizarParaComparar_(um[1]) === normalizarParaComparar_(cabecalho);
+      })[0];
+      if (!par || par[1] === cabecalho || existentes[par[1]]) return cabecalho;
+      trocados.push(cabecalho + ' → ' + par[1]);
+      return par[1];
+    });
+    if (trocados.length) {
+      faixa.setValues([novos]);
+      feito.push(nomeDaAba + ': ' + trocados.length + ' cabeçalho(s) com o nome novo (' + trocados.join(', ') + ')');
+    }
+  });
+  esquecerEstruturaLida_();
+
+  var apagar = function (nomeDaAba, nomes) {
+    var aba = planilha.getSheetByName(nomeDaAba);
+    if (!aba || aba.getLastColumn() < 1) return;
+    var cabecalhos = aba.getRange(1, 1, 1, aba.getLastColumn()).getValues()[0];
+    var alvos = nomes.map(normalizarParaComparar_);
+    for (var i = cabecalhos.length - 1; i >= 0; i--) {
+      if (alvos.indexOf(normalizarParaComparar_(cabecalhos[i])) < 0) continue;
+      var linhas = aba.getLastRow();
+      var preenchidas = linhas > 1 ? aba.getRange(2, i + 1, linhas - 1, 1).getValues()
+        .filter(function (linha) { return String(linha[0] === null || linha[0] === undefined ? '' : linha[0]).trim() !== ''; }).length : 0;
+      aba.deleteColumns(i + 1, 1);
+      feito.push(nomeDaAba + '.' + cabecalhos[i] + ' apagada' + (preenchidas ? ' (tinha ' + preenchidas + ' célula(s) preenchida(s))' : ' (estava vazia)'));
+    }
+  };
+  apagar('BASE_MESA', ['Mudar status em', 'Mudar status para']);
+  ['ANALISTAS_CENTRAL', 'ANALISTAS_COBRANCA'].forEach(function (nomeDaAba) {
+    apagar(nomeDaAba, ['Matricula', 'Equipe']);
+    var aba = planilha.getSheetByName(nomeDaAba);
+    if (!aba || aba.getLastColumn() < 1) return;
+    var cabecalhos = aba.getRange(1, 1, 1, aba.getLastColumn()).getValues()[0].map(normalizarParaComparar_);
+    if (cabecalhos.indexOf(normalizarParaComparar_('Cargo_colab')) >= 0) return;
+    var depoisDe = cabecalhos.indexOf(normalizarParaComparar_('Nome_colab'));
+    var posicao = (depoisDe < 0 ? cabecalhos.length : depoisDe + 1) + 1;
+    aba.insertColumnsAfter(posicao - 1, 1);
+    aba.getRange(1, posicao).setValue('Cargo_colab');
+    feito.push(nomeDaAba + '.Cargo_colab criada');
+  });
+  esquecerEstruturaLida_();
+
+  if (!feito.length) pulados.push('as colunas já estavam com os nomes novos');
+
+  if (String(valorDaConfiguracao_('IDENTIDADE.PLATAFORMA', '')) === RECC_PLATAFORMA_ANTIGA) {
+    gravarConfiguracao_('IDENTIDADE.PLATAFORMA', RECC_PLATAFORMA_NOVA);
+    feito.push('rodapé: "' + RECC_PLATAFORMA_NOVA + '"');
+  }
+  esquecerEstruturaLida_();
+  esquecerCacheDaConfiguracao_();
+  return { feito: feito, pulados: pulados };
 }

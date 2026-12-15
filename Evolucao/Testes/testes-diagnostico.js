@@ -2350,20 +2350,20 @@ function rodarTestesDeDiagnostico() {
   teste('atualizar tira o carimbo vazio das bases de caso, e deixa o preenchido', () => {
     const { chamar } = comoEraAntesDestaRodada();
     const tem = (aba, col) => chamar('posicaoDaColuna_')(chamar('estruturaDaAba_')(aba, true), col) >= 0;
-    verdadeiro(tem('BASE_RET', '_ExcluidoEm') && tem('BASE_MESA', '_ExcluidoPor'),
+    verdadeiro(tem('BASE_RET', '_Excluido_em') && tem('BASE_MESA', '_Excluido_por'),
       'antes, as bases têm o carimbo — senão o teste não prova nada');
 
     const recado = chamar('atualizarPGO()');
-    contem(recado, 'BASE_RET._ExcluidoEm removida (estava vazia)');
-    contem(recado, 'BASE_VG._ExcluidoPor removida (estava vazia)');
-    verdadeiro(!tem('BASE_RET', '_ExcluidoEm') && !tem('BASE_VG', '_ExcluidoPor'));
+    contem(recado, 'BASE_RET._Excluido_em removida (estava vazia)');
+    contem(recado, 'BASE_VG._Excluido_por removida (estava vazia)');
+    verdadeiro(!tem('BASE_RET', '_Excluido_em') && !tem('BASE_VG', '_Excluido_por'));
 
     // Na Mesa há um caso ocultado de antes: as duas colunas têm valor e FICAM.
-    verdadeiro(tem('BASE_MESA', '_ExcluidoEm') && tem('BASE_MESA', '_ExcluidoPor'));
-    contem(recado, 'BASE_MESA."_ExcluidoEm" tem 1 linha(s) preenchida(s)');
+    verdadeiro(tem('BASE_MESA', '_Excluido_em') && tem('BASE_MESA', '_Excluido_por'));
+    contem(recado, 'BASE_MESA."_Excluido_em" tem 1 linha(s) preenchida(s)');
 
     // Os cadastros não são base de caso: continuam com o carimbo.
-    verdadeiro(tem('CORRETORAS', '_ExcluidoEm') && tem('USUARIOS', '_ExcluidoPor'));
+    verdadeiro(tem('CORRETORAS', '_Excluido_em') && tem('USUARIOS', '_Excluido_por'));
     // E a base sem carimbo continua gravando e lendo caso.
     const gravado = chamar('inserirRegistro_')('BASE_RET', { analista: 'Ana',
       protocolo: '9-0000000001' });
@@ -2375,7 +2375,7 @@ function rodarTestesDeDiagnostico() {
     const { chamar } = comoEraAntesDestaRodada();
     chamar('atualizarPGO()');
     const segunda = chamar('atualizarPGO()');
-    contem(segunda, 'BASE_RET já não tinha: _ExcluidoEm, _ExcluidoPor');
+    contem(segunda, 'BASE_RET já não tinha: _Excluido_em, _Excluido_por');
     verdadeiro(segunda.indexOf('removida (estava vazia)') < 0);
   });
 

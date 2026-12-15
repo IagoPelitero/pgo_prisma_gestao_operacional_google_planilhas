@@ -171,9 +171,9 @@ function rodarTestesDa202() {
     igual(soOsMaiores(t.grafico(t.painel(), TAB)), 'Os 5 maiores (soma e % entre eles).');
   });
 
-  teste('a versão é a 2.02 (a próxima etapa troca este número)', () => {
+  teste('a versão é a 2.02 ou mais nova', () => {
     const t = carregar('primeiro.adm@exemplo.com');
-    igual(t.chamar('RECC_VERSAO').numero, '2.02');
+    verdadeiro(Number(t.chamar('RECC_VERSAO').numero) >= 2.02);
   });
 }
 

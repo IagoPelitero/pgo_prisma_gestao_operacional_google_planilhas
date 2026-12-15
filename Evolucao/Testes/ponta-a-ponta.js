@@ -938,7 +938,8 @@ async function rodar() {
     vm.runInContext(`(function () {
       var aba = planilhaAtiva_().getSheetByName('BASE_RET');
       var cabecalhos = aba.getRange(1, 1, 1, aba.getLastColumn()).getValues()[0];
-      aba.getRange(1, cabecalhos.indexOf('descrição') + 1).setValue('Descrição');
+      // Na planilha a coluna é a Descricao_caso (Etapa 103): volta à grafia antiga do PO.
+      aba.getRange(1, cabecalhos.indexOf(nomeNaPlanilha_('BASE_RET', 'descrição')) + 1).setValue('Descrição');
       esquecerEstruturaLida_();
       var ultimo = lerRegistros_('BASE_RET').pop();
       atualizarRegistro_('BASE_RET', ultimo.__id, { 'Descrição': 'Texto que veio da planilha' });
@@ -959,7 +960,7 @@ async function rodar() {
     vm.runInContext(`(function () {
       var aba = planilhaAtiva_().getSheetByName('BASE_RET');
       var cabecalhos = aba.getRange(1, 1, 1, aba.getLastColumn()).getValues()[0];
-      aba.getRange(1, cabecalhos.indexOf('Descrição') + 1).setValue('descrição');
+      aba.getRange(1, cabecalhos.indexOf('Descrição') + 1).setValue(nomeNaPlanilha_('BASE_RET', 'descrição'));
       esquecerEstruturaLida_();
     })()`, contexto);
   });
@@ -1822,7 +1823,7 @@ async function rodar() {
     // A segunda base, com a aba Agenda já existente e uma reunião antiga.
     const idDeFora = ambiente.criarPlanilhaExterna({
       SUSEP_BLOQUEADAS: [['Id', 'SUSEP', 'NomeCorretora', 'Sucursal', 'CoordenadorComercial', 'BloqueadaEm',
-        '_Visivel', '_ExcluidoEm', '_ExcluidoPor', '_Origem']],
+        '_Visivel', '_Excluido_em', '_Excluido_por', '_Origem']],
       Agenda: [['Data', 'gerente', 'consultor', 'corretora', 'analista', 'área', 'segurado/estipulante',
         'participantes', 'assunto', 'obs', 'ações', 'chamado', 'status', '1 report(15 dias)',
         '2 report (30 dias)', '3 report (45 dias)'],

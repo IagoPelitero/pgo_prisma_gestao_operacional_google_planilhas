@@ -170,7 +170,8 @@ function criarAbaDoContrato_(planilha, esquema) {
     aba.deleteRows(altura + 1, aba.getMaxRows() - altura);
   }
 
-  var cabecalhos = esquema.colunas.map(function (coluna) { return coluna.cabecalho; });
+  // Na planilha, o nome novo (Etapa 103): RECC_NOMES_NOVOS_DAS_COLUNAS.
+  var cabecalhos = esquema.colunas.map(function (coluna) { return nomeNaPlanilha_(esquema.aba, coluna.cabecalho); });
   var linha1 = aba.getRange(1, 1, 1, largura);
   linha1.setNumberFormat('@');
   linha1.setValues([cabecalhos]);
@@ -625,7 +626,7 @@ function semearDadosIniciais_(emailDoInstalador) {
     novaConfiguracao_('IDENTIDADE.FRASE',
       'Um espaço para cuidar de cada atendimento.',
       'A frase do painel da tela de quem não está cadastrado.'),
-    novaConfiguracao_('IDENTIDADE.PLATAFORMA', 'PGO — Prisma Gestão Operacional',
+    novaConfiguracao_('IDENTIDADE.PLATAFORMA', 'Prisma - RECC',
       'A plataforma, exibida no rodapé do menu lateral.'),
     novaConfiguracao_('IDENTIDADE.FABRICANTE', 'by Pelitero labs',
       'Quem construiu, exibido no rodapé do menu lateral.'),
@@ -1425,7 +1426,8 @@ function atualizarPGO() {
   // --- 6b5b. a mudança de status agendada: duas colunas em toda base (Etapa 78) --
   lerRegistros_('CANAIS').forEach(function (linhaDoCanal) {
     var abaDoCanal = String(linhaDoCanal.Aba || '').trim();
-    if (!abaDoCanal) return;
+    // A Mesa não tem mais o agendamento (Etapa 103, decisão do PO).
+    if (!abaDoCanal || abaDoCanal === 'BASE_MESA') return;
     feito = feito.concat(criarUmaColunaDoSistema_(abaDoCanal, RECC_COLUNA_MUDAR_STATUS_EM,
       'o dia em que o caso muda de status sozinho', pulados, RECC_TIPO_DE_DADO.DATA));
     feito = feito.concat(criarUmaColunaDoSistema_(abaDoCanal, RECC_COLUNA_MUDAR_STATUS_PARA,
@@ -1513,6 +1515,12 @@ function atualizarPGO() {
 
   // --- Etapa 95: o aviso de retenção no Chat — a meta do dia da RET --------
   feito = feito.concat(prepararOAvisoNoChatDaRet_(pulados));
+
+  // --- Etapa 103: os nomes novos das colunas na planilha, e o rodapé --------
+  // Por ÚLTIMO: as migrações acima ainda escrevem cabeçalhos pelo nome de dentro.
+  var dosNomes = migrarNomesDasColunas_();
+  feito = feito.concat(dosNomes.feito);
+  pulados = pulados.concat(dosNomes.pulados);
 
   esquecerCacheDaConfiguracao_();
   var recado = laudoDaAtualizacao_('ATUALIZAÇÃO DO PGO', feito, pulados, paraVoce);
@@ -5672,3 +5680,107 @@ function montarOsCardsDaRet_(pulados, paraVoce) {
     + 'Status proposta), Pendente e Contatando — os outros foram desligados');
   return feito;
 }
+
+/*
+ * ============================================================================
+ * A MIGRAÇÃO DOS NOMES DAS COLUNAS (Etapa 103, versão 2.03, pedido do PO)
+ * ============================================================================
+ * Roda no fim do atualizarPGO (depois das migrações antigas, que ainda falam
+ * nos nomes de dentro). Segura de repetir: o que já está com o nome novo fica.
+ * A instalação nova já nasce com os nomes novos (criarAbaDoContrato_).
+ *
+ *   1. troca os cabeçalhos da BASE_RET, da BASE_MESA e das duas listas de
+ *      analistas (RECC_NOMES_NOVOS_DAS_COLUNAS) — só a linha 1: os dados das
+ *      linhas não mudam;
+ *   2. _ExcluidoEm / _ExcluidoPor viram _Excluido_em / _Excluido_por em TODAS
+ *      as abas (pedido do PO);
+ *   3. apaga da Mesa "Mudar status em" e "Mudar status para", e das listas de
+ *      analistas "Matricula" e "Equipe" (decisões dele); cria o Cargo_colab
+ *      logo depois do Nome_colab;
+ *   4. o rodapé: "PGO — Prisma Gestão Operacional" vira "Prisma - RECC".
+ *
+ * As CONFIGURAÇÕES não mudam: dentro do Prisma a coluna continua com o nome de
+ * sempre (ver RECC_NOMES_NOVOS_DAS_COLUNAS, em Base.gs) — o Canais de trabalho,
+ * o Cadastrar Caso, os Painéis e as telas seguem iguais. Mesmo sem rodar, o
+ * Prisma funciona: ele lê os dois nomes. A migração é para a PLANILHA ficar
+ * com os nomes que o PO escolheu.
+ * ============================================================================
+ */
+var RECC_PLATAFORMA_ANTIGA = 'PGO — Prisma Gestão Operacional';
+var RECC_PLATAFORMA_NOVA = 'Prisma - RECC';
+
+function migrarNomesDasColunas_() {
+  var feito = [];
+  var pulados = [];
+  var planilha = planilhaAtiva_();
+
+  // 1 e 2: os cabeçalhos.
+  planilha.getSheets().forEach(function (aba) {
+    var nomeDaAba = aba.getName();
+    var largura = aba.getLastColumn();
+    if (largura < 1) return;
+    var faixa = aba.getRange(1, 1, 1, largura);
+    var cabecalhos = faixa.getValues()[0].map(function (v) { return String(v === null || v === undefined ? '' : v).trim(); });
+    var existentes = {};
+    cabecalhos.forEach(function (c) { existentes[c] = true; });
+    var pares = nomesNovosDaAba_(nomeDaAba).concat([['_ExcluidoEm', '_Excluido_em'], ['_ExcluidoPor', '_Excluido_por']]);
+    var trocados = [];
+    var novos = cabecalhos.map(function (cabecalho) {
+      if (!cabecalho) return cabecalho;
+      var par = pares.filter(function (um) {
+        return normalizarParaComparar_(um[0]) === normalizarParaComparar_(cabecalho)
+          || normalizarParaComparar_(um[1]) === normalizarParaComparar_(cabecalho);
+      })[0];
+      if (!par || par[1] === cabecalho || existentes[par[1]]) return cabecalho;
+      trocados.push(cabecalho + ' → ' + par[1]);
+      return par[1];
+    });
+    if (trocados.length) {
+      faixa.setValues([novos]);
+      feito.push(nomeDaAba + ': ' + trocados.length + ' cabeçalho(s) com o nome novo (' + trocados.join(', ') + ')');
+    }
+  });
+  esquecerEstruturaLida_();
+
+  // 3: as colunas que saem, e a que nasce.
+  var apagar = function (nomeDaAba, nomes) {
+    var aba = planilha.getSheetByName(nomeDaAba);
+    if (!aba || aba.getLastColumn() < 1) return;
+    var cabecalhos = aba.getRange(1, 1, 1, aba.getLastColumn()).getValues()[0];
+    var alvos = nomes.map(normalizarParaComparar_);
+    for (var i = cabecalhos.length - 1; i >= 0; i--) {
+      if (alvos.indexOf(normalizarParaComparar_(cabecalhos[i])) < 0) continue;
+      var linhas = aba.getLastRow();
+      var preenchidas = linhas > 1 ? aba.getRange(2, i + 1, linhas - 1, 1).getValues()
+        .filter(function (linha) { return String(linha[0] === null || linha[0] === undefined ? '' : linha[0]).trim() !== ''; }).length : 0;
+      aba.deleteColumns(i + 1, 1);
+      feito.push(nomeDaAba + '.' + cabecalhos[i] + ' apagada' + (preenchidas ? ' (tinha ' + preenchidas + ' célula(s) preenchida(s))' : ' (estava vazia)'));
+    }
+  };
+  apagar('BASE_MESA', ['Mudar status em', 'Mudar status para']);
+  ['ANALISTAS_CENTRAL', 'ANALISTAS_COBRANCA'].forEach(function (nomeDaAba) {
+    apagar(nomeDaAba, ['Matricula', 'Equipe']);
+    var aba = planilha.getSheetByName(nomeDaAba);
+    if (!aba || aba.getLastColumn() < 1) return;
+    var cabecalhos = aba.getRange(1, 1, 1, aba.getLastColumn()).getValues()[0].map(normalizarParaComparar_);
+    if (cabecalhos.indexOf(normalizarParaComparar_('Cargo_colab')) >= 0) return;
+    var depoisDe = cabecalhos.indexOf(normalizarParaComparar_('Nome_colab'));
+    var posicao = (depoisDe < 0 ? cabecalhos.length : depoisDe + 1) + 1;
+    aba.insertColumnsAfter(posicao - 1, 1);
+    aba.getRange(1, posicao).setValue('Cargo_colab');
+    feito.push(nomeDaAba + '.Cargo_colab criada');
+  });
+  esquecerEstruturaLida_();
+
+  if (!feito.length) pulados.push('as colunas já estavam com os nomes novos');
+
+  // 4: o rodapé.
+  if (String(valorDaConfiguracao_('IDENTIDADE.PLATAFORMA', '')) === RECC_PLATAFORMA_ANTIGA) {
+    gravarConfiguracao_('IDENTIDADE.PLATAFORMA', RECC_PLATAFORMA_NOVA);
+    feito.push('rodapé: "' + RECC_PLATAFORMA_NOVA + '"');
+  }
+  esquecerEstruturaLida_();
+  esquecerCacheDaConfiguracao_();
+  return { feito: feito, pulados: pulados };
+}
+

@@ -692,7 +692,7 @@ function rodarTestesDoTrabalho() {
     const { daRet, id } = umCasoDaRetCompleto(chamar);
     const extras = chamar('casoParaEditar')(daRet.id, id).doSistema;
     verdadeiro(extras.every((l) => String(l.rotulo).charAt(0) !== '_'),
-      '_Visivel, _ExcluidoEm e _Origem são do sistema, não do caso');
+      '_Visivel, _Excluido_em e _Origem são do sistema, não do caso');
     verdadeiro(!extras.some((l) => l.rotulo === 'Id'),
       'o Id já vem no título do caso');
   });

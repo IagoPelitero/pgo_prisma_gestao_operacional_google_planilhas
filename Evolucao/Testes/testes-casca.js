@@ -451,7 +451,7 @@ function rodarTestesDaCasca() {
   teste('o menu traz o rodapé da plataforma, que vem de CONFIG', () => {
     const { Moldura } = carregarScriptDaTela('Moldura');
     const lateral = Moldura.montarLateral(chamar('pacoteDePartida()'), 'trabalho');
-    contem(lateral, 'PGO — Prisma Gestão Operacional');
+    contem(lateral, 'Prisma - RECC');   // o rodapé da 2.03
     contem(lateral, 'by Pelitero labs');
     contem(lateral, 'id="encolher"', 'o botão de encolher fica junto da marca');
     contem(lateral, 'aria-current="page"', 'o item atual precisa se marcar');

@@ -9,8 +9,7 @@
  */
 
 const {
-  carregar, secao, teste, igual, verdadeiro, lanca, ehData, celula, formatoDaCelula
-} = require('./ferramentas');
+  carregar, secao, teste, igual, verdadeiro, lanca, ehData, celula, formatoDaCelula, colunaNaPlanilha } = require('./ferramentas');
 
 function rodarTestesDaFundacao() {
   console.log('\nEtapa 1 — Fundação');
@@ -36,34 +35,23 @@ function rodarTestesDaFundacao() {
     igual(base.getMaxColumns(), 51, 'colunas de BASE_RET (49 + 2 de controle)');
     igual(base.getMaxRows(), 2001, 'linhas de BASE_RET (reserva 2000 + cabeçalho)');
     const canal = planilha.getSheetByName('BASE_MESA');
-    igual(canal.getMaxColumns(), 31, 'colunas de BASE_MESA (29 + 2 de controle)');
+    igual(canal.getMaxColumns(), 29, 'colunas de BASE_MESA (27 + 2 de controle; o agendamento saiu na Etapa 103)');
     // Os cadastros continuam com as 4: lá a linha oculta ainda existe.
     const corretoras = planilha.getSheetByName('CORRETORAS');
     const deControle = corretoras.getRange(1, 1, 1, corretoras.getMaxColumns()).getValues()[0]
       .filter((c) => String(c).charAt(0) === '_');
-    igual(deControle.join('|'), '_Visivel|_ExcluidoEm|_ExcluidoPor|_Origem');
+    igual(deControle.join('|'), '_Visivel|_Excluido_em|_Excluido_por|_Origem');
   });
 
-  teste('os cabeçalhos saem na ordem e na grafia do contrato', () => {
+  teste('os cabeçalhos saem na ordem, com os nomes novos da Etapa 103 na planilha', () => {
     const canal = planilha.getSheetByName('BASE_MESA');
-    const cabecalhos = canal.getRange(1, 1, 1, 31).getValues()[0];
-    igual(cabecalhos[0], 'ID');
-    igual(cabecalhos[7], 'Abertura indevida');
-    igual(cabecalhos[15], 'Área responsável');
-    igual(cabecalhos[19], 'horário da finalização');
-    igual(cabecalhos[20], 'Data da última mudança de status');
-    igual(cabecalhos[21], 'Quem mudou o status');
-    igual(cabecalhos[22], 'Mudanças de status');
-    igual(cabecalhos[23], 'Origem da importação');
-    igual(cabecalhos[24], 'Data da importação');
-    igual(cabecalhos[25], 'Data do encaminhamento',
-      'o carimbo da Mesa: a área foi escolhida quando');
-    igual(cabecalhos[26], 'Data em andamento',
-      'o carimbo do status Em andamento: de onde conta o prazo da Mesa');
-    igual(cabecalhos[27], 'Mudar status em', 'a mudança de status agendada (Etapa 78)');
-    igual(cabecalhos[28], 'Mudar status para');
-    igual(cabecalhos[29], '_Visivel');
-    igual(cabecalhos[30], '_Origem');
+    const cabecalhos = canal.getRange(1, 1, 1, 29).getValues()[0];
+    igual(cabecalhos.join('|'), 'Id_caso|Analista_responsavel_e-mail|Status|Canal_resposta|Data_entrada|'
+      + 'Horario_entrada|Tipo|Abertura_indevida|Titulo_e-mail|Nome_segurado|CPF_CNPJ|Nome_corretora|SUSEP|Ramo|'
+      + 'Assunto|Area_responsavel_caso|Data_resposta|Horario_resposta|Data_finalizacao|Horario_finalizacao|'
+      + 'Data_ultimo_status|Colab_alteracao_status|Mudancas_status|Origem_importacao|Data_importacao|'
+      + 'Data_encaminhamento|Data_andamento|_Visivel|_Origem',
+    'a planilha do PO: a Mesa com os nomes da RET para a última mudança e quem mudou, e sem o agendamento');
   });
 
   teste('quem instalou vira o primeiro Administrador', () => {
@@ -135,7 +123,7 @@ function rodarTestesDaFundacao() {
     //
     // A coluna usada de cobaia é a ÚLTIMA, procurada pelo nome. Já foi o
     // número 24 escrito à mão, e o dia em que a Mesa Diamante ganhou duas
-    // colunas novas esse 24 passou a apontar para _ExcluidoEm: o teste
+    // colunas novas esse 24 passou a apontar para _Excluido_em: o teste
     // escrevia "_Origem" ali e deixava a aba com dois cabeçalhos iguais. O
     // erro aparecia longe daqui, num teste de sequência, falando de cabeçalho
     // repetido. É a regra da casa outra vez — coluna se acha pelo nome, nunca
@@ -320,8 +308,8 @@ function rodarTestesDaFundacao() {
     const oculta = chamar('lerRegistros_')('CORRETORAS', { incluirOcultos: true })
       .find((l) => l.__id === criada.__id);
     igual(String(oculta._Visivel), 'NAO');
-    verdadeiro(!!oculta._ExcluidoEm, 'quando');
-    igual(String(oculta._ExcluidoPor), '0000000007', 'quem');
+    verdadeiro(!!oculta._Excluido_em, 'quando');
+    igual(String(oculta._Excluido_por), '0000000007', 'quem');
   });
 
   teste('_Visivel editado na mão, direto na planilha, é obedecido', () => {
@@ -349,7 +337,7 @@ function rodarTestesDaFundacao() {
     const aba = planilha.getSheetByName('BASE_MESA');
     const linha = aba.getLastRow() + 1;
     const cabecalhos = aba.getRange(1, 1, 1, aba.getMaxColumns()).getValues()[0];
-    aba.getRange(linha, cabecalhos.indexOf('Analista') + 1).setValue('Digitado à mão');
+    aba.getRange(linha, colunaNaPlanilha(cabecalhos, 'BASE_MESA', 'Analista') + 1).setValue('Digitado à mão');
     chamar('esquecerEstruturaLida_()');
 
     const laudo = chamar('normalizarIdentificadoresDaAba_("BASE_MESA")');

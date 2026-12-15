@@ -161,10 +161,43 @@ function ehData(valor) {
 }
 
 /** Lê a célula crua do simulador, sem passar pelo produto. */
+/*
+ * O nome NA PLANILHA de uma coluna (Etapa 103): a BASE_RET, a BASE_MESA e as
+ * listas de analistas têm na linha 1 o nome novo (RECC_NOMES_NOVOS_DAS_COLUNAS,
+ * em Base.gs), e os testes pedem pelo nome de dentro. Lido do próprio Base.gs,
+ * para não haver uma segunda tabela.
+ */
+const NOMES_NA_PLANILHA = (() => {
+  const codigo = fs.readFileSync(path.join(PASTA_DO_SERVIDOR, 'Base.gs'), 'utf8');
+  const bloco = codigo.slice(codigo.indexOf('var RECC_NOMES_NOVOS_DAS_COLUNAS'));
+  const fim = bloco.indexOf('\n};');
+  const porAba = {};
+  let atual = '';
+  bloco.slice(0, fim).split('\n').forEach((linha) => {
+    const aba = /^ {2}([A-Z_]+): \[/.exec(linha);
+    if (aba) atual = aba[1];
+    const re = /\['((?:[^'\\]|\\.)*)', '([^']*)'\]/g;
+    let par;
+    while ((par = re.exec(linha))) {
+      (porAba[atual] = porAba[atual] || []).push([par[1].replace(/\\'/g, "'"), par[2]]);
+    }
+  });
+  return porAba;
+})();
+const semAcento = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** A coluna (base 0) do cabeçalho pedido: o escrito, ou o nome novo dele. */
+function colunaNaPlanilha(cabecalhos, aba, cabecalho) {
+  const exata = cabecalhos.indexOf(cabecalho);
+  if (exata >= 0) return exata;
+  const par = (NOMES_NA_PLANILHA[aba] || []).find((um) => semAcento(um[0]) === semAcento(cabecalho));
+  return par ? cabecalhos.indexOf(par[1]) : -1;
+}
+
 function celula(planilha, aba, linha, cabecalho) {
   const folha = planilha.getSheetByName(aba);
   const cabecalhos = folha.getRange(1, 1, 1, folha.getMaxColumns()).getValues()[0];
-  const c = cabecalhos.indexOf(cabecalho);
+  const c = colunaNaPlanilha(cabecalhos, aba, cabecalho);
   if (c < 0) throw new Error('Cabeçalho "' + cabecalho + '" não existe em ' + aba);
   return folha.getRange(linha, c + 1).getValue();
 }
@@ -172,7 +205,7 @@ function celula(planilha, aba, linha, cabecalho) {
 function formatoDaCelula(planilha, aba, linha, cabecalho) {
   const folha = planilha.getSheetByName(aba);
   const cabecalhos = folha.getRange(1, 1, 1, folha.getMaxColumns()).getValues()[0];
-  const c = cabecalhos.indexOf(cabecalho);
+  const c = colunaNaPlanilha(cabecalhos, aba, cabecalho);
   return folha.getRange(linha, c + 1).getNumberFormats()[0][0];
 }
 
@@ -355,6 +388,6 @@ module.exports = {
   comAFilaDaTela,
   telasDoSistema,
   carregar, secao, teste, igual, verdadeiro, contem, lanca, ehData,
-  celula, formatoDaCelula, comoUsuario, resumo, lerPeca, scriptDaPeca,
+  celula, formatoDaCelula, colunaNaPlanilha, NOMES_NA_PLANILHA, comoUsuario, resumo, lerPeca, scriptDaPeca,
   elementoFalso, pecaRodando, semSubAbas
 };

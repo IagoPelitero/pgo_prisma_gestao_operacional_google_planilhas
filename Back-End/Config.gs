@@ -4238,7 +4238,9 @@ function conferirPlanilhaDeCadastros(planilhaId, abasEscolhidas) {
     var ausentes = (esquema ? esquema.colunas : [])
       .filter(function (coluna) {
         if (coluna.cabecalho.charAt(0) === '_') return false;
-        return cabecalhos.indexOf(normalizarParaComparar_(coluna.cabecalho)) < 0;
+        // O nome de dentro ou o da planilha (Etapa 103): "Nome" ou "Nome_colab".
+        return cabecalhos.indexOf(normalizarParaComparar_(coluna.cabecalho)) < 0
+          && cabecalhos.indexOf(normalizarParaComparar_(nomeNaPlanilha_(nome, coluna.cabecalho))) < 0;
       });
     // Coluna nova que a segunda base pode ainda não ter: vira aviso.
     ausentes.filter(function (coluna) { return coluna.opcionalNaBaseDeFora; })

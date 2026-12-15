@@ -24,7 +24,7 @@ const lerTela = (nome) => fs.readFileSync(
   path.join(__dirname, '..', '..', 'Front-End', nome), 'utf8');
 
 const CABECALHO_DAS_BLOQUEADAS = ['Id', 'SUSEP', 'NomeCorretora', 'Sucursal', 'CoordenadorComercial',
-  'BloqueadaEm', 'BloqueadaPor', '_Visivel', '_ExcluidoEm', '_ExcluidoPor', '_Origem'];
+  'BloqueadaEm', 'BloqueadaPor', '_Visivel', '_Excluido_em', '_Excluido_por', '_Origem'];
 
 const bloqueada = (n, susep, corretora, por) => [String(n).padStart(10, '0'), susep, corretora,
   String(n % 90 + 10), 'Coordenação ' + (n % 7), '01/01/2026', por || 'Companhia', 'SIM', '', '', 'PLANILHA'];

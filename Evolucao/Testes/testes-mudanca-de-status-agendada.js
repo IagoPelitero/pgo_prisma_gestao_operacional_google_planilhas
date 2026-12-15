@@ -116,12 +116,15 @@ function rodarTestesDaMudancaDeStatusAgendada() {
     verdadeiro(aceitas.indexOf(QUANDO) < 0 && aceitas.indexOf(PARA) < 0, aceitas.join(', '));
   });
 
-  teste('as três bases nascem com as duas colunas', () => {
+  teste('a RET e o VG nascem com as duas colunas; a Mesa, não (Etapa 103)', () => {
     const t = preparar();
-    ['BASE_RET', 'BASE_MESA', 'BASE_VG'].forEach((aba) => {
+    ['BASE_RET', 'BASE_VG'].forEach((aba) => {
       const cabecalhos = t.chamar('estruturaDaAba_')(aba).cabecalhos;
       verdadeiro(cabecalhos.indexOf(QUANDO) >= 0 && cabecalhos.indexOf(PARA) >= 0, aba);
     });
+    const daMesa = t.chamar('estruturaDaAba_')('BASE_MESA').cabecalhos;
+    verdadeiro(daMesa.indexOf(QUANDO) < 0 && daMesa.indexOf(PARA) < 0,
+      'decisão do PO: "a mesa não precisa dessa configuração"');
   });
 
   /* ----------------------------------------------------------------------- */
@@ -226,22 +229,11 @@ function rodarTestesDaMudancaDeStatusAgendada() {
     igual(t.rodar().mudaram, 20);
   });
 
-  teste('vale para todos os canais: a Mesa também muda', () => {
+  teste('a Mesa não oferece o agendamento: sem as colunas, sem destino (Etapa 103)', () => {
     const t = preparar();
-    // A Mesa nasce com um status não conclusivo só. O destino é um status
-    // próprio, que o PO cria em Configurações › Ajustes Gerais.
-    t.chamar('inserirRegistro_')('CATALOGO',
-      t.chamar('novoItemDeCatalogo_')('STATUS', t.mesa.id, 'Aguardando cliente', 9, 'atencao', '', false));
-    t.chamar('gravarConfiguracao_')('AGENDAMENTO.STATUS_DE_ORIGEM', 'Em andamento');
-    t.chamar('esquecerCacheDaConfiguracao_()');
     const canal = t.chamar('canalPeloId_')(t.mesa.id);
-    const destinos = t.chamar('statusParaAgendar_')(canal);
-    verdadeiro(destinos.length > 0, 'a Mesa tem destino possível');
-    t.chamar('inserirVariosRegistros_')('BASE_MESA', [{ Analista: 'Ana Martins', Status: 'Em andamento',
-      'Nome do segurado': 'Da Mesa', [QUANDO]: daqui(-1), [PARA]: destinos[0].valor }]);
-    igual(t.rodar().mudaram, 1);
-    igual(destinos[0].valor, 'Aguardando cliente');
-    igual(t.chamar('lerRegistros_')('BASE_MESA')[0].Status, 'Aguardando cliente');
+    igual(t.chamar('statusParaAgendar_')(canal).length, 0);
+    igual(t.chamar('statusParaAgendar_')(t.chamar('canalPeloId_')(t.ret.id)).length > 0, true, 'a RET continua');
   });
 
   /* ----------------------------------------------------------------------- */

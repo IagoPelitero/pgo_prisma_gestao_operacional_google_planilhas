@@ -238,10 +238,149 @@ function faixaDaCelula_(nomeDaAba, cabecalho, valor) {
  */
 const RECC_COLUNAS_DE_CONTROLE = [
   { cabecalho: '_Visivel', tipo: 'texto', protegido: true },
-  { cabecalho: '_ExcluidoEm', tipo: 'dataHora', protegido: true },
-  { cabecalho: '_ExcluidoPor', tipo: 'identificador', protegido: true },
+  // Com o sublinhado desde a 2.03 (pedido do PO, "em todas as abas do Prisma").
+  // O nome sem ele é o mesmo para o sistema: a comparação ignora o "_".
+  { cabecalho: '_Excluido_em', tipo: 'dataHora', protegido: true },
+  { cabecalho: '_Excluido_por', tipo: 'identificador', protegido: true },
   { cabecalho: '_Origem', tipo: 'texto', protegido: true }
 ];
+
+/*
+ * OS NOMES NOVOS DAS COLUNAS (Etapa 103, versão 2.03, pedido do PO): a BASE_RET,
+ * a BASE_MESA e as duas listas de analistas passaram a ter nomes "de banco de
+ * dados" — Valor_premio_retido, Data_reteve, Nome_colab. A planilha do PO com o
+ * de-para é a fonte desta tabela; decisões dele: a última mudança de status e
+ * quem mudou têm na Mesa os nomes da RET (Data_ultimo_status,
+ * Colab_alteracao_status); Area_responsavel_caso (sem o erro de digitação); a
+ * Mesa perdeu "Mudar status em/para"; o VG fica como está.
+ *
+ * Cada par é [nome de dentro, nome na planilha]. DUAS CAMADAS:
+ *   - NA PLANILHA (a linha 1), o nome novo: é o que o PO escolheu para a base;
+ *   - DENTRO DO PRISMA — o código, as configurações (Canais, Cadastrar Caso,
+ *     Painéis…), as telas, a exportação —, o nome de sempre. É ele que a tela
+ *     mostra: o nome amigável que o PO pediu ("Nome do cliente", e não
+ *     "Nome_segurado").
+ * A tradução acontece num lugar só, ao ler o cabeçalho (estruturaDaAba_), e ao
+ * escrever um cabeçalho novo (nomeNaPlanilha_). A planilha que ainda não passou
+ * pela migração (migrarNomesDasColunas_, no atualizarPGO) funciona igual: o
+ * nome de dentro também é aceito na linha 1. E os dois nomes acham a coluna.
+ */
+var RECC_NOMES_NOVOS_DAS_COLUNAS = {
+  BASE_RET: [
+    ['id', 'Id_caso'],
+    ['data de recepção do protocolo', 'Data_recepcao_protocolo'],
+    ['analista', 'Analista'],
+    ['SUSEP', 'SUSEP'],
+    ['segmento', 'Segmento'],
+    ['Código origem da proposta', 'Cod_origem_proposta'],
+    ['número da proposta', 'Numero_origem_proposta'],
+    ['nome do cliente', 'Nome_segurado'],
+    ['cod produto', 'Cod_produto'],
+    ['produto', 'Nome_produto'],
+    ['sistema', 'Sistema_atd_produto'],
+    ['valor do prêmio', 'Valor_premio_anual'],
+    ['valor do prêmio retido', 'Valor_premio_retido'],
+    ['prêmio mensal', 'Valor_premio_mensal'],
+    ['nome de quem transferiu', 'Analista_transferencia'],
+    ['canal', 'Canal_origem_caso'],
+    ['contato', 'Tipo_contato'],
+    ['protocolo', 'Protocolo_caso_central'],
+    ['cod_sucursal', 'Cod_sucursal'],
+    ['cod_ramo', 'Cod_ramo'],
+    ['Num_apolice', 'Num_apolice'],
+    ['CPF', 'CPF'],
+    ['status', 'Status_caso'],
+    ['Forma de pagamento', 'Forma_pagamento'],
+    ['dados do pagamento', 'Dados_pagamento'],
+    ['telefones de contato', 'Telefone_contato_segurado'],
+    ['e-mail', 'E-mail_segurado'],
+    ['Novo cod origem proposta', 'Novo_cod_proposta'],
+    ['novo numero da proposta', 'Novo_numero_proposta'],
+    ['motivo do cancelamento', 'Motivo_cancelamento'],
+    ['descrição', 'Descricao_caso'],
+    ['data da transmissão', 'Data_envio_emissao'],
+    ['tentativas de contato', 'Tentativas_contato'],
+    ['Data aguardando transmissão', 'Data_aguardando_transmissao'],
+    ['Data pendente', 'Data_pendente'],
+    ['Data do 1º contato', 'Data_1_contato'],
+    ['Data do 2º contato', 'Data_2_contato'],
+    ['Data não reteve', 'Data_nao_reteve'],
+    ['Data reteve', 'Data_reteve'],
+    ['Data da última mudança de status', 'Data_ultimo_status'],
+    ['Quem mudou o status', 'Colab_alteracao_status'],
+    ['Mudanças de status', 'Mudancas_status'],
+    ['Origem da importação', 'Origem_importacao'],
+    ['Data da importação', 'Data_importacao'],
+    ['Data concluído', 'Data_concluido'],
+    ['Tipo de emissão', 'Tipo_emissao'],
+    ['Status proposta', 'Status_proposta'],
+    ['Data do status proposta', 'Data_status_proposta'],
+    ['Data da primeira mudança de status', 'Data_primeira_mudanca_status'],
+    ['Qual motivo?', 'Motivo_nao_retido'],
+    ['Cálculo PPW', 'Numero_calculo_ppw'],
+    ['Mudar status em', 'Mudar_status_em'],
+    ['Mudar status para', 'Mudar_status_para'],
+    ['Descrição da solicitação manual', 'Descricao_solicitacao_emissao_manual']
+  ],
+  BASE_MESA: [
+    ['ID', 'Id_caso'],
+    ['Analista', 'Analista_responsavel_e-mail'],
+    ['Status', 'Status'],
+    ['Canal', 'Canal_resposta'],
+    ['Data de entrada', 'Data_entrada'],
+    ['Horário', 'Horario_entrada'],
+    ['Tipo', 'Tipo'],
+    ['Abertura indevida', 'Abertura_indevida'],
+    ['Título do e-mail', 'Titulo_e-mail'],
+    ['Nome do segurado', 'Nome_segurado'],
+    ['Documento (CPF)', 'CPF_CNPJ'],
+    ['Corretora', 'Nome_corretora'],
+    ['SUSEP', 'SUSEP'],
+    ['Ramo', 'Ramo'],
+    ['Assunto', 'Assunto'],
+    ['Área responsável', 'Area_responsavel_caso'],
+    ['Data resposta', 'Data_resposta'],
+    ['Hora resposta', 'Horario_resposta'],
+    ['Data da finalização', 'Data_finalizacao'],
+    ['horário da finalização', 'Horario_finalizacao'],
+    ['Data da última mudança de status', 'Data_ultimo_status'],
+    ['Quem mudou o status', 'Colab_alteracao_status'],
+    ['Mudanças de status', 'Mudancas_status'],
+    ['Origem da importação', 'Origem_importacao'],
+    ['Data da importação', 'Data_importacao'],
+    ['Descrição', 'Descricao'],
+    ['Data do encaminhamento', 'Data_encaminhamento'],
+    ['Data em andamento', 'Data_andamento']
+  ],
+  ANALISTAS_CENTRAL: [['Nome', 'Nome_colab'], ['Ativo', '_Ativo']],
+  ANALISTAS_COBRANCA: [['Nome', 'Nome_colab'], ['Ativo', '_Ativo']]
+};
+
+/** Os pares [de dentro, na planilha] de uma aba ([] fora das quatro). */
+function nomesNovosDaAba_(nomeDaAba) {
+  return RECC_NOMES_NOVOS_DAS_COLUNAS[nomeDaAba] || [];
+}
+
+/** O nome NA PLANILHA de uma coluna (o novo, se ela mudou de nome). */
+function nomeNaPlanilha_(nomeDaAba, cabecalho) {
+  var chave = normalizarParaComparar_(cabecalho);
+  var achado = nomesNovosDaAba_(nomeDaAba).filter(function (par) {
+    return normalizarParaComparar_(par[0]) === chave;
+  })[0];
+  return achado ? achado[1] : cabecalho;
+}
+
+/** O nome DE DENTRO de um cabeçalho da planilha (o de sempre, se ele mudou de nome). */
+function nomeDeDentro_(nomeDaAba, cabecalho) {
+  var chave = normalizarParaComparar_(cabecalho);
+  var achado = nomesNovosDaAba_(nomeDaAba).filter(function (par) {
+    // O par que só muda o formato ("Data_reteve" × "Data reteve") traduz só a
+    // grafia nova EXATA: "DATA REteve", escrita à mão, segue como sempre foi.
+    if (normalizarParaComparar_(par[1]) !== chave) return false;
+    return normalizarParaComparar_(par[0]) !== chave || String(cabecalho).trim() === par[1];
+  })[0];
+  return achado ? achado[0] : cabecalho;
+}
 
 /*
  * O CARIMBO DA EXCLUSÃO — quando e quem ocultou — não existe nas bases de
@@ -252,7 +391,7 @@ const RECC_COLUNAS_DE_CONTROLE = [
  * ainda existe, e o carimbo é o que explica por que ela está NAO depois que a
  * auditoria vai para o arquivo.
  */
-const RECC_CARIMBO_DE_EXCLUSAO = ['_ExcluidoEm', '_ExcluidoPor'];
+const RECC_CARIMBO_DE_EXCLUSAO = ['_Excluido_em', '_Excluido_por'];
 
 /** As colunas de controle de uma aba: base de caso não leva o carimbo. */
 function colunasDeControleDe_(ehBaseDeCaso) {
@@ -516,9 +655,8 @@ const RECC_ESQUEMA = {
       { cabecalho: RECC_COLUNA_DATA_DO_ENCAMINHAMENTO, tipo: 'dataHora', protegido: false, preenchidoPeloSistema: true },
       // QUANDO o caso entrou em "Em andamento": é daqui que o prazo conta.
       { cabecalho: RECC_COLUNA_DATA_EM_ANDAMENTO, tipo: 'dataHora', protegido: false, preenchidoPeloSistema: true },
-      // A mudança de status agendada na importação (Etapa 78).
-      { cabecalho: RECC_COLUNA_MUDAR_STATUS_EM, tipo: 'data', protegido: false, preenchidoPeloSistema: true },
-      { cabecalho: RECC_COLUNA_MUDAR_STATUS_PARA, tipo: 'texto', protegido: false, preenchidoPeloSistema: true }
+      // A mudança de status agendada saiu da Mesa na 2.03 (decisão do PO: "a mesa
+      // não precisa dessa configuração"). A migração apaga as duas colunas.
     ]
   },
 
@@ -693,10 +831,12 @@ const RECC_ESQUEMA = {
     controle: true,
     reserva: 500,
     colunas: [
+      // Etapa 103 (pedido do PO): só estas. Na planilha, "Nome" e "Ativo" se
+      // chamam Nome_colab e _Ativo (RECC_NOMES_NOVOS_DAS_COLUNAS); Matricula e
+      // Equipe saíram (a migração apaga); o Cargo_colab nasce vazio.
       { cabecalho: 'Id', tipo: 'identificador', protegido: true },
       { cabecalho: 'Nome', tipo: 'texto', protegido: true },
-      { cabecalho: 'Matricula', tipo: 'identificador', protegido: false },
-      { cabecalho: 'Equipe', tipo: 'texto', protegido: false },
+      { cabecalho: 'Cargo_colab', tipo: 'texto', protegido: false, opcionalNaBaseDeFora: true },
       { cabecalho: 'Ativo', tipo: 'simOuNao', protegido: false }
     ]
   },
@@ -707,10 +847,12 @@ const RECC_ESQUEMA = {
     controle: true,
     reserva: 500,
     colunas: [
+      // Etapa 103 (pedido do PO): só estas. Na planilha, "Nome" e "Ativo" se
+      // chamam Nome_colab e _Ativo (RECC_NOMES_NOVOS_DAS_COLUNAS); Matricula e
+      // Equipe saíram (a migração apaga); o Cargo_colab nasce vazio.
       { cabecalho: 'Id', tipo: 'identificador', protegido: true },
       { cabecalho: 'Nome', tipo: 'texto', protegido: true },
-      { cabecalho: 'Matricula', tipo: 'identificador', protegido: false },
-      { cabecalho: 'Equipe', tipo: 'texto', protegido: false },
+      { cabecalho: 'Cargo_colab', tipo: 'texto', protegido: false, opcionalNaBaseDeFora: true },
       { cabecalho: 'Ativo', tipo: 'simOuNao', protegido: false }
     ]
   },
@@ -2006,8 +2148,18 @@ function estruturaDaAba_(nomeDaAba, recarregar) {
     throw new Error('A aba "' + nomeDaAba + '" está sem cabeçalho na linha 1.');
   }
 
-  var cabecalhos = aba.getRange(1, 1, 1, largura).getValues()[0].map(function (v) {
+  var naPlanilha = aba.getRange(1, 1, 1, largura).getValues()[0].map(function (v) {
     return String(v === null || v === undefined ? '' : v).trim();
+  });
+  // Etapa 103: o cabeçalho com nome novo é lido pelo nome de dentro. Se a aba
+  // tiver as duas (a antiga e a nova), cada uma fica com o nome que tem.
+  var jaNaPlanilha = {};
+  naPlanilha.forEach(function (c) { jaNaPlanilha[normalizarParaComparar_(c)] = true; });
+  var cabecalhos = naPlanilha.map(function (cabecalho) {
+    var deDentro = nomeDeDentro_(nomeDaAba, cabecalho);
+    var outraColuna = normalizarParaComparar_(deDentro) !== normalizarParaComparar_(cabecalho)
+      && jaNaPlanilha[normalizarParaComparar_(deDentro)];
+    return outraColuna ? cabecalho : deDentro;
   });
 
   var mapa = {};
@@ -2027,6 +2179,12 @@ function estruturaDaAba_(nomeDaAba, recarregar) {
       repetidos.join(', ') + '. Dois cabeçalhos iguais tornam a coluna ' +
       'ambígua — renomeie um deles antes de continuar.');
   }
+  // O nome da planilha também acha a coluna (Etapa 103): "Status_caso" = "status".
+  nomesNovosDaAba_(nomeDaAba).forEach(function (par) {
+    var deDentro = mapa[normalizarParaComparar_(par[0])];
+    var novo = normalizarParaComparar_(par[1]);
+    if (deDentro !== undefined && mapa[novo] === undefined) mapa[novo] = deDentro;
+  });
 
   var tiposDoContrato = {};
   if (RECC_ESQUEMA[nomeDaAba]) {
@@ -2049,7 +2207,9 @@ function estruturaDaAba_(nomeDaAba, recarregar) {
     aba: aba,
     cabecalhos: cabecalhos,
     mapa: mapa,
-    tipos: tipos
+    tipos: tipos,
+    // O que está ESCRITO na linha 1 (Etapa 103): cabecalhos é o nome de dentro.
+    naPlanilha: naPlanilha
   };
   estruturasJaLidas[nomeDaAba] = estrutura;
   return estrutura;
@@ -3322,8 +3482,8 @@ function ocultarRegistro_(nomeDaAba, id, usuarioId) {
   }
   return atualizarRegistro_(nomeDaAba, id, comCarimboSeHouver_(nomeDaAba, {
     _Visivel: RECC_VISIVEL_NAO,
-    _ExcluidoEm: new Date(),
-    _ExcluidoPor: usuarioId || ''
+    _Excluido_em: new Date(),
+    _Excluido_por: usuarioId || ''
   }));
 }
 
@@ -3434,7 +3594,7 @@ function adicionarColuna_(nomeDaAba, cabecalho, tipo) {
       aba.insertColumnsAfter(aba.getMaxColumns(), nova - aba.getMaxColumns());
     }
     aba.getRange(1, nova).setNumberFormat('@');
-    aba.getRange(1, nova).setValue(texto).setFontWeight('bold');
+    aba.getRange(1, nova).setValue(nomeNaPlanilha_(nomeDaAba, texto)).setFontWeight('bold');   // Etapa 103
     var altura = Math.max(aba.getMaxRows() - 1, 1);
     aba.getRange(2, nova, altura, 1).setNumberFormat(RECC_FORMATO_DA_CELULA[tipo]);
     esquecerEstruturaLida_(nomeDaAba);

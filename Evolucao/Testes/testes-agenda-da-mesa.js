@@ -36,7 +36,7 @@ function preparar(ajustes) {
   t.ret = canais.find((c) => c.aba === 'BASE_RET');
   const opcoes = Object.assign({ cabecalhos: CABECALHOS, linhas: [ANTIGA], nomeDaAba: 'Agenda' }, ajustes || {});
   const abas = { SUSEP_BLOQUEADAS: [['Id', 'SUSEP', 'NomeCorretora', 'Sucursal', 'CoordenadorComercial',
-    'BloqueadaEm', '_Visivel', '_ExcluidoEm', '_ExcluidoPor', '_Origem']] };
+    'BloqueadaEm', '_Visivel', '_Excluido_em', '_Excluido_por', '_Origem']] };
   if (opcoes.nomeDaAba) abas[opcoes.nomeDaAba] = [opcoes.cabecalhos].concat(opcoes.linhas);
   t.idDeFora = t.ambiente.criarPlanilhaExterna(abas);
   if (opcoes.ligar !== false) {
