@@ -250,13 +250,24 @@ function listarCamposDoCanalSemRelogio_(idDoCanal) {
     });
 }
 
+/** Os cadastros que um campo seletor pode usar como lista: { id (o listaDe), nome }. */
+var RECC_CADASTROS_PARA_SELETOR = [
+  { id: 'usuarios', nome: 'Usuários do sistema' },
+  { id: 'corretoras', nome: 'Corretoras (Tabela de Corretoras)' },
+  { id: 'analistasCentral', nome: 'Analistas da Central (aba ANALISTAS_CENTRAL)' },
+  { id: 'analistasCobranca', nome: 'Analistas da cobrança ativa (aba ANALISTAS_COBRANCA)' }
+];
+
 /** As opções que a tela oferece ao configurar um campo. */
 function opcoesDeConfiguracaoDeCampo() {
   exigirPermissao_(RECC_ACOES.CONFIGURAR);
   return {
     tipos: Object.keys(RECC_DO_CAMPO_PARA_O_DADO),
     tons: RECC_TONS,
-    cadastros: ['usuarios', 'corretoras'],
+    // Os cadastros que viram lista de um seletor. As duas listas de analistas
+    // entraram na Etapa 104 (pedido do PO): o Prisma já sabia lê-las, mas a
+    // tela não as oferecia.
+    cadastros: RECC_CADASTROS_PARA_SELETOR,
     tiposDeCatalogo: tiposDeCatalogoExistentes_(),
     listas: listasDeAjustes_()
   };

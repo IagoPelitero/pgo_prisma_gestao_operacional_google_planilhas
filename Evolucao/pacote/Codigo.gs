@@ -9,7 +9,7 @@
 
        node Evolucao/Testes/gerar-pacote.js
 
-   Gerado em 2026-12-15 13:54
+   Gerado em 2026-12-15 14:10
    ========================================================================== */
 
 
@@ -7452,12 +7452,20 @@ function listarCamposDoCanalSemRelogio_(idDoCanal) {
     });
 }
 
+var RECC_CADASTROS_PARA_SELETOR = [
+  { id: 'usuarios', nome: 'Usuários do sistema' },
+  { id: 'corretoras', nome: 'Corretoras (Tabela de Corretoras)' },
+  { id: 'analistasCentral', nome: 'Analistas da Central (aba ANALISTAS_CENTRAL)' },
+  { id: 'analistasCobranca', nome: 'Analistas da cobrança ativa (aba ANALISTAS_COBRANCA)' }
+];
+
 function opcoesDeConfiguracaoDeCampo() {
   exigirPermissao_(RECC_ACOES.CONFIGURAR);
   return {
     tipos: Object.keys(RECC_DO_CAMPO_PARA_O_DADO),
     tons: RECC_TONS,
-    cadastros: ['usuarios', 'corretoras'],
+
+    cadastros: RECC_CADASTROS_PARA_SELETOR,
     tiposDeCatalogo: tiposDeCatalogoExistentes_(),
     listas: listasDeAjustes_()
   };
@@ -10694,7 +10702,7 @@ function montarPacoteDePartida_(quem) {
 }
 
 const RECC_VERSAO = {
-  numero: '2.03',
+  numero: '2.04',
   data: '15/12/2026'
 };
 

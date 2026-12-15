@@ -10972,9 +10972,8 @@ var TelaConfiguracoes = (function () {
         }), campo.catalogo,
         'As opções do seletor. Para criar uma lista nova ou mudar as opções, '
         + 'use Configurações › Ajustes Gerais.')
-      + caixaDeOpcoes('listaDe', 'Lista de um cadastro',
-        [''].concat(opcoes.cadastros), campo.listaDe,
-        'Preenche as opções a partir de um cadastro do sistema.')
+
+      + caixaDoCadastro(opcoes.cadastros, campo.listaDe)
       + caixaDeSimNao('obrigatorio', 'Obrigatório', campo.obrigatorio)
       + caixaDeSimNao('ativo', 'Aparece no formulário', campo.ativo)
       + blocoDaCondicao(campo)
@@ -14110,6 +14109,20 @@ var TelaConfiguracoes = (function () {
           + (opcao ? escapar(opcao) : '— nenhuma —') + '</option>';
       }).join('') + '</select>'
       + (dica ? '<em>' + escapar(dica) + '</em>' : '') + '</label>';
+  }
+
+  function caixaDoCadastro(cadastros, escolhido) {
+    var atual = texto(escolhido).toLowerCase();
+    return '<label class="config-campo"><span>Lista de um cadastro</span>'
+      + '<select id="cfg-listaDe"><option value="">— nenhuma —</option>'
+      + (cadastros || []).map(function (cadastro) {
+        var id = typeof cadastro === 'string' ? cadastro : cadastro.id;
+        var nome = typeof cadastro === 'string' ? cadastro : cadastro.nome;
+        return '<option value="' + escapar(id) + '"' + (id.toLowerCase() === atual ? ' selected' : '') + '>'
+          + escapar(nome) + '</option>';
+      }).join('') + '</select>'
+      + '<em>Preenche as opções a partir de um cadastro — as pessoas ativas das listas de analistas, '
+      + 'os usuários, as corretoras. Escolhido um cadastro, ele vale no lugar da "Lista de opções".</em></label>';
   }
 
   function caixaDeItens(nome, rotulo, itens, escolhido, dica) {

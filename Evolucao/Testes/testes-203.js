@@ -264,9 +264,9 @@ function rodarTestesDa203() {
     contem(t.chamar('atualizarPGO()'), 'as colunas já estavam com os nomes novos');
   });
 
-  teste('a versão é a 2.03 (a próxima etapa troca este número)', () => {
+  teste('a versão é a 2.03 ou mais nova', () => {
     const t = carregar('primeiro.adm@exemplo.com');
-    igual(t.chamar('RECC_VERSAO').numero, '2.03');
+    verdadeiro(Number(t.chamar('RECC_VERSAO').numero) >= 2.03);
   });
 }
 
