@@ -5180,6 +5180,78 @@ suja sem problema.
 
 ---
 
+## Etapa 103 — Os nomes novos das colunas e o rodapé "Prisma - RECC" (versão 2.03)
+
+**Pedido do PO (15/12/2026)**, com a planilha "Ajuste de nomes" (De → Para): "nas abas
+ANALISTAS_CENTRAL e ANALISTAS_COBRANCA vamos manter apenas as colunas: Id, Nome_colab,
+Cargo_colab, _Ativo, _Visivel, _Excluido_em, _Excluido_por, _Origem. Já nas abas BASE_RET e
+BASE_MESA, será como na planilha em anexo. (…) No rodapé do sidebar, troque o nome para Prisma -
+RECC".
+
+**Decisões do PO:**
+
+| Pergunta | Resposta |
+|---|---|
+| A Mesa com nomes diferentes da RET para a última mudança de status e quem mudou | **Os da RET**: `Data_ultimo_status`, `Colab_alteracao_status` |
+| `Area_resposanvel_caso` | Erro de digitação: **`Area_responsavel_caso`** |
+| BASE_VG | **Fica como está** |
+| Mudar status em / para, na Mesa | **Excluir** — "a mesa não precisa dessa configuração" |
+| Matricula e Equipe | **Apagar**; as listas moram nesta planilha |
+| `_Excluido_em` / `_Excluido_por` | **Em todas as abas do Prisma** |
+| As telas | **O nome amigável** |
+| Power BI | Não será usado |
+| O rodapé | "Prisma - RECC", mantendo "by Pelitero labs" e a versão |
+
+**A abordagem — duas camadas.** A primeira tentativa levou os nomes novos para dentro do
+sistema inteiro (contrato, configurações, chaves dos campos) e derrubou 309 testes: os nomes
+estão em ~300 lugares do código e em todas as abas de configuração. Ficou assim:
+
+- **na planilha (linha 1)**, o nome novo; **dentro do Prisma** (código, Canais de trabalho,
+  Cadastrar Caso, Painéis, Sinalizadores, carimbos, filtros, telas, exportação), o de sempre —
+  que é o "nome amigável" da decisão 6;
+- a tradução mora num lugar só: `estruturaDaAba_` lê o cabeçalho e devolve o nome de dentro
+  (`nomeDeDentro_`); quem escreve um cabeçalho (a instalação, `criarAbaDoContrato_`, e o criar
+  coluna) usa `nomeNaPlanilha_`. A tabela é `RECC_NOMES_NOVOS_DAS_COLUNAS`, em `Base.gs`, tirada da
+  planilha do PO;
+- os dois nomes acham a coluna (`posicaoDaColuna_`): "Status_caso" = "status";
+- o par que só muda o formato ("Data_reteve" × "Data reteve") traduz só a grafia nova exata — o
+  "DATA DO 1º CONTATO" escrito à mão continua como sempre foi;
+- a planilha que ainda não passou pela migração funciona igual: a troca pode ser feita num
+  horário calmo.
+
+**A migração** (`migrarNomesDasColunas_`, no fim do `atualizarPGO` — as migrações antigas ainda
+falam nos nomes de dentro): troca a linha 1 da BASE_RET, da BASE_MESA e das listas; `_ExcluidoEm`
+/ `_ExcluidoPor` viram `_Excluido_em` / `_Excluido_por` em todas as abas; apaga da Mesa o
+agendamento e das listas a Matricula e a Equipe, dizendo no laudo se havia dado; cria o
+`Cargo_colab` logo depois do `Nome_colab`; troca o rodapé só se ele ainda é o de fábrica. Segura de
+repetir. O `atualizarPGO` deixou de criar o agendamento na Mesa; `statusParaAgendar_` já devolvia
+vazio sem as colunas, e a Importação da Mesa não oferece mais a opção. A conferência da planilha
+de cadastros de fora aceita o nome novo, e o `Cargo_colab` é opcional nela.
+
+**Testes:** `testes-203.js` (novo), 19 — a instalação com os nomes do PO (a RET coluna a coluna
+contra a tabela, a Mesa, as listas, o carimbo da exclusão, o VG intacto, o rodapé), dentro do
+Prisma o nome de sempre (o caso lido e gravado, os dois nomes, a fila e os campos, a lista de
+analistas com o `_Ativo`) e a migração de uma planilha em uso (antes de migrar funciona; os
+cabeçalhos trocados com o dado no lugar; a Mesa sem o agendamento, com o recado do dado; as
+listas; o carimbo e o rodapé; o rodapé escolhido não é atropelado; rodar de novo; a instalação
+nova). **Ferramenta de teste:** `celula` e `colunaNaPlanilha` acham a coluna pelo nome novo,
+lendo a tabela do próprio `Base.gs`.
+**Quebras de propósito** (7): sem traduzir o nome da planilha → 10 falham; a instalação com os
+nomes de dentro → 5; a Mesa sem apagar o agendamento → 1; o Cargo_colab no fim → 1; o rodapé
+atropelando o escolhido → 1; o nome novo sem achar a coluna → 1; a lista de fora sem o nome novo
+→ 16.
+**Testes antigos ajustados:** a Mesa com 27 colunas (sem o agendamento), o teste do agendamento
+na Mesa virou "a Mesa não oferece", os cabeçalhos da Mesa conferidos com os nomes novos, o
+`_Excluido_em` com o sublinhado, o rodapé, a planilha de cadastros de fora com as listas novas, e
+os testes que reescrevem um cabeçalho à mão acham a coluna pelo nome novo.
+No navegador, o teste da Descrição volta o cabeçalho pela tabela (`nomeNaPlanilha_`).
+Suíte 2102/2102; ponta a ponta 65/65; responsividade (96 combinações) e varredura de cliques com a base
+suja sem problema.
+
+**Versão:** 2.03. O Excel marca com ◆ o que mudou desde a 2.02.
+
+---
+
 ## O que ainda está em aberto
 
 | Assunto | Situação |

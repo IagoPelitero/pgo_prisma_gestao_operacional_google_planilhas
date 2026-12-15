@@ -238,6 +238,38 @@ Até rodar o `atualizarPGO`, o sistema continua abrindo: o que é novo só
 aparece depois. O que cada versão mudou está em
 [`05-progresso.md`](05-progresso.md).
 
+### Os nomes das colunas na planilha (versão 2.03)
+
+A pedido do PO, a **BASE_RET**, a **BASE_MESA** e as listas **ANALISTAS_CENTRAL** e
+**ANALISTAS_COBRANCA** passaram a ter, na linha 1, os nomes "de banco de dados" da planilha
+de-para dele: `Valor_premio_retido`, `Data_reteve`, `Nome_segurado`, `Area_responsavel_caso`…
+
+- **Na planilha**, o nome novo. **Dentro do Prisma** — telas, Configurações, filtros,
+  exportação, as abas ANALISE_* —, o nome de sempre ("Nome do cliente", "valor do prêmio
+  retido"). Por isso nada muda para quem usa as telas, e nada nas Configurações precisa ser
+  refeito. A tabela das duas camadas é `RECC_NOMES_NOVOS_DAS_COLUNAS`, em `Base.gs`.
+- **Os dois nomes acham a coluna**: escrever `Status_caso` ou `status` numa configuração dá no
+  mesmo.
+- **Na Mesa**, a última mudança de status e quem mudou usam os nomes da RET
+  (`Data_ultimo_status`, `Colab_alteracao_status`), e as colunas **Mudar status em / para
+  saíram**: a Mesa não tem mais a mudança de status agendada.
+- **As listas de analistas** ficaram só com `Id`, `Nome_colab`, `Cargo_colab`, `_Ativo`,
+  `_Visivel`, `_Excluido_em`, `_Excluido_por` e `_Origem` (Matricula e Equipe saíram).
+- **Em todas as abas**, o carimbo da exclusão é `_Excluido_em` / `_Excluido_por`.
+- **O VG não mudou.**
+- **O rodapé** do menu passou a "Prisma - RECC" (Configurações › Identidade › Plataforma).
+
+**Como aplicar na planilha em uso:**
+
+1. **Faça uma cópia da planilha** (Arquivo › Fazer uma cópia) — é a sua volta, se precisar.
+2. Cole as abas do código marcadas com ◆.
+3. Rode **`atualizarPGO`** uma vez. O laudo lista, aba por aba, cada cabeçalho trocado
+   ("nome do cliente → Nome_segurado"), e as colunas apagadas — dizendo se tinham dado.
+4. Rodar de novo não muda nada ("as colunas já estavam com os nomes novos").
+
+Até rodar o `atualizarPGO`, o Prisma funciona com os nomes antigos: a troca pode ser feita
+num horário calmo. Os dados das linhas não são tocados — só a linha 1.
+
 ### As ferramentas do editor
 
 Funções feitas para rodar no editor do Apps Script (*escolher na lista ›
@@ -1659,7 +1691,8 @@ qualquer mês, em qualquer status** —, o passo 2 mostra um quadro:
 ### A mudança de status agendada
 
 Pedido do PO (Etapa 78): o lote pode entrar já com a data em que o status muda
-sozinho. Depois de conferir, ao lado do status do lote, dois campos: **"Mudar o
+sozinho. **Na RET e no VG** — a Mesa deixou de ter o agendamento na versão 2.03
+(decisão do PO: "a mesa não precisa dessa configuração"). Depois de conferir, ao lado do status do lote, dois campos: **"Mudar o
 status sozinho depois de (dias corridos)"** e **"Para o status"**. Em branco, nada
 é agendado.
 
