@@ -11,6 +11,11 @@
 
 ---
 
+
+> **Power BI.** Desde a 2.03 o PO decidiu não usar o Power BI: o Prisma gera os relatórios de que a
+> equipe precisa. As regras de dado deste documento continuam valendo — elas deixam a planilha pronta
+> para tabela dinâmica, fórmula ou qualquer ferramenta de BI.
+
 ## 1. O que é
 
 **PGO** é a plataforma — pensada para servir a diferentes operações de
@@ -86,7 +91,7 @@ Adivinhar seria pior do que perguntar.
 
 O sistema anterior guardava campo dinâmico como linha numa tabela de valores
 (um atendimento com 15 campos gerava 16 linhas). Isso quebra o objetivo de
-integração: o Power BI recebe um emaranhado, não uma tabela.
+integração: o relatório recebe um emaranhado, não uma tabela.
 
 **Aqui: um caso = uma linha. Sempre.** Campo novo criado em Configurações vira
 uma coluna nova no fim da aba do canal.
@@ -114,9 +119,9 @@ Esta é a regra que impede corrupção silenciosa de dado.
 | Natureza | Exemplo | Na planilha | Por quê |
 |---|---|---|---|
 | **Identificador** | ID, CPF, apólice, proposta | **Texto**, só dígitos | `0000000000` num campo numérico vira `0`. `000000E1` vira `0` (notação científica) |
-| **Medida** | contagens | **Número** nativo | Power BI soma direto, sem conversão |
+| **Medida** | contagens | **Número** nativo | A planilha e os relatórios somam direto, sem conversão |
 | **Dinheiro** | valor do prêmio, prêmio retido, prêmio mensal | **Número** nativo + formato `R$ #,##0.00` | O valor gravado é número puro; o `R$` é formato da célula, não texto |
-| **Data** | data de entrada, data de finalização | **Data** nativa | Power BI reconhece; filtro por período funciona |
+| **Data** | data de entrada, data de finalização | **Data** nativa | Relatório e tabela dinâmica reconhecem; filtro por período funciona |
 | **Hora** | horário, hora resposta | **Hora** nativa | |
 | **Texto / seleção** | analista, status, canal, motivo | **Texto** | |
 
@@ -126,7 +131,7 @@ não cobre linha nova. É na linha, antes do `setValues`.
 
 **Dinheiro é a exceção que confirma a regra.** As colunas de valor recebem o
 formato de moeda `"R$ "#,##0.00` — que o Planilhas renderiza como `R$ 1.234,56`
-e o Power BI lê como `1234.56`. Funciona porque **formato não é conteúdo**: a
+e quem lê a planilha recebe `1234.56`. Funciona porque **formato não é conteúdo**: a
 célula guarda o número `1234.56` e o `R$`, o ponto de milhar e a vírgula
 decimal são só a maneira de mostrar. Ninguém precisa limpar nada na integração,
 e o operador vê o valor com cara de dinheiro.
@@ -149,7 +154,7 @@ O que o usuário digita e o que vai para a planilha são coisas diferentes.
 
 A máscara fica em `CAMPOS`, é editável em Configurações e é aplicada nos dois
 sentidos: **exibe** com máscara, **grava** sem. Sem traço, ponto ou vírgula —
-como pedido, para o Power BI cruzar sem tratamento.
+como pedido, para relatório e fórmula cruzarem sem tratamento.
 
 > Atenção ao que "sem pontuação" **não** significa: não significa virar número.
 > `00012345678` como número é `12345678` — CPF diferente, cruzamento quebrado.
@@ -171,7 +176,7 @@ As bases de **caso** levam só `_Visivel` e `_Origem`: caso é apagado de verdad
 uso. Saiu delas na Parte 4, a pedido do PO; nos cadastros ele continua.
 
 O `_Visivel` é editável **na mão, direto na planilha** — é assim que uma linha
-volta a aparecer. O prefixo `_` marca coluna de sistema e sinaliza ao Power BI
+volta a aparecer. O prefixo `_` marca coluna de sistema e sinaliza aos relatórios
 o que ignorar.
 
 > **A EXCEÇÃO: o CASO é apagado de verdade.**
@@ -260,7 +265,7 @@ mentir quando alguém edita a área responsável direto na planilha.
 e hora, em que a `Área responsável` foi escolhida. Quem preenche é o **sistema**
 (coluna "Preenchido pelo sistema", desativada em `CAMPOS`): escolher a área
 carimba, trocar de área carimba de novo, salvar sem mexer na área não carimba.
-Hoje é dado (e Power BI): o prazo da Mesa não conta mais dele.
+Hoje é dado (para relatório): o prazo da Mesa não conta mais dele.
 
 **`Data em andamento`** (logo depois): o momento em que o caso entrou no status
 **Em andamento** — o carimbo do próprio status (`CATALOGO.ColunaDeCarimbo`),
@@ -329,7 +334,7 @@ antigas `CHAT.*` da `CONFIG` deixaram de ser lidas.
 **Código e descrição nunca dividem a mesma célula.** `PRODUTOS` tem `Produto` e
 `CodigoProduto` em colunas separadas, e o mesmo vale para proposta, sucursal,
 ramo e apólice — é por isso que `CATALOGO` ganhou a coluna `Codigo`: qualquer
-item de catálogo carrega o código ao lado do nome, e o Power BI cruza pelo
+item de catálogo carrega o código ao lado do nome, e o relatório cruza pelo
 código sem depender do texto, que muda.
 
 **`USUARIOS` precisou crescer** além de `id · nome · canal que atende`: o acesso
@@ -369,7 +374,7 @@ para análise de dados."*
 
 Em Configurações › Análise, o ADM define: canal, colunas, filtros, período. O
 sistema cria/atualiza uma aba chamada `ANALISE_<nome>` com os dados achatados,
-prontos para tabela dinâmica ou Power BI.
+prontos para tabela dinâmica ou relatório.
 
 - **Retrato** (padrão): valores gravados de uma vez, atualizados por botão ou por gatilho
   de horário. Estável, não pesa a planilha. Uma aba de `=FILTER(...)` seria
@@ -382,7 +387,7 @@ prontos para tabela dinâmica ou Power BI.
 - Recriar uma aba de análise existente exige senha de ADM. Criar pela primeira
   vez não pede: criar não destrói nada.
 - A aba é **reaproveitada**, nunca apagada e recriada. Apagar mudaria o
-  identificador interno dela, e todo Power BI apontado para aquela aba
+  identificador interno dela, e todo relatório apontado para aquela aba
   perderia o alvo em silêncio.
 - Para atualizar sem clicar, aponte um acionador de tempo para
   `atualizarAnalisesAgendadas`. Ela é a única função do arquivo que não pede
@@ -727,7 +732,7 @@ exatamente o formato que um banco de verdade ingere sem tratamento.
 | 1 | Nome do produto | **PGO é a plataforma; RECC é esta operação.** A barra superior mostra `RECC`, e o nome é editável em `CONFIG` |
 | 2 | Perfis do mockup × cargos | Valem **os 5 cargos do texto**. Acesso não vem do cargo: o nível decide telas, campos, componentes e ações, item a item |
 | 3 | Código e descrição | **Duas colunas, sempre.** Vale para produto, proposta, sucursal, ramo e apólice. `CATALOGO` ganhou a coluna `Codigo` |
-| 4 | Tipos de dado | Confirmado: **data, dinheiro, texto e número** convertidos para leitura direta no Power BI |
+| 4 | Tipos de dado | Confirmado: **data, dinheiro, texto e número** convertidos para leitura direta em relatório |
 | 5 | Uma planilha ou duas | **Uma planilha, abas diferentes.** O teto está na seção 8 — e não é o que parecia |
 | 6 | Logo | Vai para `CONFIG` como **URL ou upload**, nunca para o repositório: assim a marca troca junto com o nome quando a plataforma servir outra operação |
 

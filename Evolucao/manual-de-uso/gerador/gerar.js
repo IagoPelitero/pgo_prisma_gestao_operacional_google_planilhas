@@ -7,6 +7,9 @@ const AQUI = __dirname;
 const ALVOS = JSON.parse(fs.readFileSync(AQUI + '/alvos.json'));
 const ZOOM = JSON.parse(fs.readFileSync(AQUI + '/zoom.json'));
 const SAIDA = AQUI + '/Manual-do-Prisma.pptx';
+// A versão sai do código (Etapa 105): escrita à mão, ela ficou parada na 1.81.
+const VERSAO = (fs.readFileSync(AQUI + '/../../../Back-End/Entrada.gs', 'utf8').match(/RECC_VERSAO\s*=\s*\{\s*numero:\s*'([^']+)'/) || [])[1];
+if (!VERSAO) throw new Error('RECC_VERSAO não encontrada em Back-End/Entrada.gs');
 
 const HEX = { navy: '0B2545', azul: '1A8FE3', laranja: 'E8590C', claro: 'F2F6FA', texto: '1B2433', cinza: '5B6575', dica: 'FFF0E6', branco: 'FFFFFF' };
 const THEME = {
@@ -28,7 +31,7 @@ pres.defineSlideMaster({
   objects: [
     { placeholder: { options: { name: 'titulo', type: 'title', x: 0.7, y: 1.55, w: 8.6, h: 1.1, fontSize: 44, bold: true, color: C.background1, align: 'left', valign: 'bottom', margin: 0 }, text: '' } },
     { placeholder: { options: { name: 'sub', type: 'body', x: 0.7, y: 2.8, w: 8.0, h: 1.0, fontSize: 18, color: 'CADCF0', valign: 'top', margin: 0 }, text: '' } },
-    { text: { text: 'PGO — Prisma Gestão Operacional · by Pelitero labs', options: { x: 0.7, y: 4.9, w: 8, h: 0.3, fontSize: 11, color: '9FB4CC', margin: 0 } } },
+    { text: { text: 'Prisma - RECC · by Pelitero labs', options: { x: 0.7, y: 4.9, w: 8, h: 0.3, fontSize: 11, color: '9FB4CC', margin: 0 } } },
   ],
 });
 pres.defineSlideMaster({
@@ -42,7 +45,7 @@ pres.defineSlideMaster({
   title: 'PASSO', background: { color: C.background1 },
   objects: [
     { placeholder: { options: { name: 'titulo', type: 'title', x: 0.35, y: 0.22, w: 9.3, h: 0.6, fontSize: 24, bold: true, color: C.text2, align: 'left', valign: 'middle', margin: 0 }, text: '' } },
-    { text: { text: 'Manual do Prisma · versão 1.81', options: { x: 0.35, y: 5.32, w: 5, h: 0.22, fontSize: 9, color: C.accent6, margin: 0 } } },
+    { text: { text: 'Manual do Prisma · versão ' + VERSAO, options: { x: 0.35, y: 5.32, w: 5, h: 0.22, fontSize: 9, color: C.accent6, margin: 0 } } },
   ],
   slideNumber: { x: 9.15, y: 5.32, w: 0.5, h: 0.22, fontSize: 9, color: HEX.cinza, align: 'right' },
 });
@@ -134,7 +137,7 @@ pres.addSection({ title: 'Abertura' }); secao = 'Abertura';
     s.addShape(pres.shapes.OVAL, { x, y, w: d, h: d, fill: { type: 'none' }, line: { color: C.accent2, width: 2.5 }, objectName: 'Círculo ' + (i + 1) });
   });
   selo(s, 1, 7.45, 0.47, 0.36);
-  s.addNotes('Manual de uso do Prisma (PGO), versão 1.81. Parte 1: o dia a dia do analista. Parte 2: o que faz quem cobre o gestor.');
+  s.addNotes('Manual de uso do Prisma, versão ' + VERSAO + '. Parte 1: o dia a dia do analista. Parte 2: o que faz quem cobre o gestor.');
 }
 {
   const s = pres.addSlide({ masterName: 'PASSO', sectionTitle: secao });
@@ -180,46 +183,51 @@ passo('Conhecendo a tela', 'visao-geral', [
   ['Cores', 'Padrão, Rosa, Escuro ou Brasil.'],
   ['Data de hoje', 'A data que o sistema está usando.'],
   ['Você', 'Seu nome e seu cargo.'],
-], 'A busca rápida aceita protocolo, apólice ou nome e abre o Buscar Caso. A cor escolhida fica guardada para você.');
+], 'A busca rápida (atalho Ctrl K) aceita protocolo, apólice ou nome e abre o Buscar Caso. A cor escolhida fica guardada para você.');
 
 passo('Trabalho: escolha o canal e veja os números', 'trabalho-topo', [
   ['Escolha o canal', 'RET, Mesa Diamante ou VG. A tela inteira passa a mostrar só aquele canal.'],
-  ['Os cartões', 'Quantos casos há em cada situação, no período escolhido.'],
-  ['Clique num cartão', 'A fila mostra só os casos daquele cartão. Clique de novo (ou em "Total") para ver todos.'],
-], 'O número do cartão sempre bate com a quantidade de casos que aparece na fila.');
+  ['Em aberto ou concluídos', 'Duas abas: os casos que ainda pedem trabalho e os já encerrados, com quantos há em cada uma.'],
+  ['Os cartões', 'Quantos casos há em cada situação, na aba escolhida.'],
+  ['Clique num cartão', 'A fila mostra só os casos daquele cartão. Clique de novo (ou no total) para ver todos.'],
+], 'O Trabalho não tem período: olha a planilha toda. O número do cartão sempre bate com a quantidade de casos da fila.');
 
 passo('Trabalho: os filtros', 'trabalho-filtros', [
   ['Busca no canal', 'Digite e aperte Enter. Procura na planilha toda, de qualquer data.'],
-  ['Período', '"Por data" (abre do dia 1 do mês até hoje) ou "Por mês".'],
   ['Filtros de lista', 'Marque uma ou várias opções e clique em "Aplicar".'],
-  ['Limpar filtros', 'Volta tudo ao começo: busca, listas e período.'],
-], 'A fila parece vazia? Veja no canto da caixa "Filtros" quantos casos estão aparecendo: pode ter ficado um filtro ligado.');
+  ['Limpar filtros', 'Volta tudo ao começo: a busca e as listas.'],
+  ['A contagem', 'Quantos casos passam pelos filtros, de quantos a aba tem.'],
+], 'A fila parece vazia? Veja a contagem: pode ter ficado um filtro ligado. Caso encerrado fica na aba "Casos concluídos".');
 
 passo('Trabalho: a fila de casos', 'trabalho-fila', [
-  ['Quantos mostrar', 'A fila abre com os 5 mais recentes. Clique em 10, 20 ou "Todos".'],
+  ['Quantos mostrar', 'A fila abre com 5. Clique em outro número ou em "Todos": a escolha fica salva.'],
   ['Situação', 'O status do caso e o selo do prazo (verde, amarelo ou vermelho).'],
-  ['Trabalhar no caso', 'Abre o formulário do caso para editar.'],
-  ['Alterar status', 'O jeito rápido de só trocar o status.'],
+  ['Trabalhar no caso', 'Abre o caso para editar.'],
+  ['Status', 'O jeito rápido de só trocar o status.'],
   ['Excluir', 'Apaga o caso de vez. Use com cuidado.'],
-], 'Texto cortado com "…"? Passe o mouse por cima para ler inteiro.');
+], 'Mais casos que o escolhido? Embaixo da fila aparecem "Anterior" e "Próxima". Texto cortado com "…"? Passe o mouse por cima.');
 
 passo('Os selos de prazo', 'mesa-sla', [
-  ['Verde: dentro do prazo', 'Há folga. Na Mesa, o selo do SLA mostra quanto falta para a primeira resposta (6 horas úteis).'],
-  ['Amarelo e vermelho', 'Amarelo: está perto de vencer. Vermelho: passou do prazo. Trabalhe primeiro os amarelos.'],
-], 'O relógio só conta horas úteis: de segunda a sexta, das 08:15 às 18:30. Na RET o prazo é de 3 dias úteis; na Mesa, 48 horas úteis.',
-'Selos: verde = no prazo; amarelo = perto de vencer; vermelho = passou. RET: 3 dias úteis, começa na primeira mudança de status (caso "Não trabalhado" fica com prazo cheio). Mesa: 48 horas úteis desde "Em andamento", para na finalização; SLA de 6 horas úteis até a primeira resposta.');
+  ['Verde: dentro do prazo', 'Há folga. O selo diz quanto ainda falta.'],
+  ['Amarelo: perto de vencer', 'Trabalhe primeiro os amarelos.'],
+  ['Vermelho: passou do prazo', 'O selo diz quanto já passou.'],
+], 'Na Mesa, o texto acima do selo é o SLA: 6 horas úteis até a primeira resposta. O relógio conta de segunda a sexta, das 08:15 às 18:30.',
+'Selos: verde = no prazo; amarelo = perto de vencer; vermelho = passou. RET: Prazo de retorno, 3 dias úteis, começa na primeira mudança de status (caso "Não trabalhado" fica com prazo cheio). Mesa: Retorno da área, 48 horas úteis desde "Em andamento", para na finalização; e o SLA de 6 horas úteis até a primeira resposta.');
 
 passo('O aviso de casos perto de vencer', 'aviso-prazo', [
+  ['Ver os casos', 'A faixa amarela no alto do Trabalho diz quantos casos estão perto de vencer. Clique para ver a lista.'],
   ['Quanto falta', 'Cada linha mostra um caso no amarelo e quanto tempo ainda resta.'],
   ['Trabalhar no caso', 'Abre o caso direto, sem procurar na fila.'],
-  ['Entendi', 'Fecha o aviso e mostra a tela do Trabalho.'],
-], 'O aviso aparece uma vez por canal enquanto a página estiver aberta. Ele olha todos os casos abertos, de qualquer data.');
+  ['Entendi', 'Fecha a lista. A faixa fica enquanto houver caso no amarelo.'],
+], 'A lista olha todos os casos abertos do canal, de qualquer data. Na Mesa, entram os das últimas 10 das 48 horas úteis.');
 
 passo('Trabalhar no caso', 'trabalhar-no-caso', [
+  ['O resumo', 'Status, prazo e analista do caso, sempre à vista.'],
+  ['As abas', '"Dados do caso" para editar; "Linha do tempo" com o que já mudou.'],
   ['Os campos já vêm preenchidos', 'Com o que está gravado na planilha. Mude só o que precisa.'],
+  ['Salvar e abrir o próximo', 'Grava e já abre o caso seguinte da fila.'],
   ['Salvar alterações', 'Grava, fecha a janela e atualiza a fila.'],
-  ['Fechar (X)', 'Sai sem gravar nada.'],
-], 'Enquanto grava, o botão mostra três pontinhos. Espere: clicar de novo não adianta.');
+], '"Fechar" (ou o X) sai sem gravar. Enquanto grava, o botão mostra três pontinhos: espere, clicar de novo não adianta.');
 
 passo('Alterar status', 'alterar-status', [
   ['Escolha o novo status', 'Abra a lista e clique no status certo.'],
@@ -234,6 +242,7 @@ passo('Excluir um caso', 'excluir', [
 
 passo('Cadastrar um caso novo', 'cadastrar', [
   ['Escolha o canal', 'O formulário muda conforme o canal.'],
+  ['As seções', 'O índice marca as completas e diz quantos obrigatórios faltam.'],
   ['A data já vem com hoje', 'Pode mudar, mas o sistema não aceita data no futuro.'],
   ['Campos com * são obrigatórios', 'Sem eles o caso não é cadastrado.'],
   ['O que falta preencher', 'O aviso diz qual campo falta. O botão "Cadastrar caso" só libera com tudo preenchido.'],
@@ -252,6 +261,7 @@ passo('Mesa Diamante: reuniões com corretores', 'mesa-reunioes', [
 
 passo('Buscar um caso', 'buscar', [
   ['O que procurar', 'Protocolo, apólice, proposta, CPF ou nome.'],
+  ['Pesquisar por', 'Um campo só, ou a busca avançada em todas as colunas. A escolha fica lembrada.'],
   ['Onde procurar', 'Marque os canais em que quer procurar.'],
   ['Buscar', 'Procura em todas as datas, não só no mês.'],
   ['O resultado', 'Cada caso achado tem o botão "Trabalhar no caso".'],
@@ -267,34 +277,41 @@ passo('Tabela de Corretoras', 'corretoras', [
 /* ------------------------------------------------------------ parte 2 */
 divisor('Parte 2 · Para quem cobre o gestor', 'Importar bases, acompanhar a produtividade e ajustar o sistema');
 
-passo('Importação 1/3: de onde vêm os casos', 'importacao-1', [
+passo('Importação 1/4: de onde vêm os casos', 'importacao-1', [
   ['Escolha o canal', 'Para onde os casos vão.'],
-  ['Colar ou ler pelo link', '"Colar da planilha" ou "Ler outra planilha pelo link".'],
+  ['Colar ou ler pelo link', '"Colar da planilha" ou "Ler outra planilha pelo link" (cole o link inteiro).'],
   ['Cole com o cabeçalho', 'Copie da planilha incluindo a primeira linha, a dos nomes das colunas.'],
   ['Conferir antes de importar', 'O sistema lê e mostra como vai ficar. Ainda não grava nada.'],
-], 'Nada é gravado antes de você conferir. Os passos no alto mostram em qual etapa você está.');
+], 'Nada é gravado antes de você conferir. Os quatro passos no alto mostram em qual você está.');
 
-passo('Importação 2/3: confira as colunas', 'importacao-2', [
+passo('Importação 2/4: confira as colunas', 'importacao-2', [
   ['Os números', 'Linhas na origem, quantas vão entrar e quantas ficam de fora.'],
   ['Para onde vai cada coluna', 'Ajuste se estiver errado. A caixa "procurar…" ajuda a achar a coluna.'],
   ['A etiqueta', '"ligada" entra; "não entra" fica de fora; "como na última importação" foi lembrada.'],
   ['A faixa do pé', 'Resume o que vai acontecer e tem o botão de importar.'],
 ], 'Coluna que não interessa? Deixe em "— não trazer —".');
 
-passo('Importação 3/3: opções do lote e importar', 'importacao-3', [
-  ['Nome do lote', 'Aparece nos filtros, em "Origem da importação".'],
-  ['Dividir entre', 'Marque quem recebe: divide em partes iguais.'],
-  ['Status dos casos', 'Vale só para quem veio sem status na planilha.'],
+passo('Importação 3/4: opções do lote', 'importacao-3', [
+  ['Nome do lote', 'Aparece em "Origem da importação".'],
+  ['Não repetir o que já entrou', 'O que já está no Prisma é pulado.'],
+  ['Dividir entre', 'Quem recebe, em partes iguais.'],
+  ['Status dos casos', 'Para quem veio sem status.'],
+  ['Canal de origem', 'Obrigatório na RET.'],
   ['Mudar o status sozinho', 'Opcional: muda depois de X dias corridos.'],
-  ['Importar', 'Confirme no aviso que aparece. Pronto.'],
-], 'Ninguém marcado em "Dividir entre"? Fica o analista que veio na planilha. Leia a faixa do pé antes de importar.');
+], 'Ninguém marcado em "Dividir entre"? Fica o analista que veio na planilha.');
+
+passo('Importação 4/4: importar', 'importacao-4', [
+  ['A faixa do pé', 'Resume o que vai acontecer: quantos casos, a divisão e o status.'],
+  ['A confirmação', 'Diz quantos casos entram e em qual canal.'],
+  ['Importar', 'Grava os casos. Pronto.'],
+], 'O "Importar" só libera sem pendência: na RET, com o Canal de origem escolhido. Desfazer depois é apagar linha por linha.');
 
 passo('Produtividade RECC', 'produtividade', [
   ['Canal', 'Escolha o canal para ver os números.'],
   ['Período', 'Por data ou por mês, igual ao Trabalho.'],
   ['Exportar relatório', 'Baixa os casos num arquivo que abre no Excel.'],
   ['Os cartões', 'O que a equipe entregou: cadastrados, retidos, contatados, pendentes…'],
-], 'Para ver uma pessoa só, use o filtro "Analista".');
+], 'Para ver uma pessoa só, use o filtro "Analista". Na RET, clique no "Prêmio retido" para ver os casos que formam o valor.');
 
 passo('Produtividade: o controle de prazos', 'produtividade-prazos', [
   ['Os cartões do prazo', 'Quantos casos estão no prazo, vencendo, fora e encerrados.'],
@@ -335,13 +352,13 @@ passo('Configurações: as listas (Ajustes Gerais)', 'config-listas', [
   ['Escolha a lista', 'Área, motivo, produto, status da reunião…'],
   ['Novo item', 'Acrescenta uma opção à lista.'],
   ['Clique num item', 'Para renomear, desligar ou mudar a ordem.'],
-], 'Excluir um item já usado em casos mostra em quantos ele está. Os casos guardam o texto.');
+], 'Renomear ou excluir mexe só na lista: os casos já gravados continuam com o texto de antes.');
 
-passo('Configurações: os cartões (Painéis)', 'config-paineis', [
-  ['Painéis', 'Os cartões que aparecem no alto das telas.'],
-  ['Trabalho ou Produtividade', 'Duas listas: o que dá trabalho e o que foi entregue.'],
-  ['Cada cartão', 'Nome, o que conta, cor, ordem e "Mostrar".'],
-], 'Até 12 cartões por tela. Remover um cartão não apaga nenhum caso.');
+passo('Configurações: os cards (Painéis)', 'config-paineis', [
+  ['Painéis', 'Os cards que aparecem no alto das telas, e os gráficos.'],
+  ['As três abas', 'Os cards do Trabalho, os da Produtividade e os gráficos dela.'],
+  ['Cada card', 'Nome, o que conta, cor, ordem e "Mostrar".'],
+], 'Até 12 cards por tela. Remover um card não apaga nenhum caso.');
 
 passo('Configurações: os prazos (Sinalizadores)', 'config-sinalizadores', [
   ['Sinalizadores', 'Os prazos de cada canal.'],
@@ -356,8 +373,8 @@ pres.addSection({ title: 'Problemas comuns' }); secao = 'Problemas comuns';
   s.addText('Problemas comuns e o que fazer', { placeholder: 'titulo' });
   const casos = [
     ['Não vejo uma tela no menu', 'O seu nível de acesso não inclui essa tela. Fale com o administrador.'],
-    ['O botão de cadastrar está cinza', 'Falta um campo obrigatório (*). O aviso ao lado do botão diz qual.'],
-    ['O caso sumiu da fila', 'Confira o período e os filtros, ou procure em Buscar Caso.'],
+    ['O botão de cadastrar está cinza', 'Falta um campo obrigatório (*). O aviso perto do botão diz qual.'],
+    ['O caso sumiu da fila', 'Confira os filtros e a aba "Casos concluídos", ou procure em Buscar Caso.'],
     ['A tela diz "não está cadastrado"', 'O e-mail ainda não foi liberado. Peça ao administrador.'],
     ['Escolhi o status errado', 'Use "Alterar status" de novo e escolha o certo.'],
     ['A tela parece desatualizada', 'Clique no botão de atualizar, no alto da tela.'],

@@ -21,7 +21,7 @@ Desenvolvido por **Pelitero Labs**.
 | **Acesso pelo e-mail corporativo** | Só entra quem está cadastrado. Cada pessoa vê as telas, os canais e os casos do seu nível de acesso — e toda permissão é conferida de novo no servidor, não só escondida na tela |
 | **Configurável sem programador** | Formulários, listas, status, prazos, cartões, gráficos, nomes das telas, logo e cores se ajustam pela tela de Configurações |
 | **Pronto para volume** | Busca indexada, leitura por período, histórico automático dos casos antigos e cadastros de apoio em planilha separada — testado com cadastros de 151 mil linhas |
-| **Pronto para BI** | Uma linha por caso, identificadores como texto, dinheiro como número e abas de análise prontas para Power BI ou tabela dinâmica |
+| **Pronto para BI** | Uma linha por caso, identificadores como texto, dinheiro como número e abas de análise prontas para tabela dinâmica ou qualquer ferramenta de BI |
 
 ---
 
@@ -104,7 +104,7 @@ sistema inteiro a um clique.
 
 Cada versão só é entregue quando passa por:
 
-- **2108 testes** automatizados, que simulam a planilha e o Apps Script;
+- **2126 testes** automatizados, que simulam a planilha e o Apps Script;
 - **testes de ponta a ponta** num navegador de verdade;
 - uma **varredura que clica em tudo**, inclusive com dados malformados;
 - a **conferência de responsividade** em todas as telas e larguras de tela;

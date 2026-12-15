@@ -5277,16 +5277,94 @@ suja sem problema.
 
 ---
 
+## Etapa 105 — A auditoria: oito bugs, a função sem uso, os textos antigos e as telas sem comentários (versão 2.05)
+
+**Pedido do PO (15/12/2026):** "faça uma análise do Prisma e verifique se dá para indicar funções,
+apagar textos antigos, higienizar o sistema por completo. Faça caça de bugs, erros ou quaisquer
+problemas". Depois do relatório, aprovou os seis itens: "1 sim 2 sim 3 sim 4 sim 5 sim 6 sim".
+
+**A análise:**
+
+- **Análise estática** (ESLint) nas ~28 mil linhas do servidor, juntas como o Apps Script as carrega, e
+  nas ~14,7 mil das telas, juntas na ordem da página: nenhuma variável sem declaração, nenhuma função
+  interna sem uso, nenhuma chamada da tela para função que não existe (109 de 109).
+- **Permissões:** as 109 funções que as telas chamam conferidas uma a uma — todas checam quem pede
+  (direto ou na versão "sem relógio"). As públicas sem trava eram as quatro do acionador (item 6).
+- **Estilos:** nenhuma classe sobrando (as que pareciam são montadas pelo código, "tema-" + nome).
+- **Configuração:** nenhuma chave criada pela instalação sem leitura.
+- **A suíte no fuso de São Paulo** (ela roda no de Londres): 2108 de 2108 — e foi a conversão rodada no
+  fuso de lá que mostrou o item 2.
+- **As varreduras de navegador:** 133 cliques em tudo e a base suja, sem erro.
+
+**O que mudou (os seis itens aprovados):**
+
+1. **Os oito bugs** (achados 124 a 130 em `04-bugs-capturados.md`):
+   - a data com a hora junto ("15/12/2026 10:30:00") virava vazio — na importação, o caso entrava
+     sem data de recepção; agora vale pelo dia (`converterParaData_`);
+   - "2026-12-15" numa coluna de data e hora era gravado como 14/12 às 21h; agora é a hora daqui
+     (`converterParaDataEHora_`);
+   - "1,234.56" virava 1,23456; agora o separador que vem por último é o decimal
+     (`converterParaNumero_`);
+   - texto que começa com "=" virava fórmula nas abas ANALISE_* (agora com o apóstrofo,
+     `textoSemFormula_`) e na Agenda da Mesa (agora com o formato de texto puro antes de gravar,
+     `textosDaReuniaoComoTexto_`);
+   - `arquivarBaseAgendada` pela tela era o "Arquivar agora" sem a senha; agora as quatro rotinas do
+     acionador recusam quem chega pela tela (`exigirQueSejaOAcionador_`) — o acionador e o editor
+     passam (o app é "Executar como: você");
+   - os nomes com acento na primeira letra iam para o fim das listas (`compararNomes_`);
+   - a barra "Prêmio retido" somava casos que não estavam Retido; agora só os Retido
+     (`soOsRetidos_`), como o acumulado, a meta e o Chat.
+   - E um efeito da 2.03, achado no caminho (131): Configurações mostrava o nome de dentro como
+     "Cabeçalho na planilha"; agora mostra o escrito na planilha (`cabecalhoNaPlanilha`).
+2. **A função sem uso:** `usoDoItemDoCatalogo` e a auxiliar `quantosCasosUsam_` (a tela deixou de
+   pedir a conta na Etapa 85).
+3. **Os textos antigos das telas:** os oito avisos com "Power BI" reescritos; o "PGO" que o usuário lia
+   virou "Prisma" (telas e recados do servidor); o laudo do atualizarPGO é "ATUALIZAÇÃO DO PRISMA".
+4. **Os documentos:** o manual sem o "PGO" (agora Prisma) e sem o Power BI, com a nota velha do
+   "prêmio mensal retido" fora, com o aviso de prazo como ele é desde a 1.90 (a faixa e o "Ver os
+   casos") e com as seções novas; a arquitetura e o configurável sem o Power BI; a lista "O que ainda
+   está em aberto" atualizada; as fotos das telas regeradas. **O manual em apresentação** (`.pptx`)
+   estava na 1.81 (achado 132): revisto tela por tela, agora com 34 slides — o Trabalho sem período e
+   com as abas "Casos em aberto/concluídos", a faixa do prazo, o caso aberto com o resumo, as abas e o
+   "Salvar e abrir o próximo", o índice do Cadastrar, o "Pesquisar por", a Importação em 4 passos
+   (um slide novo para o Importar), os Painéis com três abas, a exclusão nos Ajustes Gerais sem a
+   contagem e o rodapé "Prisma - RECC". A versão no rodapé passou a sair de `RECC_VERSAO`.
+5. **As telas sem os comentários** (`semComentarios_`, no `incluir_`): sai só a linha que é inteira
+   comentário — o código não muda. 821 KB → 618 KB a cada abertura (25% a menos). Conferido palavra por
+   palavra (os 16 blocos de script idênticos, pelo analisador `acorn`) e pela prévia, que passa pelo
+   mesmo `doGet`.
+6. **O Prêmio retido abre os casos:** o nome dele na tabela (um botão) e a barra chamam
+   `detalharComponente` com `@PREMIO_RETIDO` — o mesmo período, alcance e filtros da barra, com a
+   coluna do valor no fim da fila.
+
+**Testes:** `testes-205.js` (novo), 20 — as datas e os números de fora (com a conversão no fuso de São
+Paulo), a fórmula nas análises e na Agenda, as quatro rotinas do acionador, a ordem dos nomes, o
+Prêmio retido (a barra, o detalhe, o canal sem prêmio, a tela), o que saiu e os textos, o nome na
+planilha em Configurações, e as telas sem comentários (a regra e as telas entregues). No navegador,
+mais 1 (o clique no Prêmio retido abre os casos, com a coluna do valor).
+**Quebras de propósito** (10): a data com hora sem leitura → 2 falham; o ISO pelo leitor padrão → 1;
+o número americano → 1; a fórmula passando → 2; a Agenda sem o formato → 1; o acionador sem trava → 2;
+a ordem do computador → 1; o prêmio retido de todos → 2; as telas com os comentários → 1; o detalhe
+sem a coluna do valor → 1.
+**Testes antigos ajustados:** os da função que saiu (testes-varredura, testes-configuracoes e a lista
+da prévia), os textos "já estão no Prisma", "ATUALIZAÇÃO DO PRISMA" e o recado da migração sem o Power
+BI.
+Suíte 2126/2126 — e 2126/2126 rodando no fuso de São Paulo; ponta a ponta 66/66; responsividade (96
+combinações), varredura de cliques em tudo (133) e com a base suja (82), sem erro.
+
+**Versão:** 2.05. O Excel marca com ◆ o que mudou desde a 2.04.
+
+---
+
 ## O que ainda está em aberto
 
 | Assunto | Situação |
 |---|---|
 | **Escopo `EQUIPE`** | Implementado como "mesmo canal que atende", única noção de equipe que a estrutura tem. Se a operação usa hierarquia de supervisão, vira uma coluna nova em `USUARIOS` e só `filtrarPeloAlcance_` muda |
 | **Logo da operação** | A chave `IDENTIDADE.LOGO_URL` aceita endereço `https` ou a imagem embutida em texto. Enquanto vazia, o nome faz as vezes da logo |
-| **Janela da fila e tema padrão** | Moram em `CONFIG` e ainda se ajustam só na planilha (a janela deixou de ser a abertura na Etapa 56 — hoje só vale para pedido sem período). São os próximos a ganhar tela. O **nome das telas** saiu desta lista: ganhou campo em Configurações › Identidade |
+| **Janela da fila e tema padrão** | Moram em `CONFIG` e ainda se ajustam só na planilha (a janela só vale para pedido sem período). São os próximos a ganhar tela |
 | **Apagar canal** | Criar um canal novo já passa por Configurações › Canais de trabalho (cria a aba; pede senha). Apagar não existe de propósito: o canal se desliga, e a aba com os casos fica |
-| **Trabalho: "não respondeu em 40 segundos"** | **Corrigido na Etapa 97** (23 → 7 idas à BASE_RET) e a paginação entregue. Falta só, na planilha do PO: colar a 1.97 e olhar a aba ERROS depois de um dia de uso, para ver o `resumoDoCanal` abaixo dos 10–15 s de antes. Ver `medicoes/estudo-erro-40s-do-trabalho.md` |
 | **Linhas puladas em ERROS e AUDITORIA** | Causa provável: a trava solta sem `SpreadsheetApp.flush()`. O PO preferiu **não** pôr o flush, para não pesar nas gravações (Etapa 99). As linhas em branco ficam; o diagnóstico continua contando ("linha(s) sem Id") |
-| **Mudança de status agendada** | O acionador `mudarStatusAgendados` não estava criado (371 casos agendados). O PO troca à mão o destino "Acompanhamento" por "Não trabalhado (fora do prazo)" e cria o acionador (Head, a cada hora). Conferir: o status não é final e está na aba 1 do Trabalho |
-| **Retenção no Google Chat** | **Feito na Etapa 95.** Falta só, na planilha do PO: a TI liberar os webhooks do Chat (se a opção não aparecer no espaço), guardar o endereço e informar a meta do mês em Configurações › Canais de trabalho |
+| **Mudança de status agendada** | Na RET e no VG (a Mesa deixou de ter na 2.03). Precisa do acionador `mudarStatusAgendados` (Head, a cada hora); o destino não pode ser status final e precisa estar na aba 1 do Trabalho |
+| **A dúvida do valor retido (14/12)** | Não se reproduziu pelo sistema. A provável causa (a barra somava casos fora do Retido) foi corrigida na 2.05, e a barra agora abre a lista dos casos: se voltar a acontecer, ela mostra qual caso está somando o quê |
 | **Volume** | 30 mil linhas hoje ocupam ~9% do teto de 10 milhões de células. Ver a seção 8 de [`01-arquitetura.md`](01-arquitetura.md) |

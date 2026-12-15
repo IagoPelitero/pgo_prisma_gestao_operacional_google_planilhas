@@ -1,7 +1,7 @@
 # O que é configurável, e o que ainda não é
 
 > **A pergunta que originou este arquivo:** *"As configurações permitem
-> configurar tudo que existe no PGO?"*
+> configurar tudo que existe no Prisma?"*
 >
 > A resposta honesta é **quase**. Esta página é a lista completa, sem
 > maquiagem: o que já se ajusta pela tela, o que só se ajusta na planilha, e o
@@ -31,7 +31,7 @@ abaixo com o motivo.
 | **Datas extras que não são dia útil (RET)** | Feriado da cidade, ponte: uma por linha, dd/mm/aaaa. Entram na conta do 3º dia útil, que decide em que mês o caso da RET conta (Etapa 98). Os feriados nacionais o Prisma calcula sozinho. Ficam na chave `RETENCAO.FERIADOS_EXTRAS` da CONFIG | Canais de trabalho › RET |
 | **Canais de trabalho** | **Criar um canal novo** (cria a aba na planilha; pede senha), nome, descrição, coluna da data, da hora, da situação, da finalização, da área responsável, colunas da fila e os grupos delas, ordem, ligar e desligar. As **colunas da fila se montam num editor visual**, por canal: grupos (renomear, subir, descer, criar, tirar), as linhas de cada grupo (acrescentar, subir, descer, tirar) e **"+ juntar…"**, que põe duas colunas numa linha só, com hífen — é assim que a RET mostra a proposta inteira. O **primeiro item de cada grupo é o destaque** | Canais de trabalho |
 | **Status de todos os casos do lote** | Na hora de importar, quem importa escolhe o status com que os casos sem status na planilha nascem: o padrão do canal, qualquer status dele ou "sem status". O que a planilha trouxe fica, e a importação não carimba | Importação, no passo de conferir |
-| **Repetição na importação** | Na hora de importar, quem importa escolhe como reconhecer o repetido: uma coluna, a **proposta no mês da importação** (canais com proposta em pedaços — hoje a RET, onde ela já vem marcada) ou trazer tudo. O laudo separa o que já está no PGO naquele mês do que se repete na própria planilha | Importação, no passo de conferir |
+| **Repetição na importação** | Na hora de importar, quem importa escolhe como reconhecer o repetido: uma coluna, a **proposta no mês da importação** (canais com proposta em pedaços — hoje a RET, onde ela já vem marcada) ou trazer tudo. O laudo separa o que já está no Prisma naquele mês do que se repete na própria planilha | Importação, no passo de conferir |
 | **A proposta que já está no Prisma (regra 2)** | Na RET, quando a proposta do arquivo já existe no Prisma em qualquer mês e status: **pular** ou **manter**, uma decisão para todas. O Importar espera a escolha | Importação, no passo de conferir |
 | **Propostas repetidas** | Ver as propostas repetidas da RET no mesmo mês ou em qualquer mês, e **excluir a mais recente** de cada grupo (com o aviso e a auditoria do Excluir) | Propostas repetidas · **ação `configurar`** |
 | **O de-para da importação** | Lembrado por canal: a próxima importação abre com o que a última gravou (fica na `CONFIG`, `IMPORTACAO.DEPARA.<Id do canal>`; apagar a chave esquece). O seletor tem busca e vem em ordem alfabética | Importação, no passo de conferir |
@@ -114,7 +114,7 @@ Isto não é omissão: cada um tem uma razão para ainda não existir.
 |---|---|
 | **Apagar um canal** | Por decisão, o canal se **desliga** em vez de apagar: a aba dele guarda casos, e apagá-la perderia todos. Campo, lista e item de lista já se excluem pela tela |
 | **Trocar o TIPO de uma coluna existente** | Mudar `texto` para `data` numa coluna com 30 mil linhas reinterpreta tudo o que já está gravado. Precisa de conversão e conferência, não de um seletor |
-| **Renomear o cabeçalho de uma coluna** | É o nome que amarra o dado ao Power BI. Renomear na planilha e reconciliar aqui é o caminho seguro; um botão que fizesse isso quebraria relatório em silêncio |
+| **Renomear o cabeçalho de uma coluna** | É o nome que amarra o dado à planilha. Renomear na planilha e reconciliar aqui é o caminho seguro; um botão que fizesse isso quebraria relatório em silêncio |
 | **A ordem das cores da paleta** | Os seis tons foram conferidos por régua — separação mínima sob daltonismo e em visão normal. Trocar um por gosto quebraria a garantia, então eles são do sistema, não da operação |
 
 ---

@@ -1,4 +1,4 @@
-# PGO — Manual completo
+# Prisma — Manual completo
 
 > Este é o manual técnico e de uso: a instalação passo a passo, cada tela,
 > cada regra e o porquê. A apresentação do produto está no
@@ -18,7 +18,7 @@ Desenvolvido por **Pelitero Labs**.
 
 ## O que é
 
-**PGO** é a plataforma, pensada para servir a diferentes operações de
+**Prisma** é a plataforma, pensada para servir a diferentes operações de
 atendimento. **RECC — Relacionamento Estratégico de Clientes e Corretores** é a
 operação montada sobre ela, em Porto Seguro.
 
@@ -108,7 +108,7 @@ São duas situações, e cada uma tem o seu caminho:
 
 2. **Confira o motor.** Em *Configurações do projeto*, deixe marcado **"Ativar
    o ambiente de execução do Chrome V8"**. Projeto novo já nasce assim; num
-   projeto antigo, no motor legado, o PGO não abre.
+   projeto antigo, no motor legado, o Prisma não abre.
 
 3. **Copie o código.** O projeto do Apps Script não tem pastas: as daqui são só
    organização do repositório. Escolha um dos três caminhos:
@@ -194,7 +194,7 @@ São duas situações, e cada uma tem o seu caminho:
 
    > **O e-mail de quem acessa só chega ao sistema quando a pessoa está na
    > mesma organização do Google Workspace que publicou.** É uma regra do
-   > Google, não do PGO. Publicado por uma conta pessoal (@gmail.com), só o
+   > Google, não do Prisma. Publicado por uma conta pessoal (@gmail.com), só o
    > dono é reconhecido: os outros veem a tela de acesso negado. Publique com
    > a conta da empresa.
 
@@ -208,7 +208,7 @@ São duas situações, e cada uma tem o seu caminho:
    > ficou para trás na cópia. `verificarEstruturaRECC` diz quais. Se nem o
    > editor ajudar, cole `Evolucao/conferir-projeto.gs` num arquivo novo e
    > execute **`oQueFaltaNoProjeto`**: ela não depende de nenhum outro arquivo
-   > do PGO. Depois, apague-a.
+   > do Prisma. Depois, apague-a.
 
 8. **Abra o sistema** pelo endereço da implantação, defina a senha de
    administrador em **Configurações › Identidade** e cadastre a equipe em
@@ -228,11 +228,6 @@ São duas situações, e cada uma tem o seu caminho:
      pronto para colar em Configurações;
    - **JÁ ESTAVA EM DIA** — o que ela conferiu e não precisou mexer.
 3. **Execute `diagnosticoRECC`** para conferir o resto.
-
-> **Nesta versão o `atualizarPGO` troca o nome de uma coluna**: na RET,
-> *prêmio mensal retido* passa a ser **prêmio mensal** (o dado continua lá).
-> Relatório que lê a planilha pelo nome da coluna — o Power BI — precisa do
-> nome novo.
 
 Até rodar o `atualizarPGO`, o sistema continua abrindo: o que é novo só
 aparece depois. O que cada versão mudou está em
@@ -269,6 +264,27 @@ de-para dele: `Valor_premio_retido`, `Data_reteve`, `Nome_segurado`, `Area_respo
 
 Até rodar o `atualizarPGO`, o Prisma funciona com os nomes antigos: a troca pode ser feita
 num horário calmo. Os dados das linhas não são tocados — só a linha 1.
+
+### A higienização da versão 2.05
+
+Uma auditoria do sistema inteiro (pedido do PO): a análise automática do código (nenhuma
+variável sem declaração, nenhuma chamada a função que não existe), as 109 funções que as telas
+chamam conferidas uma a uma (todas checam a permissão), e a suíte rodada também no fuso de São
+Paulo. O que mudou:
+
+- **Texto que começa com "=" não vira fórmula** nas abas ANALISE_* nem na Agenda da Mesa. Um
+  "=IMPORTXML(…)" digitado num caso poderia virar fórmula que manda dado da planilha para fora.
+  Nas bases isso nunca aconteceu (as colunas de texto já tinham o formato de texto puro).
+- **As rotinas do acionador não se chamam pela tela**: `arquivarBaseAgendada` (que era o
+  "Arquivar agora" sem a senha), `arquivarAuditoriaAgendada`, `mudarStatusAgendados` e
+  `atualizarAnalisesAgendadas`. O acionador e o editor continuam rodando-as.
+- **As listas de nomes em ordem alfabética de verdade**: "Ângela" antes de "Bruno" (antes, o
+  nome com acento na primeira letra ia para o fim).
+- **As telas vão para o navegador sem os comentários do código**: 25% a menos a cada abertura
+  (821 KB → 618 KB). O código continua comentado — sai só o que o navegador nunca usou.
+- **Configurações › Cadastrar Caso** mostra, em "Cabeçalho na planilha", o nome escrito na
+  planilha (`Nome_segurado`), e diz o nome de dentro.
+- Saíram os textos de "Power BI" (não é usado) e o "PGO" que o usuário lia: agora é **Prisma**.
 
 ### As ferramentas do editor
 
@@ -711,9 +727,10 @@ status de Retido para outro esvazia o Status proposta e o carimbo.
 **O aviso dos casos perto de vencer.** Pedido do PO: *"todo canal que tiver com
 a SLA próxima deve ter um pop-up sinalizando qual caso está próximo de
 vencer"*. Ao entrar num canal do Trabalho, se algum caso estiver no **amarelo**
-do sinalizador, abre um aviso com a lista: o caso, o status, quanto falta e um
-botão **Trabalhar no caso** em cada um. Sai **uma vez por canal** enquanto a
-página estiver aberta — não a cada filtro nem depois de cada gravação. **Olha
+do sinalizador, uma **faixa** no alto da tela diz quantos são, e **Ver os casos**
+abre a lista: o caso, o status, quanto falta e um botão **Trabalhar no caso** em
+cada um. Desde a versão 1.90 (Etapa 90, decisão do PO) a janela não abre mais
+sozinha: a faixa fica enquanto houver caso no amarelo. **Olha
 todos os casos abertos da planilha, de qualquer data** (Etapa 70, pedido do PO):
 antes ele só via o período da tela, e no começo do mês os casos do mês anterior
 que continuavam abertos sumiam dele. Lê a coluna do status inteira e só as linhas
@@ -870,7 +887,7 @@ não preencher.
 de CPF até 11 dígitos e vira de CNPJ no 12º, e dá para **colar do jeito que
 vier** — com pontos, barra, traço, até com "CNPJ:" na frente. A formatação é
 só da tela: a planilha recebe **só os números** (`12345678000190`), na mesma
-coluna "Documento (CPF)" de sempre — nome de coluna é contrato com o Power BI.
+coluna de sempre (na planilha, `CPF_CNPJ` desde a 2.03) — nome de coluna é contrato com quem lê a planilha.
 O servidor aceita 11 ou 14 dígitos e diz os dois no recado quando vem outro
 tamanho. Na RET o CPF continua só CPF.
 
@@ -892,8 +909,8 @@ exatamente o que foi colado — letra, dígito, caixa e pontuação. Só número
 tipo ou a máscara escolhidos para o campo em Cadastrar Caso. Só o espaço
 das pontas sai, e por um motivo concreto: quem copia de outra planilha traz
 `" RET00J "` sem ver, o selo acha a corretora assim mesmo (ele compara
-normalizado), e o estrago só aparece depois no Power BI, onde o join é pelo
-texto cru.
+normalizado), e o estrago só aparece depois, no relatório ou na fórmula que cruza
+pelo texto cru.
 
 ### A proposta repetida no mês
 
@@ -920,7 +937,7 @@ em que ele bateu — a mesma regra da busca, para não pesar numa base grande.
 
 A proposta vem com **um hífen** (`7-0000000` ou `58-0000000`) e a apólice com
 **dois** (`12-1391-0000000`). Digita-se inteira, numa caixa só, e a planilha
-recebe em **colunas separadas** — é o que o Power BI precisa. A nova proposta
+recebe em **colunas separadas** — é o que os relatórios precisam. A nova proposta
 segue a regra da proposta.
 
 Abrir o caso de novo faz o caminho de volta: as colunas se juntam e o campo
@@ -1256,7 +1273,12 @@ estavam):
 2. **O gráfico dos prêmios**, logo depois dos cartões: três barras — **prêmio
    anual** (`valor do prêmio`), **prêmio mensal** (`prêmio mensal`) e **prêmio
    retido** —, com a soma de cada um e de quantos casos ela vem. Não há "total":
-   anual mais mensal mais retido não é uma conta que exista.
+   anual mais mensal mais retido não é uma conta que exista. **Desde a 2.05, o
+   prêmio retido soma só os casos que estão Retido** — como o retido acumulado, a
+   meta e o aviso no Chat (um valor que veio pela importação ou foi digitado direto
+   na planilha num caso de outro status somava aqui e em nenhum outro lugar). E o
+   **nome "Prêmio retido" (ou a barra) abre a lista dos casos** que formam o valor,
+   com a coluna do valor no fim — o jeito de conferir qual caso está somando o quê.
 3. O resto da tela, como era — menos o gráfico **"Valor por situação"** (Retido,
    Não retido, Sem sucesso de contato…), que saiu a pedido do PO: "já virá abaixo
    dos cards". Canal sem os prêmios continua com ele.
@@ -1373,7 +1395,7 @@ ramo só conta no Total.
 importe — o mesmo caminho dos casos. Até a Etapa 38 o PO apontava a planilha do
 chat em Configurações › Estrutura e o sistema a lia a cada abertura; palavra dele:
 "ficou confuso e não consegui fazer a junção". Agora os atendimentos **entram** no
-PGO, na aba `ATENDIMENTOS_CHAT`, e a Produtividade lê de lá.
+Prisma, na aba `ATENDIMENTOS_CHAT`, e a Produtividade lê de lá.
 
 - **O de-para** é o da importação: o sistema sugere qual coluna da origem é cada
   coisa pelo nome do cabeçalho ("Atendente" vira **Analista**), e a pessoa
@@ -1522,10 +1544,10 @@ status.
 **Na RET não existe mais "Concluído"**, e os nomes são os do PO: Não reteve →
 **Não retido**, Reteve → **Retido**, Sem sucesso → **Sem sucesso de contato**,
 mais **Cancelado** e **Pago**. Na Mesa, Concluído na célula → **Concluído na
-mesa**, mais **Sem retorno**. Quem já tem o PGO em uso recebe tudo isso
+mesa**, mais **Sem retorno**. Quem já tem o Prisma em uso recebe tudo isso
 rodando `atualizarPGO()` — ver a seção de instalação. As colunas de carimbo
-"Data reteve" e "Data não reteve" **mantêm o nome**: coluna da base é contrato
-com o Power BI.
+"Data reteve" e "Data não reteve" **mantêm o nome** dentro do Prisma (na planilha,
+desde a 2.03, `Data_reteve` e `Data_nao_reteve`): coluna da base é contrato com quem lê a planilha.
 
 ### O calendário saiu
 
@@ -1594,7 +1616,7 @@ Duas regras do PO mandam no selo, e as duas são de negócio:
 Toda semana chega uma base para trabalhar: os inadimplentes do Vida Individual,
 os do Vida em Grupo, a lista de corretoras que a Mesa vai tratar com ação
 diferenciada. Cem casos, trezentos casos. A Importação traz essa base para
-dentro do PGO **numa gravação só**, já dividida entre os analistas.
+dentro do Prisma **numa gravação só**, já dividida entre os analistas.
 
 ![A Importação](imagens/tela-importacao.png)
 
@@ -1604,7 +1626,7 @@ tela existir**:
 
 1. **De onde vêm.** Colar o conteúdo da outra planilha, ou dar o link dela.
    Colar funciona sempre; o link é melhor para quem repete toda semana, e exige
-   que a conta que roda o PGO tenha acesso àquela planilha. **Desde a 2.00 vale
+   que a conta que roda o Prisma tenha acesso àquela planilha. **Desde a 2.00 vale
    colar o link inteiro**, como ele aparece no navegador (o Id sozinho continua
    valendo). Com o **Nome da aba em branco, vale a aba que o link aponta** (o
    `#gid=` do fim do link — a aba que estava aberta quando ele foi copiado); sem
@@ -1638,6 +1660,17 @@ numa base que já está sendo trabalhada.
 | O caso precisa nascer trabalhável | Entra com o status padrão do canal: "Não trabalhado", na RET; "Aguardando", no VG. Na **Mesa Diamante entra sem status** — pedido do PO: *"casos de importação da Mesa não têm status e só devem contar quando for alterado para Em andamento"*. O "Em andamento" carimba a data de onde contam as 48 horas, e a importação não inventa essa data: ela nasce quando alguém põe o caso em Em andamento. A tela da Importação avisa. **Desde a Etapa 39 a pessoa escolhe**, no passo da conferência, o **status de todos os casos do lote** — qualquer status do canal, ou "sem status" (pedido do PO: *"Escolher importação deve permitir que eu delegue o status de origem para todos os casos"*). Vale para os casos que vieram **sem** status na planilha (o que a planilha trouxe fica), e **não carimba**: nenhuma data de status nasce na importação |
 | De onde veio cada caso | Grava o **nome do lote** e a **data**, que é o que faz o gráfico existir |
 
+### As datas e os números que chegam da planilha de origem
+
+Cada planilha escreve data e número de um jeito (versão 2.05):
+
+- **Data com a hora junto** ("15/12/2026 10:30:00"), numa coluna só de data, vale pelo
+  dia. Antes o caso entrava **sem a data** — e saía dos períodos, sem aviso.
+- **Data no formato "2026-12-15"** (o de banco de dados), numa coluna de data e hora,
+  é o dia 15 à meia-noite daqui. Antes era gravada como 14/12 às 21h.
+- **Número no padrão americano** ("1,234.56", de planilha configurada em inglês) é
+  1.234,56. O brasileiro ("1.234,56", "R$ 1.234,56", "1234,56") continua igual.
+
 ### A mesma proposta não vai para a divisão duas vezes
 
 Na RET aconteceu: a mesma proposta foi incluída duas vezes, para pessoas
@@ -1652,10 +1685,10 @@ marcada em "Não repetir o que já entrou":
   `7-0000123` e `8-0000123` são propostas diferentes.
 - **O mês é o da importação** (Etapa 45, pedido do PO: "ao invés de 30 dias
   vamos limitar apenas no mês vigente da importação"). Importando em outubro,
-  toda proposta do arquivo é conferida contra os casos de **outubro** no PGO —
+  toda proposta do arquivo é conferida contra os casos de **outubro** no Prisma —
   pela data de recepção do protocolo; o caso sem ela, pela data em que entrou —
   e contra as outras linhas do próprio arquivo.
-- **O laudo diz o porquê, separado**: quantas "**já estão no PGO em outubro de
+- **O laudo diz o porquê, separado**: quantas "**já estão no Prisma em outubro de
   2026**" e quantas "**se repetem na própria planilha** (entra só a primeira)",
   com as propostas de cada motivo (até 50 de cada). O número que ele promete é o
   que a gravação faz; quando nada entraria, o recado separa os dois motivos.
@@ -1770,8 +1803,8 @@ sem valor não conta. O resultado da importação repete os números do que entr
 ### O de-para lembrado, e a busca no seletor
 
 Relato do PO: "estou tendo dificuldade de localizar determinados nomes para fazer
-a importação, e quando altero o nome da coluna o PGO deixa de ler a coluna". A
-causa era renomear a coluna **da base** para o nome casar — e o PGO acha cada
+a importação, e quando altero o nome da coluna o Prisma deixa de ler a coluna". A
+causa era renomear a coluna **da base** para o nome casar — e o Prisma acha cada
 coluna **pelo nome do cabeçalho**: renomeada, ela some para o sistema.
 
 > **Não renomeie coluna da base.** Escolha o destino no seletor do de-para, ou mude
@@ -1835,7 +1868,7 @@ e Coordenação importam; a Operação não.
 Há uma distinção que a tela faz e que vale entender, porque ela decide um número
 importante.
 
-O PGO **nunca sugere sozinho** que uma coluna da origem escreva num **carimbo de
+O Prisma **nunca sugere sozinho** que uma coluna da origem escreva num **carimbo de
 status** — "Data do 1º contato", "Data reteve". Uma coluna da planilha antiga
 com esse nome casando automaticamente escreveria no controle de produtividade
 sem ninguém decidir isso.
@@ -1894,7 +1927,7 @@ sexto fecha no dia 15. Contar pela metade daria 18 a quem tem 17 e meio — e 18
 As três cores da vigência são pedido do PO. A margem continua só com o
 vermelho: ele não pediu as outras duas para ela.
 
-**Só nas telas do PGO**, nunca na planilha — decisão do PO. Formatação
+**Só nas telas do Prisma**, nunca na planilha — decisão do PO. Formatação
 condicional na célula ficaria para trás no dia em que alguém arrastasse uma
 linha, e o alerta sumiria sem avisar.
 
@@ -2070,7 +2103,7 @@ publica o sistema precisa poder **editar** a planilha de cadastros.
 ## Duas bases: a operacional e a de cadastros
 
 Corretoras, SUSEPs bloqueadas e as duas listas de analista — Central e
-Cobrança Ativa — podem morar em **outra planilha**. O PGO lê dela na hora, sem
+Cobrança Ativa — podem morar em **outra planilha**. O Prisma lê dela na hora, sem
 copiar nada: o que mudar lá vale aqui na leitura seguinte.
 
 **A escolha é por lista** (Etapa 55): em Configurações › Estrutura, marca-se quais
@@ -2088,9 +2121,9 @@ Duas razões, e as duas importam:
 - **Dono.** Esses cadastros são mantidos por outras áreas. Manter a mesma lista
   em dois lugares é garantir que um dia elas divirjam.
 
-**O PGO escreve lá só quando a aba está pronta para isso.** A planilha de
+**O Prisma escreve lá só quando a aba está pronta para isso.** A planilha de
 cadastros é a fonte de verdade. Com as colunas `Id` e `_Visivel` na aba de lá, o
-PGO cadastra, edita e exclui nela — o botão de conferir diz se estão. Sem elas, a
+Prisma cadastra, edita e exclui nela — o botão de conferir diz se estão. Sem elas, a
 lista abre **só para leitura**, e as portas de escrita recusam com uma frase que
 diz onde editar e o que falta.
 
@@ -2181,8 +2214,7 @@ Cada ação carrega a guarda que o estrago dela pede:
 | **Estrutura** | **+ senha de administrador** | criar coluna na planilha |
 
 E as três coisas que o sistema **recusa fazer**, por mais permissão que se
-tenha: trocar o cabeçalho de um campo (é o nome da coluna, e o Power BI aponta
-para ele) e tirar Configurações do último nível que ainda a tem — ninguém se
+tenha: trocar o cabeçalho de um campo (é o nome da coluna na planilha) e tirar Configurações do último nível que ainda a tem — ninguém se
 tranca do lado de fora. (Renomear um item gravado em casos era recusado até a
 Etapa 85; agora renomeia só a lista.)
 
@@ -2368,7 +2400,7 @@ prejuízo — a lista completa, com sintoma e causa, está em
 |---|---|
 | A coluna é encontrada pelo **nome do cabeçalho**, nunca pela posição | Reordenar coluna na planilha não pode quebrar o sistema |
 | **Identificador é texto**, formatado na linha antes da gravação | O Planilhas converte `00000010` em `10` e `000000E1` em `0` |
-| **Dinheiro é número** com formato de moeda | O `R$` é formato da célula, não conteúdo. O Power BI soma direto |
+| **Dinheiro é número** com formato de moeda | O `R$` é formato da célula, não conteúdo. A planilha e os relatórios somam direto |
 | Campo de valor **só aceita dígito**, e cresce da direita | `R$ 000.000.000,00`, com duas casas na célula. Um "aprox. 1200" digitado chega ao servidor, não vira número, e a célula fica vazia — o caso é gravado com o valor faltando, sem ninguém notar |
 | **Máscara é aparência**: a planilha recebe só dígitos | Cruzamento com outros sistemas sem tratamento |
 | Um caso = **uma linha**, sempre | Campo novo vira coluna nova, não linha em tabela de valores |
@@ -2410,4 +2442,4 @@ mostram a tela de hoje.
 
 ---
 
-<sub>Pelitero Labs · PGO — Prisma Gestão Operacional</sub>
+<sub>Pelitero Labs · Prisma - RECC</sub>

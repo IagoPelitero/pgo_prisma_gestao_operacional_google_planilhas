@@ -2446,11 +2446,102 @@ volta ao serviço. A Produtividade foi para 2 idas (a medição). O teste confer
 viradas de dia contra o relógio de São Paulo, e a resposta da Produtividade com e sem o atalho, campo
 a campo.
 
+### 124 · A data com hora, na importação, fazia o caso entrar sem data
+
+**Sintoma.** Achado na auditoria da Etapa 105. Uma planilha de origem que mostra a recepção com a
+hora ("15/12/2026 10:30:00") importava o caso **sem** data de recepção — e ele saía dos períodos e da
+competência, sem aviso.
+
+**Causa.** `converterParaData_` só aceitava "dd/MM/aaaa" sozinho; com a hora junto, devolvia vazio. E
+a importação, vendo um texto na célula, não punha a data de hoje no lugar.
+
+**Defesa.** A data com a hora vale pelo dia; a que não existe continua recusada. O teste importa a
+recepção escrita com hora.
+
+### 125 · "2026-12-15" numa coluna de data e hora era gravado um dia antes
+
+**Sintoma.** Auditoria da Etapa 105, rodando a conversão no fuso de São Paulo: "2026-12-15" virava
+14/12 às 21h.
+
+**Causa.** O `new Date("2026-12-15")` lê o texto como meia-noite de Londres. A suíte roda no fuso da
+máquina (Londres), e lá o erro some.
+
+**Defesa.** O formato "aaaa-mm-dd" (com ou sem hora, sem fuso escrito) é lido como a hora daqui; com o
+fuso escrito ("…Z"), vale o instante. O teste roda a conversão no fuso de São Paulo.
+
+### 126 · O número no padrão americano ficava mil vezes menor
+
+**Sintoma.** "1,234.56", de planilha configurada em inglês, virava 1,23456.
+
+**Causa.** Toda vírgula era lida como a decimal brasileira.
+
+**Defesa.** Com os dois separadores, o que vem por último é o decimal. O brasileiro segue igual.
+
+### 127 · Texto que começa com "=" virava fórmula nas análises e na Agenda
+
+**Sintoma.** Auditoria da Etapa 105. As bases gravam texto no formato de texto puro, e lá um
+"=IMPORTXML(…)" fica texto. As abas ANALISE_* e a Agenda da Mesa gravavam o texto direto, e ele virava
+fórmula — que pode mandar dado da planilha para fora.
+
+**Defesa.** Nas análises, o texto que começa com =, +, - ou @ ganha o apóstrofo (o Sheets guarda como
+texto e não mostra o apóstrofo). Na Agenda, as colunas de texto da reunião ganham o formato de texto
+puro antes de gravar, como nas bases.
+
+### 128 · O arquivamento da base podia ser disparado pela tela, sem a senha
+
+**Sintoma.** Auditoria da Etapa 105. `arquivarBaseAgendada` é pública (o acionador precisa chamá-la) e
+não tinha trava: pelo navegador, qualquer usuário fazia o "Arquivar agora" sem a senha.
+
+**Defesa.** As quatro rotinas do acionador recusam quem chega pela tela (o e-mail de quem chama é
+diferente do dono; o app é "Executar como: você"). O acionador e o editor passam.
+
+### 129 · Nome com acento na primeira letra ia para o fim da lista
+
+**Sintoma.** "Ângela" e "Érica" depois de "Zuleica", nas listas de usuários, de analistas e de
+segmentos.
+
+**Causa.** O `sort()` sem comparação ordena pelo código da letra, e o do "Â" vem depois do "Z".
+
+**Defesa.** `compararNomes_`: sem olhar acento nem maiúscula.
+
+### 130 · O Prêmio retido somava casos que não estavam Retido
+
+**Sintoma.** A barra "Prêmio retido" da Produtividade não batia com o retido acumulado, a meta e o
+aviso no Chat (que contam só os Retido). Provável explicação da dúvida do PO em 14/12 ("reduzi o valor
+e o gráfico continua no valor antigo").
+
+**Causa.** A barra somava a coluna em todos os casos do período. Pelo sistema, sair do Retido apaga o
+valor; mas o valor que veio pela importação, ou foi digitado direto na planilha, num caso de outro
+status, somava na barra.
+
+**Defesa.** A barra conta só os Retido, e o nome dela abre a lista dos casos que formam o valor.
+
+### 131 · Configurações mostrava o nome de dentro como "Cabeçalho na planilha"
+
+**Sintoma.** Depois da 2.03, o campo dizia "nome do cliente", e a planilha, `Nome_segurado`.
+
+**Causa.** A 2.03 separou o nome da planilha do nome de dentro, e esta tela continuou mostrando o de
+dentro.
+
+**Defesa.** A lista de campos traz o nome escrito na linha 1 (`cabecalhoNaPlanilha`).
+
+### 132 · O manual em apresentação parado na 1.81
+
+**Sintoma.** O `.pptx` dizia "versão 1.81" vinte e quatro versões depois, e ensinava telas que não
+existem mais: o período no Trabalho, o aviso de prazo que abria sozinho, a exclusão nos Ajustes
+Gerais que "mostra em quantos casos ele está", a Importação em 3 passos.
+
+**Causa.** A versão era digitada no gerador, e ninguém regerava o manual quando as telas mudavam. As
+capturas também não reclamavam: um alvo que sumiu vira só um "sem alvo" no meio do log.
+
+**Defesa.** A versão sai de `RECC_VERSAO`; os slides foram revistos tela por tela contra a prévia
+(Etapa 105). É o achado 33 de novo: o que repete o código não se digita, se gera.
+
 ---
 
 ## O que esta lista ensina
 
-**São noventa e nove achados, e a maioria era silenciosa.** Não davam erro, não
+**São cento e trinta e dois achados, e a maioria era silenciosa.** Não davam erro, não
 travavam, não apareciam no log. Gravavam dado errado — ou desenhavam a tela
 errada — e seguiam em frente.
 
@@ -2719,3 +2810,9 @@ Daí as duas práticas que o projeto não abre mão:
 69. **A quebra de propósito testa o teste.** No item 119 o teste do celular passou sem a correção,
     e só a quebra mostrou isso. Teste que não falha quando devia é pior que nenhum: dá
     confiança falsa.
+72. **A suíte roda num fuso, a operação em outro.** No item 125 o erro só existia em São Paulo. Data
+    se testa também no fuso de quem usa.
+73. **Função pública é porta aberta.** No item 128 a rotina do acionador fazia, pela tela, o que o
+    botão só fazia com senha. Toda função sem "_" no fim responde a qualquer um que tenha o app.
+74. **Dois números que deviam ser iguais, com regras diferentes, viram uma dúvida do usuário.** No
+    item 130 a barra e o acumulado contavam casos diferentes. A mesma medida, a mesma regra.
