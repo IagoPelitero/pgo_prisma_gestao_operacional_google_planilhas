@@ -5252,6 +5252,31 @@ suja sem problema.
 
 ---
 
+## Etapa 104 — As listas de analistas no campo seletor (versão 2.04)
+
+**Pedido do PO (15/12/2026):** "liga as abas de analista central e analistas cobranças ao catálogo
+que deve ser escolhido quando o campo for do tipo seletor".
+
+**O que havia:** o Prisma já sabia ler as duas listas como opções de um seletor (`listaDe:
+analistasCentral` / `analistasCobranca`, com as pessoas de `_Ativo` SIM ou em branco, em ordem), mas
+Configurações › Cadastrar Caso só oferecia `usuarios` e `corretoras` em "Lista de um cadastro".
+
+**O que mudou:** `RECC_CADASTROS_PARA_SELETOR` (Config.gs) — os quatro cadastros, com nome: Usuários do
+sistema, Corretoras, Analistas da Central (aba ANALISTAS_CENTRAL) e Analistas da cobrança ativa (aba
+ANALISTAS_COBRANCA). A tela (`caixaDoCadastro`) mostra o nome, acha o escolhido sem olhar maiúsculas
+(o que estava gravado como "analistascentral" aparece) e diz que o cadastro vale no lugar da "Lista de
+opções".
+
+**Testes:** `testes-204.js` (novo), 6 — as opções da tela, o seletor ligado à Central (só os ativos, em
+ordem), o da cobrança e o desligar, o cadastro valendo no lugar da lista, a caixa da tela e a versão.
+**Quebras de propósito** (2): a lista sem a Central → 1 falha; a caixa comparando com maiúsculas → 1.
+Suíte 2108/2108; ponta a ponta 65/65; responsividade (96 combinações) e varredura de cliques com a base
+suja sem problema.
+
+**Versão:** 2.04. O Excel marca com ◆ o que mudou desde a 2.03.
+
+---
+
 ## O que ainda está em aberto
 
 | Assunto | Situação |
