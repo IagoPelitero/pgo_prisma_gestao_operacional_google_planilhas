@@ -176,7 +176,7 @@ function rodarTestesDaDescricaoEDoInicioDoPrazo() {
     const t = planilhaComONomeAntigo();
     const recado = t.chamar('atualizarPGO()');
     contem(recado, 'agora se chama "prêmio mensal" (o dado dentro dela não mudou)');
-    contem(recado, 'Power BI');
+    contem(recado, 'Relatório ou fórmula que lê a planilha pelo nome da coluna');   // sem o Power BI desde a 2.05
 
     const cabecalhos = t.chamar('estruturaDaAba_')('BASE_RET').cabecalhos;
     verdadeiro(cabecalhos.indexOf('prêmio mensal') >= 0 && cabecalhos.indexOf('prêmio mensal retido') < 0);

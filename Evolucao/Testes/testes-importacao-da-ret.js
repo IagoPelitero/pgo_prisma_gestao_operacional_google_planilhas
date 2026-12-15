@@ -163,7 +163,7 @@ function rodarTestesDaImportacaoDaRet() {
     t.importar([['7', '5700001', dataDeHoje, 'Já entrou', '', '']], { origem: 'Primeiro' });
     let recado = '';
     try { t.importar([['7', '5700001', dataDeHoje, 'De novo', '', '']]); } catch (e) { recado = e.message; }
-    contem(recado, '1 já estão no PGO em');
+    contem(recado, '1 já estão no Prisma em');
     contem(recado, '0 repetidas na própria planilha');
   });
 
@@ -179,7 +179,7 @@ function rodarTestesDaImportacaoDaRet() {
   teste('a tela escreve o porquê, com as propostas e o mês', () => {
     const tela = lerTela('Importacao.html');
     contem(tela, 'function porQueRepetem(motivos, verbo)');
-    contem(tela, 'já estão no PGO');
+    contem(tela, 'já estão no Prisma');
     contem(tela, 'se repetem na própria planilha');
   });
 

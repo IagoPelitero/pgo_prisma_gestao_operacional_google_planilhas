@@ -84,8 +84,8 @@ function rodarTestesDa204() {
       'a resposta antiga, só com a chave, ainda desenha');
   });
 
-  teste('a versão é a 2.04 (a próxima etapa troca este número)', () => {
-    igual(carregar('primeiro.adm@exemplo.com').chamar('RECC_VERSAO').numero, '2.04');
+  teste('a versão é a 2.04 ou mais nova', () => {
+    verdadeiro(Number(carregar('primeiro.adm@exemplo.com').chamar('RECC_VERSAO').numero) >= 2.04);
   });
 }
 

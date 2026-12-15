@@ -3256,10 +3256,29 @@ function somaDaColuna_(casos, coluna) {
   }, 0);
 }
 
+/**
+ * Os casos que ESTÃO Retido (Etapa 105). Sem o status Retido no canal, ou sem a
+ * coluna do status, todos — como era antes.
+ */
+function soOsRetidos_(casos, canal) {
+  var retido = canal && canal.colunaDoStatus ? situacoesPorChave_(canal)[normalizarParaComparar_('Retido')] : null;
+  if (!retido) return casos;
+  return casos.filter(function (caso) {
+    return normalizarParaComparar_(caso[canal.colunaDoStatus]) === retido.chave;
+  });
+}
+
 /** "Prêmios: anual, mensal e retido" — três barras, a soma de cada coluna nos casos da tela. */
-function graficoDosPremios_(casos, colunas) {
-  var pontos = [['anual', 'Prêmio anual', colunas.anual], ['mensal', 'Prêmio mensal', colunas.mensal],
-    ['retido', 'Prêmio retido', colunas.retido]].map(function (par) {
+function graficoDosPremios_(casos, colunas, canal) {
+  // O PRÊMIO RETIDO conta só os casos que ESTÃO Retido (Etapa 105, achado da
+  // auditoria) — como o retido acumulado, a meta do mês e o aviso no Chat. Um
+  // valor que veio pela importação ou foi digitado direto na planilha num caso
+  // de outro status somava aqui e em nenhum outro lugar. O anual e o mensal
+  // continuam de todos os casos.
+  var dosRetidos = soOsRetidos_(casos, canal);
+  var pontos = [['anual', 'Prêmio anual', colunas.anual, casos], ['mensal', 'Prêmio mensal', colunas.mensal, casos],
+    ['retido', 'Prêmio retido', colunas.retido, dosRetidos]].map(function (par) {
+    var casos = par[3];
     var comValor = casos.filter(function (caso) {
       var numero = converterParaNumero_(caso[par[2]]);
       return numero !== '' && numero !== null && !isNaN(numero) && Number(numero) !== 0;
@@ -3661,7 +3680,7 @@ function produtividadeDaEquipeSemRelogio_(idDoCanal, filtros, periodoPedido) {
       colunas de prêmio), e não da lista que Configurações edita. `null` no
       canal que não tem as colunas de prêmio.
     */
-    premios: colunasDosPremios ? graficoDosPremios_(casos, colunasDosPremios) : null,
+    premios: colunasDosPremios ? graficoDosPremios_(casos, colunasDosPremios, canal) : null,
     // Etapa 77: o valor retido acumulado dia a dia, nos três últimos meses.
     retidoAcumulado: retidoAcumuladoNosTresMeses_(canal, quem, disponiveis, filtros),
     porAnalista: colunasDosPremios ? quadroPorAnalista_(casos, canal, colunasDosPremios) : null,
@@ -4145,6 +4164,10 @@ function detalharComponenteSemRelogio_(idDoCanal, idDoComponente, chaveDoPonto, 
   periodoPedido, quantos) {
   var quem = exigirTela_('produtividade');
   var canal = canalQueEuPossoVer_(idDoCanal, quem);
+  // A barra "Prêmio retido" também detalha (Etapa 105, pedido do PO).
+  if (String(idDoComponente) === RECC_DETALHE_DO_PREMIO_RETIDO) {
+    return detalheDoPremioRetido_(canal, quem, filtros, periodoPedido, quantos);
+  }
 
   var componente = null;
   componentesDoCanal_(canal).forEach(function (um) {
@@ -4155,19 +4178,8 @@ function detalharComponenteSemRelogio_(idDoCanal, idDoComponente, chaveDoPonto, 
     throw new Error('Este gráfico não existe mais. Recarregue a tela.');
   }
 
-  var periodo = resolverPeriodo_(periodoPedido);
-  // Na RET, a mesma competência do painel (Etapa 98).
   var canalDoPeriodo = canalComCompetencia_(canal);
-  var recentes = registrosDosPeriodos_(canalDoPeriodo, [{ de: periodo.de, ate: periodo.ate,
-    guardarSemData: guardaOsSemData_(periodo) }]).registros;
-  // O MESMO período e o MESMO alcance do painel. Sem isto, clicar numa barra
-  // abriria uma lista de tamanho diferente do número que a barra mostrava — e
-  // a pessoa concluiria, com razão, que um dos dois está errado.
-  var meus = alcanceDaProdutividade_(
-    entreDuasDatas_(recentes, canalDoPeriodo, periodo.de, periodo.ate,
-      guardaOsSemData_(periodo)),
-    canal, quem);
-  var casos = aplicarFiltros_(meus, filtrosDoCanal_(canal, quem), filtros || {});
+  var casos = casosDoDetalhe_(canal, quem, filtros, periodoPedido);
 
   var estrutura = estruturaDaAba_(canal.aba);
   var posicao = posicaoDaColuna_(estrutura, componente.dimensao);
@@ -4197,6 +4209,58 @@ function detalharComponenteSemRelogio_(idDoCanal, idDoComponente, chaveDoPonto, 
     total: escolhidos.length,
     // "Trabalhar no caso" abre a EDIÇÃO; quem não pode editar não ganha o
     // botão, em vez de ganhar um botão que a chamada recusa.
+    podeEditar: podeFazer_(quem.permissoes, RECC_ACOES.EDITAR)
+  };
+}
+
+/**
+ * Os casos do painel, para um detalhe: o MESMO período (na RET, a mesma
+ * competência — Etapa 98), o MESMO alcance e os MESMOS filtros. Sem isto,
+ * clicar numa barra abriria uma lista de tamanho diferente do número que a
+ * barra mostrava — e a pessoa concluiria, com razão, que um dos dois está errado.
+ */
+function casosDoDetalhe_(canal, quem, filtros, periodoPedido) {
+  var periodo = resolverPeriodo_(periodoPedido);
+  var canalDoPeriodo = canalComCompetencia_(canal);
+  var recentes = registrosDosPeriodos_(canalDoPeriodo, [{ de: periodo.de, ate: periodo.ate,
+    guardarSemData: guardaOsSemData_(periodo) }]).registros;
+  var meus = alcanceDaProdutividade_(
+    entreDuasDatas_(recentes, canalDoPeriodo, periodo.de, periodo.ate, guardaOsSemData_(periodo)),
+    canal, quem);
+  return aplicarFiltros_(meus, filtrosDoCanal_(canal, quem), filtros || {});
+}
+
+/** O "componente" da barra Prêmio retido, para detalharComponente (Etapa 105). */
+var RECC_DETALHE_DO_PREMIO_RETIDO = '@PREMIO_RETIDO';
+
+/**
+ * Os casos que formam a barra "Prêmio retido" (Etapa 105, pedido do PO, depois
+ * da dúvida do valor que "continuava o antigo"): os casos Retido do período com
+ * valor retido — a mesma conta da barra —, com a coluna do valor junto, para
+ * achar qual caso está somando o quê.
+ */
+function detalheDoPremioRetido_(canal, quem, filtros, periodoPedido, quantos) {
+  var colunas = colunasDosPremios_(canal);
+  if (!colunas) throw new Error('Este canal não tem o prêmio retido.');
+  var escolhidos = soOsRetidos_(casosDoDetalhe_(canal, quem, filtros, periodoPedido), canal)
+    .filter(function (caso) {
+      var numero = converterParaNumero_(caso[colunas.retido]);
+      return numero !== '' && numero !== null && !isNaN(numero) && Number(numero) !== 0;
+    });
+  // A fila do canal, com o valor retido no fim.
+  var comOValor = {};
+  Object.keys(canal).forEach(function (chave) { comOValor[chave] = canal[chave]; });
+  var declarado = String(canal.colunasDaFila || '');
+  comOValor.colunasDaFila = declarado
+    + (declarado.indexOf(':') >= 0 ? '; Prêmio retido: ' : (declarado ? ', ' : '')) + colunas.retido;
+  return {
+    titulo: 'Prêmio retido',
+    ponto: 'os casos Retido com valor',
+    colunas: colunasDaFila_(comOValor),
+    casos: compactarFila_(montarFila_(quantos === 'todos'
+      ? escolhidos : escolhidos.slice(-RECC_FILA_NA_ABERTURA), comOValor)),
+    filaCompacta: true,
+    total: escolhidos.length,
     podeEditar: podeFazer_(quem.permissoes, RECC_ACOES.EDITAR)
   };
 }

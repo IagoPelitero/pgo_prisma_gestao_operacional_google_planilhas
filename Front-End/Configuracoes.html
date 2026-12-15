@@ -778,9 +778,10 @@ var TelaConfiguracoes = (function () {
       + avisoDaColuna(campo)
       + campoDeTexto('rotulo', 'Rótulo na tela', campo.rotulo,
         'O que o analista lê. Trocar isto não mexe na planilha.')
-      + campoSomenteLeitura('Cabeçalho na planilha', campo.cabecalho,
-        'É o nome da coluna. Não muda por aqui — é o que amarra o dado ao '
-        + 'Power BI.')
+      + campoSomenteLeitura('Cabeçalho na planilha', campo.cabecalhoNaPlanilha || campo.cabecalho,
+        'É o nome da coluna na linha 1 da planilha. Não muda por aqui.'
+        + (campo.cabecalhoNaPlanilha && campo.cabecalhoNaPlanilha !== campo.cabecalho
+          ? ' Dentro do Prisma, ela é "' + campo.cabecalho + '" (Etapa 103).' : ''))
       + campoDeTexto('descricao', 'Dica embaixo do campo', campo.descricao, '')
       + campoDeTexto('secao', 'Seção do formulário', campo.secao,
         'Campos com a mesma seção aparecem juntos.')
@@ -1969,7 +1970,7 @@ var TelaConfiguracoes = (function () {
         'Uma linha explicando o que este canal trata.')
       + campoDeTexto('aba', 'Aba da planilha', '',
         'Em branco, o sistema sugere BASE_ com o nome do canal. Sem acento e '
-        + 'sem espaço — é o nome que o Power BI vai ler.')
+        + 'sem espaço.')
       + caixaDeOpcoes('icone', 'Ícone', SeletorDeCanal.nomesDosIcones(),
         SeletorDeCanal.nomesDosIcones()[0], '')
       + caixaDeMarcar('aproveitar-aba',
@@ -3129,7 +3130,7 @@ var TelaConfiguracoes = (function () {
       + 'Montar análise</button></div>'
       + '<p class="config-explica">Cada análise vira uma aba <code>'
       + escapar(dados.opcoes.prefixo) + '&lt;Nome&gt;</code> na planilha, com '
-      + 'os dados achatados — pronta para tabela dinâmica ou para o Power BI '
+      + 'os dados achatados — pronta para tabela dinâmica ou para um relatório '
       + 'apontar. É um <strong>retrato</strong>: vale o que valia na hora em '
       + 'que foi gerada, e não se atualiza sozinha.</p>'
       + '<p class="config-explica">Para atualizar sem clicar, aponte um '
@@ -3208,7 +3209,7 @@ var TelaConfiguracoes = (function () {
         ? '<p class="config-explica">Regerar apaga o retrato de agora, e por '
           + 'isso pede a senha de administrador. A aba é reaproveitada, nunca '
           + 'apagada e recriada: apagar mudaria o identificador dela, e todo '
-          + 'Power BI apontado para essa aba perderia o alvo em silêncio.</p>'
+          + 'relatório apontado para essa aba perderia o alvo em silêncio.</p>'
         : '')
       + '</form>';
 
@@ -3905,7 +3906,7 @@ var TelaConfiguracoes = (function () {
       + '<h4>Planilha de cadastros — a segunda base</h4>'
       + '<p class="config-explica">Corretoras, SUSEPs bloqueadas e as duas '
       + 'listas de analista podem morar em OUTRA planilha — <strong>escolha '
-      + 'quais</strong>; as outras continuam aqui. O PGO lê dela na hora, sem '
+      + 'quais</strong>; as outras continuam aqui. O Prisma lê dela na hora, sem '
       + 'copiar nada: o que mudar lá vale aqui na leitura seguinte. Isso deixa '
       + 'esta planilha mais leve. Para cadastrar e editar por aqui, a aba de lá '
       + 'precisa das colunas Id e _Visivel (o botão de conferir diz); sem elas, a '
@@ -4120,7 +4121,7 @@ var TelaConfiguracoes = (function () {
       + 'casos por canal a cada vez.</p></details>'
       + '<h4>Planilha das análises</h4>'
       + '<p class="config-explica">As abas ANALISE_* passam a morar em outra planilha: cada '
-      + 'uma sai daqui quando for gerada de novo. <strong>Tabela dinâmica ou Power BI '
+      + 'uma sai daqui quando for gerada de novo. <strong>Tabela dinâmica ou relatório '
       + 'apontado para elas precisa ser reapontado</strong> para a planilha nova. Em branco, '
       + 'elas ficam aqui.</p>'
       + '<form class="config-form" id="form-planilha-das-analises">'

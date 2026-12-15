@@ -222,7 +222,7 @@ var TelaImportacao = (function () {
       + '<input type="text" id="planilha-aba" value="' + escapar(fonte.aba) + '"'
       + ' placeholder="em branco = a aba do link (ou a primeira)"></label>'
       + '</div>'
-      + '<p class="imp-sub">A conta que abre o PGO precisa ter acesso a essa planilha.</p>';
+      + '<p class="imp-sub">A conta que abre o Prisma precisa ter acesso a essa planilha.</p>';
   }
 
   /** Passos 2 e 3, e a faixa do pé. */
@@ -741,7 +741,7 @@ var TelaImportacao = (function () {
     };
     return (motivos.jaNoPgo
       ? '<p class="config-dica aviso-de-carimbo">' + motivos.jaNoPgo + ' ' + oQue + ' ' + verbo
-        + ' porque <strong>já estão no PGO</strong>' + (motivos.mes ? ' em ' + escapar(motivos.mes) : '')
+        + ' porque <strong>já estão no Prisma</strong>' + (motivos.mes ? ' em ' + escapar(motivos.mes) : '')
         + lista(motivos.listaNoPgo || [], motivos.jaNoPgo) + '.</p>' : '')
       + (motivos.repetidaNoArquivo
         ? '<p class="config-dica aviso-de-carimbo">' + motivos.repetidaNoArquivo + ' ' + oQue + ' '
@@ -1047,7 +1047,7 @@ var TelaImportacao = (function () {
     }
     if (motivos.jaNoPgo) {
       avisos.push('<strong>' + motivos.jaNoPgo + ' ' + deQue + '</strong> vão ficar de fora porque '
-        + 'já estão no PGO' + (motivos.mes ? ' em ' + escapar(motivos.mes) : '') + '.');
+        + 'já estão no Prisma' + (motivos.mes ? ' em ' + escapar(motivos.mes) : '') + '.');
     }
     if (laudo.jaNoPrisma && laudo.jaNoPrisma.quantos && !decisaoJaNoPrisma) {
       avisos.push('<strong>' + laudo.jaNoPrisma.quantos + ' proposta(s)</strong> desta planilha já estão no '

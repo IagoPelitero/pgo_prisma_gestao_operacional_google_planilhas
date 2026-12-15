@@ -442,7 +442,7 @@ function pontePreparada(respostas) {
     + gravacoesRecusadas(['salvarCampo', 'criarCampo', 'excluirCampo', 'reordenarCampos',
       'criarCanal',
       'salvarItemDoCatalogo', 'criarLista', 'renomearLista', 'excluirLista',
-      'usoDoItemDoCatalogo', 'excluirItemDoCatalogo',
+      'excluirItemDoCatalogo',
       'salvarNivelDeAcesso', 'salvarUsuario',
       'desativarUsuario', 'salvarCanal', 'salvarIdentidade', 'definirLogo',
       'definirSenhaDeAdministrador', 'liberarComSenha', 'salvarCardsDoPainel',

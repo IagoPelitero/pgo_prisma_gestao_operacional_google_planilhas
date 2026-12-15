@@ -1523,7 +1523,7 @@ function atualizarPGO() {
   pulados = pulados.concat(dosNomes.pulados);
 
   esquecerCacheDaConfiguracao_();
-  var recado = laudoDaAtualizacao_('ATUALIZAÇÃO DO PGO', feito, pulados, paraVoce);
+  var recado = laudoDaAtualizacao_('ATUALIZAÇÃO DO PRISMA', feito, pulados, paraVoce);
   Logger.log(recado);
   return recado;
 }
@@ -1547,6 +1547,21 @@ function atualizarPGO() {
  * o que ele já podia fazer pela tela. Não pede permissão nova ao instalar:
  * ler o e-mail de quem executa usa a mesma que o sistema já tem.
  */
+/**
+ * Só o ACIONADOR (ou o editor) chama (Etapa 105). O app é publicado "Executar
+ * como: você" e só para a organização: quem chama pela tela chega com o
+ * próprio e-mail, diferente do dono — e é recusado. O acionador roda como quem
+ * o criou, e o editor também: os dois passam. Sem e-mail nenhum (acionador em
+ * conta de fora da organização), também passa — pela tela, o e-mail sempre vem.
+ */
+function exigirQueSejaOAcionador_(nomeDaFuncao, comoFazerPelaTela) {
+  var quemChama = emailParaComparar_(Session.getActiveUser().getEmail());
+  var quemExecuta = emailParaComparar_(Session.getEffectiveUser().getEmail());
+  if (!quemChama || quemChama === quemExecuta) return true;
+  throw new Error(nomeDaFuncao + '() é do acionador de tempo, e não se chama pela tela.'
+    + (comoFazerPelaTela ? ' ' + comoFazerPelaTela : ''));
+}
+
 function exigirPortaDoEditor_(nomeDaFuncao) {
   var quemChama = emailParaComparar_(Session.getActiveUser().getEmail());
   var quemExecuta = emailParaComparar_(Session.getEffectiveUser().getEmail());
@@ -2434,8 +2449,7 @@ function renomearOPremioMensalDaRet_(pulados, paraVoce) {
     feito.push('RET: a coluna "' + estrutura.cabecalhos[naAntiga] + '" agora se chama "'
       + NOVO + '" (o dado dentro dela não mudou)');
     paraVoce.push('RET: a coluna "' + estrutura.cabecalhos[naAntiga] + '" passou a se chamar "'
-      + NOVO + '". Relatório que lê a planilha pelo nome da coluna — o Power BI, por exemplo — '
-      + 'precisa do nome novo.');
+      + NOVO + '". Relatório ou fórmula que lê a planilha pelo nome da coluna precisa do nome novo.');
   } else if (naNova >= 0) {
     pulados.push('BASE_RET."' + NOVO + '" já existe');
   } else {
@@ -4715,8 +4729,7 @@ function blocoDosCampos_() {
       grafiaDiferente.length + ' campo(s) com o nome escrito diferente da planilha',
       algunsExemplos_(grafiaDiferente),
       'Nada quebra: o sistema acha a coluna nos dois jeitos. Se quiser os dois iguais, '
-        + 'acerte o cabeçalho na planilha ou a coluna Cabecalho na aba CAMPOS — lembrando '
-        + 'que o Power BI lê o nome que está na planilha.'));
+        + 'acerte o cabeçalho na planilha ou a coluna Cabecalho na aba CAMPOS.'));
   }
 
   if (!semColuna.length && !obrigatoriosDesligados.length) {

@@ -361,7 +361,7 @@ function opcoesDeUmCadastro_(qualCadastro) {
         return normalizarParaComparar_(usuario.Ativo) === 'sim';
       })
       .map(function (usuario) { return String(usuario.Nome); })
-      .sort()
+      .sort(compararNomes_)   // Etapa 105: "Ângela" antes de "Bruno"
       .map(function (nome) { return { valor: nome, rotulo: nome }; });
   }
 
@@ -431,7 +431,7 @@ function nomesAtivosDoCadastro_(nomeDaAba) {
     })
     .map(function (linha) { return String(linha.Nome || '').trim(); })
     .filter(function (nome) { return nome !== ''; })
-    .sort()
+    .sort(compararNomes_)   // Etapa 105: o acento não manda o nome para o fim
     .map(function (nome) { return { valor: nome, rotulo: nome }; });
 }
 
@@ -4674,6 +4674,7 @@ function agendamentoParaATela_(agendamento) {
  * resto fica para a próxima.
  */
 function mudarStatusAgendados() {
+  exigirQueSejaOAcionador_('mudarStatusAgendados');   // Etapa 105
   try {
     PropertiesService.getScriptProperties()
       .setProperty(RECC_BATIMENTO_DO_ACIONADOR_DO_AGENDAMENTO, String(new Date().getTime()));
@@ -4902,7 +4903,7 @@ function importarCasosUmaVez_(idDoCanal, pedido) {
 
   if (!paraGravar.length) {
     throw new Error('Nenhuma linha entraria: ' + pulados.vazia + ' em branco, '
-      + pulados.jaNoPgo + ' já estão no PGO' + (pulados.mes ? ' em ' + pulados.mes : '')
+      + pulados.jaNoPgo + ' já estão no Prisma' + (pulados.mes ? ' em ' + pulados.mes : '')
       + ' e ' + pulados.repetidaNoArquivo + ' repetidas na própria planilha. Nada foi gravado.');
   }
 

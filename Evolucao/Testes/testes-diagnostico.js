@@ -1695,7 +1695,7 @@ function rodarTestesDeDiagnostico() {
   teste('atualizar traz o gráfico de valor, o status novo e a proposta', () => {
     const { chamar } = comoEraAntesDestaRodada();
     const recado = chamar('atualizarPGO()');
-    contem(recado, 'ATUALIZAÇÃO DO PGO');
+    contem(recado, 'ATUALIZAÇÃO DO PRISMA');
 
     const ret = chamar('canaisVisiveis_()').find((c) => c.aba === 'BASE_RET');
 
@@ -2396,9 +2396,9 @@ function rodarTestesDeDiagnostico() {
       lanca(() => chamar('atualizarPGO()'), 'é para o editor do Apps Script');
     });
     comoUsuario(ambiente, 'outro.adm@exemplo.com', () => {
-      contem(chamar('atualizarPGO()'), 'ATUALIZAÇÃO DO PGO', 'administrador passa');
+      contem(chamar('atualizarPGO()'), 'ATUALIZAÇÃO DO PRISMA', 'administrador passa');
     });
-    contem(chamar('atualizarPGO()'), 'ATUALIZAÇÃO DO PGO',
+    contem(chamar('atualizarPGO()'), 'ATUALIZAÇÃO DO PRISMA',
       'quem é dono, no editor, passa sem precisar de cadastro nenhum');
   });
 

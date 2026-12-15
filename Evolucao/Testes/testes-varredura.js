@@ -267,33 +267,8 @@ function rodarTestesDaVarredura() {
       'o manual manda rodar normalizarBase, que aparece na lista do editor');
   });
 
-  /* ----------------------------------------------------------------------- */
-  secao('Contar onde um item de lista está gravado, sem ler a base inteira (achado 81)');
-
-  teste('a conta é a mesma, lendo só as colunas dos campos daquela lista', () => {
-    const { chamar } = instalacaoNova();
-    const linhas = [];
-    for (let i = 0; i < 30; i++) {
-      linhas.push({ analista: 'Ana', 'nome do cliente': 'Cliente ' + i,
-        status: i % 3 === 0 ? 'Pendente' : 'Retido',
-        // "Pendente" escrito numa coluna que NÃO é de status: não é o item.
-        'descrição': 'Pendente',
-        'data de recepção do protocolo': new Date(2026, 9, 1) });
-    }
-    chamar('inserirVariosRegistros_')('BASE_RET', linhas);
-    const pendente = chamar('lerRegistros_("CATALOGO")').find((i) =>
-      String(i.Tipo) === 'STATUS' && i.Nome === 'Pendente');
-    igual(chamar('quantosCasosUsam_')(pendente), 10,
-      'só a coluna de status conta — a descrição com "Pendente" não');
-  });
-
-  teste('lista que nenhum campo usa continua procurada na linha inteira', () => {
-    const { chamar } = instalacaoNova();
-    chamar('inserirVariosRegistros_')('BASE_RET', [{ analista: 'Ana', status: 'Pendente',
-      'nome do cliente': 'X', 'Origem da importação': 'Planilha antiga' }]);
-    const origem = { Nome: 'Planilha antiga', Tipo: 'ORIGEM', CanalId: '' };
-    igual(chamar('quantosCasosUsam_')(origem), 1);
-  });
+  // "Contar onde um item de lista está gravado" (achado 81) saiu na Etapa 105: a
+  // tela deixou de pedir a conta na Etapa 85, e a função ficou sem uso.
 
   /* ----------------------------------------------------------------------- */
   secao('A tela espera mais pelo que trabalha de verdade (achado 82)');

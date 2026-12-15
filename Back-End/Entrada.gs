@@ -117,11 +117,52 @@ function comoTextoParaDentroDeScript_(valor) {
  * repete quinze vezes.
  */
 function incluir_(nomeDoArquivo) {
+  var conteudo;
   try {
-    return HtmlService.createHtmlOutputFromFile(nomeDoArquivo).getContent();
+    conteudo = HtmlService.createHtmlOutputFromFile(nomeDoArquivo).getContent();
   } catch (erro) {
     throw new Error(recadoDoArquivoQueFalta_(nomeDoArquivo));
   }
+  return semComentarios_(conteudo);
+}
+
+/**
+ * AS TELAS VÃO PARA O NAVEGADOR SEM OS COMENTÁRIOS (Etapa 105, pedido do PO).
+ * Os comentários explicam as decisões, e ficam no código; mas eram ~190 KB dos
+ * ~820 KB que toda abertura do Prisma baixava, e ninguém os lê no navegador.
+ *
+ * Conservador de propósito — só sai a LINHA que é inteira comentário: a que
+ * começa com "//", e os blocos que começam no início da linha com "/*" ou
+ * "<!--" (até o fecho). Comentário no fim de uma linha de código fica: tirá-lo
+ * pediria entender texto entre aspas, e um erro ali quebraria a tela. Nenhuma
+ * linha de código muda nem se junta com outra. Linhas em branco também saem.
+ */
+function semComentarios_(texto) {
+  var saida = [];
+  var fecho = '';   // dentro de um bloco: o que o fecha ("*/" ou "-->")
+  String(texto).split('\n').forEach(function (linha) {
+    if (fecho) {
+      var onde = linha.indexOf(fecho);
+      if (onde < 0) return;
+      var resto = linha.slice(onde + fecho.length);
+      fecho = '';
+      if (resto.trim()) saida.push(resto);
+      return;
+    }
+    var limpa = linha.trim();
+    if (!limpa) return;
+    if (limpa.indexOf('//') === 0) return;
+    var abre = limpa.indexOf('/*') === 0 ? '*/' : (limpa.indexOf('<!--') === 0 ? '-->' : '');
+    if (abre) {
+      var fim = limpa.indexOf(abre, abre === '*/' ? 2 : 4);
+      if (fim < 0) { fecho = abre; return; }
+      var depois = limpa.slice(fim + abre.length);
+      if (depois.trim()) saida.push(depois);
+      return;
+    }
+    saida.push(linha);
+  });
+  return saida.join('\n');
 }
 
 function recadoDoArquivoQueFalta_(nomeDoArquivo) {
@@ -235,7 +276,7 @@ function montarPacoteDePartida_(quem) {
  * o que mudou em Evolucao/05-progresso.md.
  */
 const RECC_VERSAO = {
-  numero: '2.04',
+  numero: '2.05',
   data: '15/12/2026'
 };
 

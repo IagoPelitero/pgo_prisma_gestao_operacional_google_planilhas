@@ -9,7 +9,7 @@
 
        node Evolucao/Testes/gerar-pacote.js
 
-   Gerado em 2026-12-15 14:10
+   Gerado em 2026-12-15 18:43
    ========================================================================== */
 
 
@@ -1413,7 +1413,11 @@ function converterParaNumero_(valor) {
   var negativo = /^\(.*\)$/.test(texto) || texto.indexOf('-') === 0;
   texto = texto.replace(/[()\-]/g, '');
 
-  if (texto.indexOf(',') >= 0) {
+  if (texto.indexOf(',') >= 0 && texto.indexOf('.') >= 0
+    && texto.lastIndexOf('.') > texto.lastIndexOf(',')) {
+
+    texto = texto.replace(/,/g, '');
+  } else if (texto.indexOf(',') >= 0) {
 
     texto = texto.replace(/\./g, '').replace(',', '.');
   } else if (/^\d{1,3}(\.\d{3})+$/.test(texto)) {
@@ -1426,13 +1430,27 @@ function converterParaNumero_(valor) {
   return negativo ? -n : n;
 }
 
+function textoSemFormula_(valor) {
+  return typeof valor === 'string' && /^[=+\-@]/.test(valor) ? "'" + valor : valor;
+}
+
+function compararNomes_(um, outro) {
+  var a = String(um === null || um === undefined ? '' : um);
+  var b = String(outro === null || outro === undefined ? '' : outro);
+  var semAcentoA = a.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  var semAcentoB = b.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (semAcentoA !== semAcentoB) return semAcentoA < semAcentoB ? -1 : 1;
+  return a < b ? -1 : (a > b ? 1 : 0);
+}
+
 function converterParaData_(valor) {
   if (valor === null || valor === undefined || valor === '') return '';
   if (Object.prototype.toString.call(valor) === '[object Date]') {
     return isNaN(valor.getTime()) ? '' : valor;
   }
   var texto = String(valor).trim();
-  var br = texto.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+
+  var br = texto.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T]+\d{1,2}:\d{2}(?::\d{2})?)?$/);
   if (br) return diaQueExiste_(Number(br[3]), Number(br[2]), Number(br[1]));
   var iso = texto.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (iso) return diaQueExiste_(Number(iso[1]), Number(iso[2]), Number(iso[3]));
@@ -1478,6 +1496,18 @@ function converterParaDataEHora_(valor) {
     }
     return dia;
   }
+
+  var iso = texto.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?$/);
+  if (iso) {
+    var doIso = diaQueExiste_(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+    if (!doIso) return '';
+    if (iso[4] !== undefined) {
+      if (Number(iso[4]) > 23 || Number(iso[5]) > 59) return '';
+      doIso.setHours(Number(iso[4]), Number(iso[5]), Number(iso[6] || 0));
+    }
+    return doIso;
+  }
+
   var d = new Date(texto);
   return isNaN(d.getTime()) ? '' : d;
 }
@@ -1564,7 +1594,7 @@ function abaOndeQuerQueElaMore_(nomeDaAba) {
     if (!deFora) {
       throw new Error('A planilha de cadastros abriu, mas não tem uma aba '
         + 'chamada "' + nomeDaAba + '". Crie a aba lá, ou desligue a planilha '
-        + 'de cadastros em Configurações › Estrutura para o PGO voltar a usar '
+        + 'de cadastros em Configurações › Estrutura para o Prisma voltar a usar '
         + 'a aba daqui.');
     }
     return deFora;
@@ -1595,7 +1625,7 @@ function planilhaDeCadastros_() {
     throw new Error('Não consegui abrir a planilha de cadastros (' + id + '): '
       + (erro.message || erro) + ' As corretoras, as SUSEPs bloqueadas e as '
       + 'listas de analistas moram nela. Confira se o Id está certo e se a '
-      + 'conta que abre o PGO tem acesso a ela — é quase sempre isso. '
+      + 'conta que abre o Prisma tem acesso a ela — é quase sempre isso. '
       + 'Em Configurações › Estrutura dá para conferir a ligação ou desligá-la.');
   }
   return planilhaDeCadastrosAberta;
@@ -1644,7 +1674,7 @@ function exigirQuePossaEscreverNaAbaDeFora_(nomeDaAba) {
   throw new Error('A aba "' + nomeDaAba + '" vem da planilha de cadastros e '
     + 'ainda não pode ser editada daqui: faltam as colunas '
     + pode.faltando.join(', ') + '. Acrescente-as na primeira linha da aba, lá '
-    + 'na planilha de cadastros, e o PGO passa a gravar nela. Enquanto isso, '
+    + 'na planilha de cadastros, e o Prisma passa a gravar nela. Enquanto isso, '
     + 'ele continua LENDO a aba normalmente — e para mudar um cadastro, edite '
     + 'a planilha de cadastros direto.');
 }
@@ -2691,7 +2721,7 @@ function segmentosConhecidos_(todas) {
     vistos[chave] = true;
     lista.push(uma.segmento);
   });
-  return lista.sort();
+  return lista.sort(compararNomes_);
 }
 
 function salvarCorretora(dados) {
@@ -3491,6 +3521,16 @@ function reuniaoConferida_(valores) {
   return pronta;
 }
 
+function textosDaReuniaoComoTexto_(faixa, agenda) {
+  var formatos = faixa.getNumberFormats()[0];
+  RECC_CAMPOS_DA_AGENDA.forEach(function (campo) {
+    if (campo.tipo === 'data') return;
+    var i = agenda.posicoes[campo.chave];
+    if (i !== undefined && i >= 0 && i < formatos.length) formatos[i] = '@';
+  });
+  faixa.setNumberFormats([formatos]);
+}
+
 function registrarReuniao(idDoCanal, valores, envio) {
   var quem = exigirPermissao_(RECC_ACOES.CRIAR);
   var canal = canalDaAgenda_(idDoCanal, quem);
@@ -3510,7 +3550,9 @@ function registrarReuniao(idDoCanal, valores, envio) {
         nova[agenda.posicoes[campo.chave]] = pronta[campo.chave];
       });
       linha = agenda.aba.getLastRow() + 1;
-      agenda.aba.getRange(linha, 1, 1, agenda.largura).setValues([nova]);
+      var faixaNova = agenda.aba.getRange(linha, 1, 1, agenda.largura);
+      textosDaReuniaoComoTexto_(faixaNova, agenda);
+      faixaNova.setValues([nova]);
     } finally {
       trava.releaseLock();
     }
@@ -3551,6 +3593,7 @@ function salvarReuniao(idDoCanal, linha, valores, original) {
     RECC_CAMPOS_DA_AGENDA.forEach(function (campo) {
       atual[agenda.posicoes[campo.chave]] = pronta[campo.chave];
     });
+    textosDaReuniaoComoTexto_(faixa, agenda);
     faixa.setValues([atual]);
   } finally {
     trava.releaseLock();
@@ -3771,7 +3814,7 @@ function opcoesDeUmCadastro_(qualCadastro) {
         return normalizarParaComparar_(usuario.Ativo) === 'sim';
       })
       .map(function (usuario) { return String(usuario.Nome); })
-      .sort()
+      .sort(compararNomes_)
       .map(function (nome) { return { valor: nome, rotulo: nome }; });
   }
 
@@ -3818,7 +3861,7 @@ function nomesAtivosDoCadastro_(nomeDaAba) {
     })
     .map(function (linha) { return String(linha.Nome || '').trim(); })
     .filter(function (nome) { return nome !== ''; })
-    .sort()
+    .sort(compararNomes_)
     .map(function (nome) { return { valor: nome, rotulo: nome }; });
 }
 
@@ -6548,6 +6591,7 @@ function agendamentoParaATela_(agendamento) {
 }
 
 function mudarStatusAgendados() {
+  exigirQueSejaOAcionador_('mudarStatusAgendados');
   try {
     PropertiesService.getScriptProperties()
       .setProperty(RECC_BATIMENTO_DO_ACIONADOR_DO_AGENDAMENTO, String(new Date().getTime()));
@@ -6739,7 +6783,7 @@ function importarCasosUmaVez_(idDoCanal, pedido) {
 
   if (!paraGravar.length) {
     throw new Error('Nenhuma linha entraria: ' + pulados.vazia + ' em branco, '
-      + pulados.jaNoPgo + ' já estão no PGO' + (pulados.mes ? ' em ' + pulados.mes : '')
+      + pulados.jaNoPgo + ' já estão no Prisma' + (pulados.mes ? ' em ' + pulados.mes : '')
       + ' e ' + pulados.repetidaNoArquivo + ' repetidas na própria planilha. Nada foi gravado.');
   }
 
@@ -7447,6 +7491,11 @@ function listarCamposDoCanalSemRelogio_(idDoCanal) {
 
         colunaExiste: posicaoDaColuna_(estrutura, campo.Cabecalho) >= 0,
 
+        cabecalhoNaPlanilha: (function () {
+          var posicao = posicaoDaColuna_(estrutura, campo.Cabecalho);
+          return posicao >= 0 && estrutura.naPlanilha ? estrutura.naPlanilha[posicao] : String(campo.Cabecalho);
+        })(),
+
         usadoPeloCanal: quemApontaParaAColuna_(canal, campo.Cabecalho, jaLido)
       };
     });
@@ -7949,51 +7998,6 @@ function conferirColunaDoCarimbo_(tipo, canalId, coluna) {
     + (aceitas.length ? ': ' + aceitas.join(', ') : '') + '.');
 }
 
-function quantosCasosUsam_(item) {
-  var procurado = normalizarParaComparar_(item.Nome);
-  var lista = String(item.Tipo || '').trim().toUpperCase();
-  var doCanal = converterParaIdentificador_(item.CanalId);
-  var campos = lerRegistros_('CAMPOS');
-  var quantos = 0;
-
-  canaisVisiveis_().forEach(function (canal) {
-    if (doCanal && converterParaIdentificador_(canal.id) !== doCanal) return;
-    var estrutura;
-    try {
-      estrutura = estruturaDaAba_(canal.aba);
-    } catch (erro) {
-      return;
-    }
-
-    var colunas = [];
-    campos.forEach(function (campo) {
-      if (converterParaIdentificador_(campo.CanalId) !== converterParaIdentificador_(canal.id)) return;
-      if (String(lerConfiguracaoDoCampo_(campo).catalogo || '').trim().toUpperCase() !== lista) return;
-      colunasDoCampo_(campo, { cabecalho: String(campo.Cabecalho || '') }).forEach(function (cabecalho) {
-        if (posicaoDaColuna_(estrutura, cabecalho) >= 0 && colunas.indexOf(cabecalho) < 0) {
-          colunas.push(cabecalho);
-        }
-      });
-    });
-    if (!colunas.length) {
-      colunas = estrutura.cabecalhos.filter(function (cabecalho) {
-        return cabecalho && String(cabecalho).charAt(0) !== '_';
-      });
-    }
-
-    var linhasQueTem = {};
-    colunas.forEach(function (cabecalho) {
-      lerColunaInteira_(canal.aba, cabecalho).forEach(function (valor, i) {
-        if (!linhasQueTem[i] && normalizarParaComparar_(valor) === procurado) {
-          linhasQueTem[i] = true;
-          quantos++;
-        }
-      });
-    });
-  });
-  return quantos;
-}
-
 const RECC_TIPO_LISTA = 'LISTA';
 
 const RECC_LISTAS_DO_SISTEMA = ['STATUS', 'CARGO', 'DISPONIBILIDADE', 'SEGMENTO',
@@ -8132,13 +8136,6 @@ function excluirLista(chave) {
   registrarAuditoria_('lista.excluir', 'CATALOGO', '', lista.chave + ' — ' + lista.nome
     + ', com ' + apagados + ' item(ns)');
   return { nome: lista.nome, itens: apagados };
-}
-
-function usoDoItemDoCatalogo(id) {
-  exigirPermissao_(RECC_ACOES.CONFIGURAR);
-  var item = buscarRegistros_('CATALOGO', 'Id', converterParaIdentificador_(id), 1)[0];
-  if (!item) throw new Error('Item ' + id + ' não encontrado.');
-  return { nome: String(item.Rotulo || item.Nome), casos: quantosCasosUsam_(item) };
 }
 
 function excluirItemDoCatalogo(id) {
@@ -8893,7 +8890,7 @@ function conferirQueONomeDaAbaServe_(nomeDaAba) {
   }
   if (nome.charAt(0) === '_') {
     throw new Error('Nome de aba não começa com "_": esse prefixo marca o que '
-      + 'é de sistema, e o Power BI o usa para saber o que ignorar.');
+      + 'é de sistema, e o que começa com ele fica de fora dos relatórios.');
   }
 }
 
@@ -9418,6 +9415,8 @@ function arquivarAuditoriaAgora() {
 const RECC_BATIMENTO_DO_ACIONADOR_DA_AUDITORIA = 'AUDITORIA.ACIONADOR_RODOU';
 
 function arquivarAuditoriaAgendada() {
+  exigirQueSejaOAcionador_('arquivarAuditoriaAgendada',
+    'Para arquivar agora, use Configurações › Estrutura › "Arquivar agora".');
 
   try {
     PropertiesService.getScriptProperties()
@@ -9648,6 +9647,8 @@ function arquivarBaseAgora() {
 }
 
 function arquivarBaseAgendada() {
+  exigirQueSejaOAcionador_('arquivarBaseAgendada',
+    'Para arquivar agora, use Configurações › Estrutura › "Arquivar agora", que pede a senha.');
   try {
     PropertiesService.getScriptProperties()
       .setProperty(RECC_BATIMENTO_DO_ACIONADOR_DA_BASE, String(new Date().getTime()));
@@ -10334,10 +10335,12 @@ function escreverAbaDeAnalise_(nomeDaAba, cabecalhos, linhas) {
   ajustarGrade_(aba, totalDeLinhas, totalDeColunas);
   aba.getRange(1, 1, aba.getMaxRows(), aba.getMaxColumns()).clearContent();
 
-  aba.getRange(1, 1, 1, totalDeColunas).setValues([cabecalhos]);
+  aba.getRange(1, 1, 1, totalDeColunas).setValues([cabecalhos.map(textoSemFormula_)]);
   aba.getRange(1, 1, 1, totalDeColunas).setFontWeight('bold');
   if (linhas.length) {
-    aba.getRange(2, 1, linhas.length, totalDeColunas).setValues(linhas);
+    aba.getRange(2, 1, linhas.length, totalDeColunas).setValues(linhas.map(function (linha) {
+      return linha.map(textoSemFormula_);
+    }));
   }
   aba.setFrozenRows(1);
   esquecerEstruturaLida_(nomeDaAba);
@@ -10365,6 +10368,8 @@ function ajustarGrade_(aba, linhas, colunas) {
 }
 
 function atualizarAnalisesAgendadas() {
+  exigirQueSejaOAcionador_('atualizarAnalisesAgendadas',
+    'Para gerar uma análise agora, use Configurações › Análises.');
   var canais = canaisVisiveis_();
   var feitas = [];
   var falharam = [];
@@ -10555,7 +10560,7 @@ function conferirPlanilhaDeCadastros(planilhaId, abasEscolhidas) {
     recado: faltando.length
       ? 'A planilha abriu, mas ' + faltando.length + ' aba(s) precisam de ajuste.'
       : 'Tudo certo: as ' + achadas.length + ' abas estão lá, com as colunas '
-        + 'que o PGO procura.'
+        + 'que o Prisma procura.'
         + (soLeitura
           ? ' ' + soLeitura + ' delas vão abrir só para leitura — veja abaixo.'
           : ' E todas aceitam cadastrar e editar por aqui.'),
@@ -10614,11 +10619,41 @@ function comoTextoParaDentroDeScript_(valor) {
 }
 
 function incluir_(nomeDoArquivo) {
+  var conteudo;
   try {
-    return HtmlService.createHtmlOutputFromFile(nomeDoArquivo).getContent();
+    conteudo = HtmlService.createHtmlOutputFromFile(nomeDoArquivo).getContent();
   } catch (erro) {
     throw new Error(recadoDoArquivoQueFalta_(nomeDoArquivo));
   }
+  return semComentarios_(conteudo);
+}
+
+function semComentarios_(texto) {
+  var saida = [];
+  var fecho = '';
+  String(texto).split('\n').forEach(function (linha) {
+    if (fecho) {
+      var onde = linha.indexOf(fecho);
+      if (onde < 0) return;
+      var resto = linha.slice(onde + fecho.length);
+      fecho = '';
+      if (resto.trim()) saida.push(resto);
+      return;
+    }
+    var limpa = linha.trim();
+    if (!limpa) return;
+    if (limpa.indexOf('//') === 0) return;
+    var abre = limpa.indexOf('/*') === 0 ? '*/' : (limpa.indexOf('<!--') === 0 ? '-->' : '');
+    if (abre) {
+      var fim = limpa.indexOf(abre, abre === '*/' ? 2 : 4);
+      if (fim < 0) { fecho = abre; return; }
+      var depois = limpa.slice(fim + abre.length);
+      if (depois.trim()) saida.push(depois);
+      return;
+    }
+    saida.push(linha);
+  });
+  return saida.join('\n');
 }
 
 function recadoDoArquivoQueFalta_(nomeDoArquivo) {
@@ -10702,7 +10737,7 @@ function montarPacoteDePartida_(quem) {
 }
 
 const RECC_VERSAO = {
-  numero: '2.04',
+  numero: '2.05',
   data: '15/12/2026'
 };
 
@@ -14065,9 +14100,20 @@ function somaDaColuna_(casos, coluna) {
   }, 0);
 }
 
-function graficoDosPremios_(casos, colunas) {
-  var pontos = [['anual', 'Prêmio anual', colunas.anual], ['mensal', 'Prêmio mensal', colunas.mensal],
-    ['retido', 'Prêmio retido', colunas.retido]].map(function (par) {
+function soOsRetidos_(casos, canal) {
+  var retido = canal && canal.colunaDoStatus ? situacoesPorChave_(canal)[normalizarParaComparar_('Retido')] : null;
+  if (!retido) return casos;
+  return casos.filter(function (caso) {
+    return normalizarParaComparar_(caso[canal.colunaDoStatus]) === retido.chave;
+  });
+}
+
+function graficoDosPremios_(casos, colunas, canal) {
+
+  var dosRetidos = soOsRetidos_(casos, canal);
+  var pontos = [['anual', 'Prêmio anual', colunas.anual, casos], ['mensal', 'Prêmio mensal', colunas.mensal, casos],
+    ['retido', 'Prêmio retido', colunas.retido, dosRetidos]].map(function (par) {
+    var casos = par[3];
     var comValor = casos.filter(function (caso) {
       var numero = converterParaNumero_(caso[par[2]]);
       return numero !== '' && numero !== null && !isNaN(numero) && Number(numero) !== 0;
@@ -14409,7 +14455,7 @@ function produtividadeDaEquipeSemRelogio_(idDoCanal, filtros, periodoPedido) {
     cartoes: cartoes,
     componentes: componentes,
 
-    premios: colunasDosPremios ? graficoDosPremios_(casos, colunasDosPremios) : null,
+    premios: colunasDosPremios ? graficoDosPremios_(casos, colunasDosPremios, canal) : null,
 
     retidoAcumulado: retidoAcumuladoNosTresMeses_(canal, quem, disponiveis, filtros),
     porAnalista: colunasDosPremios ? quadroPorAnalista_(casos, canal, colunasDosPremios) : null,
@@ -14752,6 +14798,10 @@ function detalharComponenteSemRelogio_(idDoCanal, idDoComponente, chaveDoPonto, 
   var quem = exigirTela_('produtividade');
   var canal = canalQueEuPossoVer_(idDoCanal, quem);
 
+  if (String(idDoComponente) === RECC_DETALHE_DO_PREMIO_RETIDO) {
+    return detalheDoPremioRetido_(canal, quem, filtros, periodoPedido, quantos);
+  }
+
   var componente = null;
   componentesDoCanal_(canal).forEach(function (um) {
     if (converterParaIdentificador_(um.id)
@@ -14761,17 +14811,8 @@ function detalharComponenteSemRelogio_(idDoCanal, idDoComponente, chaveDoPonto, 
     throw new Error('Este gráfico não existe mais. Recarregue a tela.');
   }
 
-  var periodo = resolverPeriodo_(periodoPedido);
-
   var canalDoPeriodo = canalComCompetencia_(canal);
-  var recentes = registrosDosPeriodos_(canalDoPeriodo, [{ de: periodo.de, ate: periodo.ate,
-    guardarSemData: guardaOsSemData_(periodo) }]).registros;
-
-  var meus = alcanceDaProdutividade_(
-    entreDuasDatas_(recentes, canalDoPeriodo, periodo.de, periodo.ate,
-      guardaOsSemData_(periodo)),
-    canal, quem);
-  var casos = aplicarFiltros_(meus, filtrosDoCanal_(canal, quem), filtros || {});
+  var casos = casosDoDetalhe_(canal, quem, filtros, periodoPedido);
 
   var estrutura = estruturaDaAba_(canal.aba);
   var posicao = posicaoDaColuna_(estrutura, componente.dimensao);
@@ -14795,6 +14836,45 @@ function detalharComponenteSemRelogio_(idDoCanal, idDoComponente, chaveDoPonto, 
     filaCompacta: true,
     total: escolhidos.length,
 
+    podeEditar: podeFazer_(quem.permissoes, RECC_ACOES.EDITAR)
+  };
+}
+
+function casosDoDetalhe_(canal, quem, filtros, periodoPedido) {
+  var periodo = resolverPeriodo_(periodoPedido);
+  var canalDoPeriodo = canalComCompetencia_(canal);
+  var recentes = registrosDosPeriodos_(canalDoPeriodo, [{ de: periodo.de, ate: periodo.ate,
+    guardarSemData: guardaOsSemData_(periodo) }]).registros;
+  var meus = alcanceDaProdutividade_(
+    entreDuasDatas_(recentes, canalDoPeriodo, periodo.de, periodo.ate, guardaOsSemData_(periodo)),
+    canal, quem);
+  return aplicarFiltros_(meus, filtrosDoCanal_(canal, quem), filtros || {});
+}
+
+var RECC_DETALHE_DO_PREMIO_RETIDO = '@PREMIO_RETIDO';
+
+function detalheDoPremioRetido_(canal, quem, filtros, periodoPedido, quantos) {
+  var colunas = colunasDosPremios_(canal);
+  if (!colunas) throw new Error('Este canal não tem o prêmio retido.');
+  var escolhidos = soOsRetidos_(casosDoDetalhe_(canal, quem, filtros, periodoPedido), canal)
+    .filter(function (caso) {
+      var numero = converterParaNumero_(caso[colunas.retido]);
+      return numero !== '' && numero !== null && !isNaN(numero) && Number(numero) !== 0;
+    });
+
+  var comOValor = {};
+  Object.keys(canal).forEach(function (chave) { comOValor[chave] = canal[chave]; });
+  var declarado = String(canal.colunasDaFila || '');
+  comOValor.colunasDaFila = declarado
+    + (declarado.indexOf(':') >= 0 ? '; Prêmio retido: ' : (declarado ? ', ' : '')) + colunas.retido;
+  return {
+    titulo: 'Prêmio retido',
+    ponto: 'os casos Retido com valor',
+    colunas: colunasDaFila_(comOValor),
+    casos: compactarFila_(montarFila_(quantos === 'todos'
+      ? escolhidos : escolhidos.slice(-RECC_FILA_NA_ABERTURA), comOValor)),
+    filaCompacta: true,
+    total: escolhidos.length,
     podeEditar: podeFazer_(quem.permissoes, RECC_ACOES.EDITAR)
   };
 }
@@ -16888,9 +16968,17 @@ function atualizarPGO() {
   pulados = pulados.concat(dosNomes.pulados);
 
   esquecerCacheDaConfiguracao_();
-  var recado = laudoDaAtualizacao_('ATUALIZAÇÃO DO PGO', feito, pulados, paraVoce);
+  var recado = laudoDaAtualizacao_('ATUALIZAÇÃO DO PRISMA', feito, pulados, paraVoce);
   Logger.log(recado);
   return recado;
+}
+
+function exigirQueSejaOAcionador_(nomeDaFuncao, comoFazerPelaTela) {
+  var quemChama = emailParaComparar_(Session.getActiveUser().getEmail());
+  var quemExecuta = emailParaComparar_(Session.getEffectiveUser().getEmail());
+  if (!quemChama || quemChama === quemExecuta) return true;
+  throw new Error(nomeDaFuncao + '() é do acionador de tempo, e não se chama pela tela.'
+    + (comoFazerPelaTela ? ' ' + comoFazerPelaTela : ''));
 }
 
 function exigirPortaDoEditor_(nomeDaFuncao) {
@@ -17541,8 +17629,7 @@ function renomearOPremioMensalDaRet_(pulados, paraVoce) {
     feito.push('RET: a coluna "' + estrutura.cabecalhos[naAntiga] + '" agora se chama "'
       + NOVO + '" (o dado dentro dela não mudou)');
     paraVoce.push('RET: a coluna "' + estrutura.cabecalhos[naAntiga] + '" passou a se chamar "'
-      + NOVO + '". Relatório que lê a planilha pelo nome da coluna — o Power BI, por exemplo — '
-      + 'precisa do nome novo.');
+      + NOVO + '". Relatório ou fórmula que lê a planilha pelo nome da coluna precisa do nome novo.');
   } else if (naNova >= 0) {
     pulados.push('BASE_RET."' + NOVO + '" já existe');
   } else {
@@ -19326,8 +19413,7 @@ function blocoDosCampos_() {
       grafiaDiferente.length + ' campo(s) com o nome escrito diferente da planilha',
       algunsExemplos_(grafiaDiferente),
       'Nada quebra: o sistema acha a coluna nos dois jeitos. Se quiser os dois iguais, '
-        + 'acerte o cabeçalho na planilha ou a coluna Cabecalho na aba CAMPOS — lembrando '
-        + 'que o Power BI lê o nome que está na planilha.'));
+        + 'acerte o cabeçalho na planilha ou a coluna Cabecalho na aba CAMPOS.'));
   }
 
   if (!semColuna.length && !obrigatoriosDesligados.length) {

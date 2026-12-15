@@ -2709,6 +2709,28 @@ async function rodar() {
     await pagina.setViewportSize({ width: 1366, height: 900 });
   });
 
+  console.log('\nO Prêmio retido abre os casos (Etapa 105)');
+
+  await teste('Produtividade (RET): clicar no Prêmio retido lista os casos Retido que formam o valor', async () => {
+    vm.runInContext(`inserirVariosRegistros_('BASE_RET', [{ 'nome do cliente': 'Retido do detalhe',
+      analista: 'Ana Martins', status: 'Retido', 'valor do prêmio retido': 777,
+      'data de recepção do protocolo': new Date(), 'Data reteve': new Date() }])`, contexto);
+    await pagina.setViewportSize({ width: 1366, height: 900 });
+    await pagina.click('[data-tela="produtividade"]');
+    await pagina.waitForTimeout(600);
+    const naRet = pagina.locator('[data-canal]', { hasText: 'RET' }).first();
+    if (await naRet.count()) await naRet.click();
+    await pagina.waitForSelector('[data-premios] button[data-detalhar-premio]', { timeout: 15000 });
+    contem(await pagina.textContent('[data-premios]'), 'O Prêmio retido conta só os casos Retido');
+    await pagina.click('[data-premios] button[data-detalhar-premio]');
+    await pagina.waitForFunction(() => /Prêmio retido · os casos Retido com valor/.test(
+      (document.getElementById('detalhe-do-painel') || {}).textContent || ''), null, { timeout: 15000 });
+    const detalhe = await pagina.textContent('#detalhe-do-painel');
+    contem(detalhe, 'Retido do detalhe');
+    const colunas = await pagina.$$eval('#detalhe-do-painel thead th', (es) => es.map((e) => e.textContent));
+    verdadeiro(colunas.indexOf('Prêmio retido') >= 0, 'a coluna do valor: ' + colunas.join(' | '));
+  });
+
   await teste('Configurações › Propostas repetidas: os dois modos, "a mais recente" e excluir com o aviso', async () => {
     const ids = vm.runInContext(`(function () {
       var mes = function (d) { return new Date(new Date().getFullYear(), new Date().getMonth() - 1, d, 10); };

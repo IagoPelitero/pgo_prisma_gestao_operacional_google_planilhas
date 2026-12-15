@@ -2302,7 +2302,13 @@ function converterParaNumero_(valor) {
   var negativo = /^\(.*\)$/.test(texto) || texto.indexOf('-') === 0;
   texto = texto.replace(/[()\-]/g, '');
 
-  if (texto.indexOf(',') >= 0) {
+  if (texto.indexOf(',') >= 0 && texto.indexOf('.') >= 0
+    && texto.lastIndexOf('.') > texto.lastIndexOf(',')) {
+    // Os dois, com o PONTO por último: o padrão americano, "1,234.56" — a
+    // vírgula é milhar (Etapa 105: antes virava 1,23456). Vem da planilha de
+    // origem configurada em inglês.
+    texto = texto.replace(/,/g, '');
+  } else if (texto.indexOf(',') >= 0) {
     // Formato brasileiro: ponto é milhar, vírgula é decimal.
     texto = texto.replace(/\./g, '').replace(',', '.');
   } else if (/^\d{1,3}(\.\d{3})+$/.test(texto)) {
@@ -2315,14 +2321,45 @@ function converterParaNumero_(valor) {
   return negativo ? -n : n;
 }
 
-/** Aceita Date, "dd/MM/yyyy" e "yyyy-MM-dd". */
+/**
+ * O texto que a planilha leria como FÓRMULA, como texto (Etapa 105). Começar
+ * com "=" (ou "+", "-", "@", que o Sheets também tenta calcular) ganha o
+ * apóstrofo na frente: a planilha guarda e mostra o texto, sem o apóstrofo.
+ * Um "=IMPORTXML(…)" digitado num caso não pode virar fórmula que manda dado
+ * da planilha para fora. É para as abas SEM o formato de texto puro (as de
+ * análise): nas bases, a coluna de texto já tem o formato "@", e lá o texto
+ * fica texto sem precisar disto.
+ */
+function textoSemFormula_(valor) {
+  return typeof valor === 'string' && /^[=+\-@]/.test(valor) ? "'" + valor : valor;
+}
+
+/**
+ * A ordem alfabética de nomes, como se lê (Etapa 105): sem olhar acento nem
+ * maiúscula. A ordem padrão do JavaScript põe "Ângela" e "Érica" depois de
+ * "Zuleica" — o código do "Â" vem depois do "Z". Empate sem acento: a grafia
+ * desempata, e a ordem é sempre a mesma.
+ */
+function compararNomes_(um, outro) {
+  var a = String(um === null || um === undefined ? '' : um);
+  var b = String(outro === null || outro === undefined ? '' : outro);
+  var semAcentoA = a.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  var semAcentoB = b.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (semAcentoA !== semAcentoB) return semAcentoA < semAcentoB ? -1 : 1;
+  return a < b ? -1 : (a > b ? 1 : 0);
+}
+
+/** Aceita Date, "dd/MM/yyyy" (com ou sem a hora, que é ignorada) e "yyyy-MM-dd". */
 function converterParaData_(valor) {
   if (valor === null || valor === undefined || valor === '') return '';
   if (Object.prototype.toString.call(valor) === '[object Date]') {
     return isNaN(valor.getTime()) ? '' : valor;
   }
   var texto = String(valor).trim();
-  var br = texto.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  // Com a hora junto ("15/12/2026 10:30:00"), vale o dia (Etapa 105). A
+  // planilha de origem que mostra a recepção com hora fazia o caso entrar SEM
+  // data — e sumir dos períodos —, sem aviso.
+  var br = texto.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T]+\d{1,2}:\d{2}(?::\d{2})?)?$/);
   if (br) return diaQueExiste_(Number(br[3]), Number(br[2]), Number(br[1]));
   var iso = texto.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (iso) return diaQueExiste_(Number(iso[1]), Number(iso[2]), Number(iso[3]));
@@ -2385,6 +2422,20 @@ function converterParaDataEHora_(valor) {
     }
     return dia;
   }
+  // "2026-12-15" e "2026-12-15 10:30" (Etapa 105): o dia e a hora DAQUI. O
+  // `new Date("2026-12-15")` lê meia-noite de Londres — às 21 h do dia
+  // anterior em São Paulo, e o carimbo caía um dia antes.
+  var iso = texto.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?$/);
+  if (iso) {
+    var doIso = diaQueExiste_(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+    if (!doIso) return '';
+    if (iso[4] !== undefined) {
+      if (Number(iso[4]) > 23 || Number(iso[5]) > 59) return '';
+      doIso.setHours(Number(iso[4]), Number(iso[5]), Number(iso[6] || 0));
+    }
+    return doIso;
+  }
+  // Com o fuso escrito ("…Z", "…-03:00"), o instante é o que o texto diz.
   var d = new Date(texto);
   return isNaN(d.getTime()) ? '' : d;
 }
@@ -2524,7 +2575,7 @@ function abaOndeQuerQueElaMore_(nomeDaAba) {
     if (!deFora) {
       throw new Error('A planilha de cadastros abriu, mas não tem uma aba '
         + 'chamada "' + nomeDaAba + '". Crie a aba lá, ou desligue a planilha '
-        + 'de cadastros em Configurações › Estrutura para o PGO voltar a usar '
+        + 'de cadastros em Configurações › Estrutura para o Prisma voltar a usar '
         + 'a aba daqui.');
     }
     return deFora;
@@ -2567,7 +2618,7 @@ function planilhaDeCadastros_() {
     throw new Error('Não consegui abrir a planilha de cadastros (' + id + '): '
       + (erro.message || erro) + ' As corretoras, as SUSEPs bloqueadas e as '
       + 'listas de analistas moram nela. Confira se o Id está certo e se a '
-      + 'conta que abre o PGO tem acesso a ela — é quase sempre isso. '
+      + 'conta que abre o Prisma tem acesso a ela — é quase sempre isso. '
       + 'Em Configurações › Estrutura dá para conferir a ligação ou desligá-la.');
   }
   return planilhaDeCadastrosAberta;
@@ -2652,7 +2703,7 @@ function exigirQuePossaEscreverNaAbaDeFora_(nomeDaAba) {
   throw new Error('A aba "' + nomeDaAba + '" vem da planilha de cadastros e '
     + 'ainda não pode ser editada daqui: faltam as colunas '
     + pode.faltando.join(', ') + '. Acrescente-as na primeira linha da aba, lá '
-    + 'na planilha de cadastros, e o PGO passa a gravar nela. Enquanto isso, '
+    + 'na planilha de cadastros, e o Prisma passa a gravar nela. Enquanto isso, '
     + 'ele continua LENDO a aba normalmente — e para mudar um cadastro, edite '
     + 'a planilha de cadastros direto.');
 }

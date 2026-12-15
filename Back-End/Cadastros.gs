@@ -214,7 +214,7 @@ function segmentosConhecidos_(todas) {
     vistos[chave] = true;
     lista.push(uma.segmento);
   });
-  return lista.sort();
+  return lista.sort(compararNomes_);   // Etapa 105: o acento não manda o nome para o fim
 }
 
 // ============================================================================
@@ -1377,6 +1377,22 @@ function reuniaoConferida_(valores) {
   return pronta;
 }
 
+/**
+ * As células de TEXTO da reunião com o formato de texto puro, antes de gravar
+ * (Etapa 105) — o mesmo que as bases fazem. A Agenda é uma aba do PO, sem
+ * formato garantido: um "=IMPORTXML(…)" digitado nas observações viraria
+ * fórmula. As datas e as colunas que não são da reunião ficam como estão.
+ */
+function textosDaReuniaoComoTexto_(faixa, agenda) {
+  var formatos = faixa.getNumberFormats()[0];
+  RECC_CAMPOS_DA_AGENDA.forEach(function (campo) {
+    if (campo.tipo === 'data') return;
+    var i = agenda.posicoes[campo.chave];
+    if (i !== undefined && i >= 0 && i < formatos.length) formatos[i] = '@';
+  });
+  faixa.setNumberFormats([formatos]);
+}
+
 /** Registra uma reunião: uma linha nova no fim da Agenda. */
 function registrarReuniao(idDoCanal, valores, envio) {
   var quem = exigirPermissao_(RECC_ACOES.CRIAR);
@@ -1397,7 +1413,9 @@ function registrarReuniao(idDoCanal, valores, envio) {
         nova[agenda.posicoes[campo.chave]] = pronta[campo.chave];
       });
       linha = agenda.aba.getLastRow() + 1;
-      agenda.aba.getRange(linha, 1, 1, agenda.largura).setValues([nova]);
+      var faixaNova = agenda.aba.getRange(linha, 1, 1, agenda.largura);
+      textosDaReuniaoComoTexto_(faixaNova, agenda);   // Etapa 105
+      faixaNova.setValues([nova]);
     } finally {
       trava.releaseLock();
     }
@@ -1443,6 +1461,7 @@ function salvarReuniao(idDoCanal, linha, valores, original) {
     RECC_CAMPOS_DA_AGENDA.forEach(function (campo) {
       atual[agenda.posicoes[campo.chave]] = pronta[campo.chave];
     });
+    textosDaReuniaoComoTexto_(faixa, agenda);   // Etapa 105
     faixa.setValues([atual]);
   } finally {
     trava.releaseLock();

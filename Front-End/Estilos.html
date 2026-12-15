@@ -2866,6 +2866,13 @@ table.fila.legado td { color: var(--suave); }
 .dupla-de-graficos > .graficos { margin-top: 0; display: block; }
 .barras-de-premio { list-style: none; margin: 4px 0 16px; padding: 0; display: grid; gap: 14px; }
 .barra-de-premio { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: baseline; }
+/* A barra do Prêmio retido abre os casos (Etapa 105). */
+.barra-de-premio.clicavel { cursor: pointer; }
+.barra-de-premio.clicavel:hover .barra-de-premio-nome { text-decoration: underline; }
+.link-de-detalhe {
+  background: none; border: 0; padding: 0; font: inherit; color: var(--destaque);
+  text-decoration: underline; cursor: pointer; text-align: left;
+}
 .barra-de-premio-nome { font-weight: 600; font-size: 14px; }
 .barra-de-premio-valor { font-family: var(--fonte-dado); font-size: 13.5px; }
 .barra-de-premio-trilho {

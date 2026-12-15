@@ -238,6 +238,12 @@ function listarCamposDoCanalSemRelogio_(idDoCanal) {
         // Coluna que sumiu da planilha aparece marcada, em vez de o campo
         // simplesmente parar de funcionar sem ninguém entender por quê.
         colunaExiste: posicaoDaColuna_(estrutura, campo.Cabecalho) >= 0,
+        // O nome ESCRITO na linha 1 (Etapa 105): desde a 2.03, a RET e a Mesa têm
+        // na planilha o nome novo (Nome_segurado), e o campo, o de sempre.
+        cabecalhoNaPlanilha: (function () {
+          var posicao = posicaoDaColuna_(estrutura, campo.Cabecalho);
+          return posicao >= 0 && estrutura.naPlanilha ? estrutura.naPlanilha[posicao] : String(campo.Cabecalho);
+        })(),
         /*
           Em que ajustes do canal esta coluna está citada — vazio quando em
           nenhum. Vai junto da lista para a tela poder DIZER ANTES por que o
@@ -915,60 +921,6 @@ function conferirColunaDoCarimbo_(tipo, canalId, coluna) {
     + (aceitas.length ? ': ' + aceitas.join(', ') : '') + '.');
 }
 
-/**
- * Em quantos casos este item de lista está gravado.
- *
- * Lê só as COLUNAS dos campos que usam a lista do item (o Assunto, para um
- * assunto; o Status, para um status) — e não a linha inteira de todas as
- * bases, que com 200 mil casos estouraria o tempo do Apps Script. Lista que
- * nenhum campo usa (Origem, Cargo, Disponibilidade) continua sendo procurada
- * em todas as colunas, como antes: não há como saber onde ela foi gravada.
- */
-function quantosCasosUsam_(item) {
-  var procurado = normalizarParaComparar_(item.Nome);
-  var lista = String(item.Tipo || '').trim().toUpperCase();
-  var doCanal = converterParaIdentificador_(item.CanalId);
-  var campos = lerRegistros_('CAMPOS');
-  var quantos = 0;
-
-  canaisVisiveis_().forEach(function (canal) {
-    if (doCanal && converterParaIdentificador_(canal.id) !== doCanal) return;
-    var estrutura;
-    try {
-      estrutura = estruturaDaAba_(canal.aba);
-    } catch (erro) {
-      return;
-    }
-
-    var colunas = [];
-    campos.forEach(function (campo) {
-      if (converterParaIdentificador_(campo.CanalId) !== converterParaIdentificador_(canal.id)) return;
-      if (String(lerConfiguracaoDoCampo_(campo).catalogo || '').trim().toUpperCase() !== lista) return;
-      colunasDoCampo_(campo, { cabecalho: String(campo.Cabecalho || '') }).forEach(function (cabecalho) {
-        if (posicaoDaColuna_(estrutura, cabecalho) >= 0 && colunas.indexOf(cabecalho) < 0) {
-          colunas.push(cabecalho);
-        }
-      });
-    });
-    if (!colunas.length) {
-      colunas = estrutura.cabecalhos.filter(function (cabecalho) {
-        return cabecalho && String(cabecalho).charAt(0) !== '_';
-      });
-    }
-
-    var linhasQueTem = {};
-    colunas.forEach(function (cabecalho) {
-      lerColunaInteira_(canal.aba, cabecalho).forEach(function (valor, i) {
-        if (!linhasQueTem[i] && normalizarParaComparar_(valor) === procurado) {
-          linhasQueTem[i] = true;
-          quantos++;
-        }
-      });
-    });
-  });
-  return quantos;
-}
-
 /* ============================================================================
    AS LISTAS EM SI — criar, renomear e excluir
    ============================================================================
@@ -1148,18 +1100,11 @@ function excluirLista(chave) {
   return { nome: lista.nome, itens: apagados };
 }
 
-/** Em quantos casos o item está gravado — para o aviso antes de excluir. */
-function usoDoItemDoCatalogo(id) {
-  exigirPermissao_(RECC_ACOES.CONFIGURAR);
-  var item = buscarRegistros_('CATALOGO', 'Id', converterParaIdentificador_(id), 1)[0];
-  if (!item) throw new Error('Item ' + id + ' não encontrado.');
-  return { nome: String(item.Rotulo || item.Nome), casos: quantosCasosUsam_(item) };
-}
-
 /**
  * Exclui um item da lista, de vez — decisão do PO: "exclui, e os casos
  * mantêm o texto". O item some da lista e do formulário; o que já está
- * gravado nos casos fica como está. A tela avisa antes, dizendo em quantos.
+ * gravado nos casos fica como está. A tela avisa antes, com o aviso de atenção
+ * (sem contar em quantos casos desde a Etapa 85: contar lia a base inteira).
  */
 function excluirItemDoCatalogo(id) {
   // No cronômetro (Etapa 85): passando de 8 s, a aba ERROS diz onde foi o tempo.
@@ -2113,7 +2058,7 @@ function conferirQueONomeDaAbaServe_(nomeDaAba) {
   }
   if (nome.charAt(0) === '_') {
     throw new Error('Nome de aba não começa com "_": esse prefixo marca o que '
-      + 'é de sistema, e o Power BI o usa para saber o que ignorar.');
+      + 'é de sistema, e o que começa com ele fica de fora dos relatórios.');
   }
 }
 
@@ -2831,6 +2776,8 @@ const RECC_BATIMENTO_DO_ACIONADOR_DA_AUDITORIA = 'AUDITORIA.ACIONADOR_RODOU';
  * faria: obedece aos mesmos 2 meses, e copia antes de apagar.
  */
 function arquivarAuditoriaAgendada() {
+  exigirQueSejaOAcionador_('arquivarAuditoriaAgendada',
+    'Para arquivar agora, use Configurações › Estrutura › "Arquivar agora".');   // Etapa 105
   // O batimento do acionador (Etapa 64): o diagnóstico confere se ele roda.
   try {
     PropertiesService.getScriptProperties()
@@ -3114,8 +3061,13 @@ function arquivarBaseAgora() {
   return resultado;
 }
 
-/** Para o ACIONADOR DE TEMPO, mensal — criado no editor do Apps Script. */
+/**
+ * Para o ACIONADOR DE TEMPO, mensal — criado no editor do Apps Script. Pela
+ * tela não: ela é o "Arquivar agora" sem a senha (achado da auditoria, Etapa 105).
+ */
 function arquivarBaseAgendada() {
+  exigirQueSejaOAcionador_('arquivarBaseAgendada',
+    'Para arquivar agora, use Configurações › Estrutura › "Arquivar agora", que pede a senha.');
   try {
     PropertiesService.getScriptProperties()
       .setProperty(RECC_BATIMENTO_DO_ACIONADOR_DA_BASE, String(new Date().getTime()));
@@ -4014,10 +3966,14 @@ function escreverAbaDeAnalise_(nomeDaAba, cabecalhos, linhas) {
   ajustarGrade_(aba, totalDeLinhas, totalDeColunas);
   aba.getRange(1, 1, aba.getMaxRows(), aba.getMaxColumns()).clearContent();
 
-  aba.getRange(1, 1, 1, totalDeColunas).setValues([cabecalhos]);
+  // Texto que começa com "=" vira texto, e não fórmula (Etapa 105): o que os
+  // casos têm escrito chega aqui, numa aba sem o formato de texto puro.
+  aba.getRange(1, 1, 1, totalDeColunas).setValues([cabecalhos.map(textoSemFormula_)]);
   aba.getRange(1, 1, 1, totalDeColunas).setFontWeight('bold');
   if (linhas.length) {
-    aba.getRange(2, 1, linhas.length, totalDeColunas).setValues(linhas);
+    aba.getRange(2, 1, linhas.length, totalDeColunas).setValues(linhas.map(function (linha) {
+      return linha.map(textoSemFormula_);
+    }));
   }
   aba.setFrozenRows(1);
   esquecerEstruturaLida_(nomeDaAba);
@@ -4057,15 +4013,17 @@ function ajustarGrade_(aba, linhas, colunas) {
  *
  * É esta a função para apontar um gatilho de horário no editor do Apps Script
  * (Acionadores › Adicionar acionador › `atualizarAnalisesAgendadas` › Baseado
- * em tempo). Ela é a única do arquivo que NÃO pede senha nem permissão: um
- * gatilho de horário roda sem ninguém logado, e uma senha ali não teria quem
- * digitar.
+ * em tempo). Ela NÃO pede senha nem permissão: um gatilho de horário roda sem
+ * ninguém logado, e uma senha ali não teria quem digitar. Desde a Etapa 105,
+ * também não se chama pela tela (exigirQueSejaOAcionador_).
  *
  * Uma análise que estoura não derruba as outras: o erro é anotado e a próxima
  * segue. Uma aba com nome inválido não pode deixar as outras cinco sem
  * atualizar.
  */
 function atualizarAnalisesAgendadas() {
+  exigirQueSejaOAcionador_('atualizarAnalisesAgendadas',
+    'Para gerar uma análise agora, use Configurações › Análises.');   // Etapa 105
   var canais = canaisVisiveis_();
   var feitas = [];
   var falharam = [];
@@ -4301,7 +4259,7 @@ function conferirPlanilhaDeCadastros(planilhaId, abasEscolhidas) {
     recado: faltando.length
       ? 'A planilha abriu, mas ' + faltando.length + ' aba(s) precisam de ajuste.'
       : 'Tudo certo: as ' + achadas.length + ' abas estão lá, com as colunas '
-        + 'que o PGO procura.'
+        + 'que o Prisma procura.'
         + (soLeitura
           ? ' ' + soLeitura + ' delas vão abrir só para leitura — veja abaixo.'
           : ' E todas aceitam cadastrar e editar por aqui.'),

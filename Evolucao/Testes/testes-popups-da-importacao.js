@@ -44,7 +44,7 @@ function rodarTestesDosPopupsDaImportacao() {
     const avisos = avisosPara({ vaoEntrar: 5, linhasNaFonte: 9, dePara: [],
       motivosParaPular: { repetida: 4, jaNoPgo: 3, repetidaNoArquivo: 1, pelaProposta: true, mes: 'outubro de 2026' } });
     igual(avisos.length, 2);
-    contem(avisos[0], '3 proposta(s)</strong> vão ficar de fora porque já estão no PGO em outubro de 2026');
+    contem(avisos[0], '3 proposta(s)</strong> vão ficar de fora porque já estão no Prisma em outubro de 2026');
     contem(avisos[1], '1 proposta(s)</strong> vão ficar de fora porque se repetem na própria planilha');
   });
 

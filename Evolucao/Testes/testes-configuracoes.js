@@ -1498,7 +1498,7 @@ function rodarTestesDeConfiguracoes() {
     const caso = lis.chamar('cadastrarCaso')(mesa.id, { status: 'Em andamento',
       nomedosegurado: 'Caso com sinistro', assunto: 'Sinistro' });
     const sinistro = lis.chamar('listarCatalogo')('ASSUNTO', '').find((i) => i.nome === 'Sinistro');
-    igual(lis.chamar('usoDoItemDoCatalogo')(sinistro.id).casos, 1, 'o aviso diz em quantos casos');
+    // A conta de "em quantos casos" saiu (Etapa 85; a função, na Etapa 105).
     const { medidor } = require('./simulador');
     medidor.zerar();
     const saiu = lis.chamar('excluirItemDoCatalogo')(sinistro.id);

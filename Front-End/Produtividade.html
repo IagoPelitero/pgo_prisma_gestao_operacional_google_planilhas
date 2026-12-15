@@ -149,24 +149,33 @@ var TelaProdutividade = (function () {
       + '<thead><tr><th>Prêmio</th><th class="direita">Valor</th>'
       + '<th class="direita">Casos com valor</th></tr></thead><tbody>'
       + premios.pontos.map(function (ponto) {
-        return '<tr><td>' + escapar(ponto.rotulo) + '</td><td class="direita">'
+        // O Prêmio retido abre a lista dos casos que formam o valor (Etapa 105).
+        var rotulo = ponto.chave === 'retido' && ponto.casos
+          ? '<button type="button" class="link-de-detalhe" data-detalhar-premio="retido">'
+            + escapar(ponto.rotulo) + '</button>'
+          : escapar(ponto.rotulo);
+        return '<tr><td>' + rotulo + '</td><td class="direita">'
           + emReais(ponto.valor) + '</td><td class="direita">' + ponto.casos + '</td></tr>';
       }).join('') + '</tbody></table></div>'
+      + '<p class="grafico-pe">O Prêmio retido conta só os casos Retido. Clique nele para ver os casos.</p>'
       + '</section></div>';
   }
 
   /**
    * As barras deitadas dos prêmios (Etapa 90, proposta aprovada): o nome e o
    * valor em cima, a barra embaixo, proporcional ao maior. Os números são os
-   * mesmos da tabela logo abaixo — as barras só os desenham. Não detalham ao
-   * clicar (nunca detalharam: os prêmios não são um gráfico de PAINEIS).
+   * mesmos da tabela logo abaixo — as barras só os desenham. A do Prêmio
+   * retido detalha ao clicar (Etapa 105); para o teclado, o mesmo está no nome
+   * dela, na tabela.
    */
   function barrasDosPremios(premios) {
     var maior = premios.pontos.reduce(function (m, p) { return Math.max(m, Number(p.valor) || 0); }, 0);
     return '<ul class="barras-de-premio" aria-hidden="true">'
       + premios.pontos.map(function (ponto) {
         var parte = maior ? Math.max((Number(ponto.valor) || 0) / maior * 100, 1.5) : 1.5;
-        return '<li class="barra-de-premio premio-' + escapar(ponto.chave) + '">'
+        var clicavel = ponto.chave === 'retido' && ponto.casos;
+        return '<li class="barra-de-premio premio-' + escapar(ponto.chave) + (clicavel ? ' clicavel' : '') + '"'
+          + (clicavel ? ' data-detalhar-premio="retido" title="Ver os casos"' : '') + '>'
           + '<span class="barra-de-premio-nome">' + escapar(ponto.rotulo) + '</span>'
           + '<strong class="barra-de-premio-valor">' + emReais(ponto.valor) + '</strong>'
           + '<span class="barra-de-premio-trilho"><span style="width:' + parte.toFixed(1) + '%"></span></span>'
@@ -864,6 +873,11 @@ var TelaProdutividade = (function () {
       exportar(botao.getAttribute('data-exportar'));
     });
 
+    // A barra e o nome do Prêmio retido abrem os casos que formam o valor (Etapa 105).
+    ligarCliques('[data-detalhar-premio]', function () {
+      detalhar(DETALHE_DO_PREMIO_RETIDO, 'retido');
+    });
+
     ligarCliques('[data-ponto]', function (elementoClicado) {
       var grafico = elementoClicado.closest('.grafico');
       if (!grafico) return;
@@ -893,6 +907,9 @@ var TelaProdutividade = (function () {
   }
 
   // `todos`: a lista vem com os 100 mais recentes; "Mostrar todos" pede o resto.
+  /** O "componente" da barra Prêmio retido, no servidor (RECC_DETALHE_DO_PREMIO_RETIDO). */
+  var DETALHE_DO_PREMIO_RETIDO = '@PREMIO_RETIDO';
+
   function detalhar(idDoComponente, chaveDoPonto, todos) {
     var caixa = elemento('detalhe-do-painel');
     caixa.innerHTML = '<p class="carregando-campos" role="status">Separando os casos…</p>';

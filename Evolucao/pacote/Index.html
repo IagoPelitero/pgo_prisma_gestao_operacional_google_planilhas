@@ -2372,6 +2372,13 @@ table.fila.legado td { color: var(--suave); }
 .dupla-de-graficos > .graficos { margin-top: 0; display: block; }
 .barras-de-premio { list-style: none; margin: 4px 0 16px; padding: 0; display: grid; gap: 14px; }
 .barra-de-premio { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: baseline; }
+
+.barra-de-premio.clicavel { cursor: pointer; }
+.barra-de-premio.clicavel:hover .barra-de-premio-nome { text-decoration: underline; }
+.link-de-detalhe {
+  background: none; border: 0; padding: 0; font: inherit; color: var(--destaque);
+  text-decoration: underline; cursor: pointer; text-align: left;
+}
 .barra-de-premio-nome { font-weight: 600; font-size: 14px; }
 .barra-de-premio-valor { font-family: var(--fonte-dado); font-size: 13.5px; }
 .barra-de-premio-trilho {
@@ -7937,7 +7944,7 @@ var TelaTabelaCorretoras = (function () {
       + ' value="' + escapar(fonteDaImportacao.aba) + '"'
       + ' placeholder="em branco = a primeira aba"></label>'
       + '</div>'
-      + '<p class="config-explica">A conta que abre o PGO precisa ter acesso a '
+      + '<p class="config-explica">A conta que abre o Prisma precisa ter acesso a '
       + 'essa planilha. Se não tiver, o sistema diz isso em vez de importar '
       + 'pela metade.</p>';
   }
@@ -8364,7 +8371,7 @@ var TelaImportacao = (function () {
       + '<input type="text" id="planilha-aba" value="' + escapar(fonte.aba) + '"'
       + ' placeholder="em branco = a aba do link (ou a primeira)"></label>'
       + '</div>'
-      + '<p class="imp-sub">A conta que abre o PGO precisa ter acesso a essa planilha.</p>';
+      + '<p class="imp-sub">A conta que abre o Prisma precisa ter acesso a essa planilha.</p>';
   }
 
   function desenharLaudo() {
@@ -8789,7 +8796,7 @@ var TelaImportacao = (function () {
     };
     return (motivos.jaNoPgo
       ? '<p class="config-dica aviso-de-carimbo">' + motivos.jaNoPgo + ' ' + oQue + ' ' + verbo
-        + ' porque <strong>já estão no PGO</strong>' + (motivos.mes ? ' em ' + escapar(motivos.mes) : '')
+        + ' porque <strong>já estão no Prisma</strong>' + (motivos.mes ? ' em ' + escapar(motivos.mes) : '')
         + lista(motivos.listaNoPgo || [], motivos.jaNoPgo) + '.</p>' : '')
       + (motivos.repetidaNoArquivo
         ? '<p class="config-dica aviso-de-carimbo">' + motivos.repetidaNoArquivo + ' ' + oQue + ' '
@@ -9068,7 +9075,7 @@ var TelaImportacao = (function () {
     }
     if (motivos.jaNoPgo) {
       avisos.push('<strong>' + motivos.jaNoPgo + ' ' + deQue + '</strong> vão ficar de fora porque '
-        + 'já estão no PGO' + (motivos.mes ? ' em ' + escapar(motivos.mes) : '') + '.');
+        + 'já estão no Prisma' + (motivos.mes ? ' em ' + escapar(motivos.mes) : '') + '.');
     }
     if (laudo.jaNoPrisma && laudo.jaNoPrisma.quantos && !decisaoJaNoPrisma) {
       avisos.push('<strong>' + laudo.jaNoPrisma.quantos + ' proposta(s)</strong> desta planilha já estão no '
@@ -9304,9 +9311,15 @@ var TelaProdutividade = (function () {
       + '<thead><tr><th>Prêmio</th><th class="direita">Valor</th>'
       + '<th class="direita">Casos com valor</th></tr></thead><tbody>'
       + premios.pontos.map(function (ponto) {
-        return '<tr><td>' + escapar(ponto.rotulo) + '</td><td class="direita">'
+
+        var rotulo = ponto.chave === 'retido' && ponto.casos
+          ? '<button type="button" class="link-de-detalhe" data-detalhar-premio="retido">'
+            + escapar(ponto.rotulo) + '</button>'
+          : escapar(ponto.rotulo);
+        return '<tr><td>' + rotulo + '</td><td class="direita">'
           + emReais(ponto.valor) + '</td><td class="direita">' + ponto.casos + '</td></tr>';
       }).join('') + '</tbody></table></div>'
+      + '<p class="grafico-pe">O Prêmio retido conta só os casos Retido. Clique nele para ver os casos.</p>'
       + '</section></div>';
   }
 
@@ -9315,7 +9328,9 @@ var TelaProdutividade = (function () {
     return '<ul class="barras-de-premio" aria-hidden="true">'
       + premios.pontos.map(function (ponto) {
         var parte = maior ? Math.max((Number(ponto.valor) || 0) / maior * 100, 1.5) : 1.5;
-        return '<li class="barra-de-premio premio-' + escapar(ponto.chave) + '">'
+        var clicavel = ponto.chave === 'retido' && ponto.casos;
+        return '<li class="barra-de-premio premio-' + escapar(ponto.chave) + (clicavel ? ' clicavel' : '') + '"'
+          + (clicavel ? ' data-detalhar-premio="retido" title="Ver os casos"' : '') + '>'
           + '<span class="barra-de-premio-nome">' + escapar(ponto.rotulo) + '</span>'
           + '<strong class="barra-de-premio-valor">' + emReais(ponto.valor) + '</strong>'
           + '<span class="barra-de-premio-trilho"><span style="width:' + parte.toFixed(1) + '%"></span></span>'
@@ -9901,6 +9916,10 @@ var TelaProdutividade = (function () {
       exportar(botao.getAttribute('data-exportar'));
     });
 
+    ligarCliques('[data-detalhar-premio]', function () {
+      detalhar(DETALHE_DO_PREMIO_RETIDO, 'retido');
+    });
+
     ligarCliques('[data-ponto]', function (elementoClicado) {
       var grafico = elementoClicado.closest('.grafico');
       if (!grafico) return;
@@ -9925,6 +9944,8 @@ var TelaProdutividade = (function () {
       });
     }
   }
+
+  var DETALHE_DO_PREMIO_RETIDO = '@PREMIO_RETIDO';
 
   function detalhar(idDoComponente, chaveDoPonto, todos) {
     var caixa = elemento('detalhe-do-painel');
@@ -10955,9 +10976,10 @@ var TelaConfiguracoes = (function () {
       + avisoDaColuna(campo)
       + campoDeTexto('rotulo', 'Rótulo na tela', campo.rotulo,
         'O que o analista lê. Trocar isto não mexe na planilha.')
-      + campoSomenteLeitura('Cabeçalho na planilha', campo.cabecalho,
-        'É o nome da coluna. Não muda por aqui — é o que amarra o dado ao '
-        + 'Power BI.')
+      + campoSomenteLeitura('Cabeçalho na planilha', campo.cabecalhoNaPlanilha || campo.cabecalho,
+        'É o nome da coluna na linha 1 da planilha. Não muda por aqui.'
+        + (campo.cabecalhoNaPlanilha && campo.cabecalhoNaPlanilha !== campo.cabecalho
+          ? ' Dentro do Prisma, ela é "' + campo.cabecalho + '" (Etapa 103).' : ''))
       + campoDeTexto('descricao', 'Dica embaixo do campo', campo.descricao, '')
       + campoDeTexto('secao', 'Seção do formulário', campo.secao,
         'Campos com a mesma seção aparecem juntos.')
@@ -11977,7 +11999,7 @@ var TelaConfiguracoes = (function () {
         'Uma linha explicando o que este canal trata.')
       + campoDeTexto('aba', 'Aba da planilha', '',
         'Em branco, o sistema sugere BASE_ com o nome do canal. Sem acento e '
-        + 'sem espaço — é o nome que o Power BI vai ler.')
+        + 'sem espaço.')
       + caixaDeOpcoes('icone', 'Ícone', SeletorDeCanal.nomesDosIcones(),
         SeletorDeCanal.nomesDosIcones()[0], '')
       + caixaDeMarcar('aproveitar-aba',
@@ -13028,7 +13050,7 @@ var TelaConfiguracoes = (function () {
       + 'Montar análise</button></div>'
       + '<p class="config-explica">Cada análise vira uma aba <code>'
       + escapar(dados.opcoes.prefixo) + '&lt;Nome&gt;</code> na planilha, com '
-      + 'os dados achatados — pronta para tabela dinâmica ou para o Power BI '
+      + 'os dados achatados — pronta para tabela dinâmica ou para um relatório '
       + 'apontar. É um <strong>retrato</strong>: vale o que valia na hora em '
       + 'que foi gerada, e não se atualiza sozinha.</p>'
       + '<p class="config-explica">Para atualizar sem clicar, aponte um '
@@ -13107,7 +13129,7 @@ var TelaConfiguracoes = (function () {
         ? '<p class="config-explica">Regerar apaga o retrato de agora, e por '
           + 'isso pede a senha de administrador. A aba é reaproveitada, nunca '
           + 'apagada e recriada: apagar mudaria o identificador dela, e todo '
-          + 'Power BI apontado para essa aba perderia o alvo em silêncio.</p>'
+          + 'relatório apontado para essa aba perderia o alvo em silêncio.</p>'
         : '')
       + '</form>';
 
@@ -13735,7 +13757,7 @@ var TelaConfiguracoes = (function () {
       + '<h4>Planilha de cadastros — a segunda base</h4>'
       + '<p class="config-explica">Corretoras, SUSEPs bloqueadas e as duas '
       + 'listas de analista podem morar em OUTRA planilha — <strong>escolha '
-      + 'quais</strong>; as outras continuam aqui. O PGO lê dela na hora, sem '
+      + 'quais</strong>; as outras continuam aqui. O Prisma lê dela na hora, sem '
       + 'copiar nada: o que mudar lá vale aqui na leitura seguinte. Isso deixa '
       + 'esta planilha mais leve. Para cadastrar e editar por aqui, a aba de lá '
       + 'precisa das colunas Id e _Visivel (o botão de conferir diz); sem elas, a '
@@ -13934,7 +13956,7 @@ var TelaConfiguracoes = (function () {
       + 'casos por canal a cada vez.</p></details>'
       + '<h4>Planilha das análises</h4>'
       + '<p class="config-explica">As abas ANALISE_* passam a morar em outra planilha: cada '
-      + 'uma sai daqui quando for gerada de novo. <strong>Tabela dinâmica ou Power BI '
+      + 'uma sai daqui quando for gerada de novo. <strong>Tabela dinâmica ou relatório '
       + 'apontado para elas precisa ser reapontado</strong> para a planilha nova. Em branco, '
       + 'elas ficam aqui.</p>'
       + '<form class="config-form" id="form-planilha-das-analises">'
