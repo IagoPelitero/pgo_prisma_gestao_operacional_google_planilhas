@@ -167,7 +167,7 @@ function resumoDasConfiguracoesSemRelogio_() {
       // fica em 0 de propósito — contar aqui leria a base inteira a cada vez
       // que Configurações abre; a seção conta quando é escolhida.
       { chave: 'propostas', titulo: 'Propostas repetidas',
-        descricao: 'A mesma proposta mais de uma vez na RET — e a exclusão da mais recente',
+        descricao: 'A mesma proposta mais de uma vez na RET. Marque os casos que sobram e exclua todos juntos',
         quantidade: 0 },
       { chave: 'estrutura', titulo: 'Estrutura',
         descricao: 'O laudo da planilha, a auditoria e a base antiga',

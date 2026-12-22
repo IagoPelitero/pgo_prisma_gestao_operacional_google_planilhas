@@ -3774,7 +3774,7 @@ function alcanceDaProdutividade_(registros, canal, quem) {
   }
 
   // EQUIPE, que é o padrão.
-  var minhaEquipe = nomesDaMinhaEquipe_(quem);
+  var minhaEquipe = nomesDaMinhaEquipe_(quem, canal.aba);
 
   // Quem não pertence a canal nenhum — quem administra — não tem "a minha
   // equipe". Para ele o alcance normal do nível vale, e ele já é amplo.

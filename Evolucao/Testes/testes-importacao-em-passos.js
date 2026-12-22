@@ -32,17 +32,23 @@ function pedaco(nomes, estado) {
     laudo: null, resultado: null, opcoes: { analistas: [], statusDoCanal: [] },
     analistasMarcados: {}, nomeDoLote: '', agendarDias: '', agendarPara: '', canalDeOrigem: '',
     oQueImportar: 'casos', statusQueVale: () => '', diaDaqui: (d) => 'D+' + d,
-    decisaoJaNoPrisma: '',   // a escolha da regra 2 (Etapa 100)
+    // As repetidas em grupos, a ordem da divisão e a conferência de novo (Etapa 106).
+    conferenciaVencida: false, listasAbertas: {}, ordemDaDivisao: 'az', deParaEscolhido: null,
+    colunaQueIdentifica: '',
   };
   const tudo = Object.assign(base, estado || {});
   const vars = Object.keys(tudo);
-  // A regra 2 (Etapa 100) entra no botão, no resumo e na contagem: vem sempre junto.
-  const comAjudantes = nomes.concat(['faltaDecidirOJaNoPrisma', 'desenharJaNoPrisma']
-    .filter((n) => nomes.indexOf(n) < 0));
+  // A faixa do pé, os grupos e a divisão se chamam entre si: vêm sempre juntos.
+  const comAjudantes = nomes.concat(['mioloDaBarra', 'porQueConferirDeNovo', 'ligacoesMudaram',
+    'oQueFaltaEscolher', 'faltaOCanalDeOrigem', 'resumoDoLote', 'gruposDeRepetidas', 'desenharRepetidas',
+    'quantosSao', 'quantosRepetem', 'dadosDasRepetidas', 'oQueRepete', 'semNegrito', 'escolhaDoGrupo',
+    'oQueAconteceu', 'listaDoGrupo', 'quaisLinhas', 'analistasNaOrdem', 'quemRecebe', 'fraseDaDivisao',
+    'mioloDaDivisao'].filter((n) => nomes.indexOf(n) < 0 && !tudo[n]));
   const corpo = comAjudantes.map((n) => corpoDe(tela, n)).join('\n')
     + "\nfunction ehChat() { return oQueImportar === 'chat'; }"
     + "\nfunction oQue(p) { return ehChat() ? (p ? 'atendimentos' : 'atendimento') : (p ? 'casos' : 'caso'); }"
     + "\nfunction escapar(t) { return String(t).replace(/</g, '&lt;'); }"
+    + '\n' + /  var ORDENS_DA_DIVISAO = .*;/.exec(tela)[0]
     + '\nreturn {' + nomes.join(',') + '};';
   // eslint-disable-next-line no-new-func
   return new Function(...vars, corpo)(...vars.map((v) => tudo[v]));
@@ -92,13 +98,14 @@ function rodarTestesDaImportacaoEmPassos() {
   teste('marcados, status e agendamento entram no resumo, nessa ordem', () => {
     igual(resumo({
       analistasMarcados: { Ana: true, Diego: true, Marcos: false },
-      opcoes: { statusDoCanal: ['Não trabalhado'] }, statusQueVale: () => 'Não trabalhado',
+      opcoes: { statusDoCanal: ['Não trabalhado'], analistas: [{ nome: 'Ana' }, { nome: 'Diego' }, { nome: 'Marcos' }] },
+      statusQueVale: () => 'Não trabalhado',
       agendarDias: '7', agendarPara: 'Pendente',
     }), 'Divididos entre Ana, Diego · status Não trabalhado · muda sozinho em D+7');
   });
 
   teste('canal com status e nenhum escolhido: "sem status"; sem destino, o agendamento não aparece', () => {
-    igual(resumo({ opcoes: { statusDoCanal: ['Em andamento'] }, agendarDias: '7', agendarPara: '' }),
+    igual(resumo({ opcoes: { statusDoCanal: ['Em andamento'], analistas: [] }, agendarDias: '7', agendarPara: '' }),
       'Sem divisão: fica o analista que vier na planilha · sem status');
   });
 
@@ -109,13 +116,13 @@ function rodarTestesDaImportacaoEmPassos() {
 
   teste('o botão diz quantos entram e fica desligado quando nenhum entra', () => {
     const laudo = { vaoEntrar: 0 };
-    const html = pedaco(['desenharBarra', 'resumoDoLote', 'faltaOCanalDeOrigem'], { laudo, opcoes: { canal: { nome: 'RET' }, analistas: [] } })
+    const html = pedaco(['desenharBarra'], { laudo, opcoes: { canal: { nome: 'RET' }, analistas: [] } })
       .desenharBarra();
     contem(html, '<strong>0 casos vão entrar em RET</strong>');
     contem(html, 'id="importar-agora" disabled>Importar 0 caso(s)</button>');
     contem(html, 'id="imp-resumo-do-lote"');
     contem(html, 'id="recomecar-da-barra"');
-    const um = pedaco(['desenharBarra', 'resumoDoLote', 'faltaOCanalDeOrigem'], { laudo: { vaoEntrar: 1 }, opcoes: { analistas: [] } })
+    const um = pedaco(['desenharBarra'], { laudo: { vaoEntrar: 1 }, opcoes: { analistas: [] } })
       .desenharBarra();
     contem(um, '<strong>1 caso vai entrar</strong>');
     verdadeiro(um.indexOf('disabled') < 0, 'com um caso, o botão vale');
@@ -123,38 +130,40 @@ function rodarTestesDaImportacaoEmPassos() {
 
   teste('RET: sem o Canal de origem escolhido, o botão fica travado — e o resumo pede a escolha (Etapa 91)', () => {
     const naRet = { analistas: [], canalDeOrigem: { coluna: 'canal', rotulo: 'Canal de origem', opcoes: [{ valor: 'URA', rotulo: 'URA' }] } };
-    const sem = pedaco(['desenharBarra', 'resumoDoLote', 'faltaOCanalDeOrigem'], { laudo: { vaoEntrar: 3 }, opcoes: naRet })
+    const sem = pedaco(['desenharBarra'], { laudo: { vaoEntrar: 3 }, opcoes: naRet })
       .desenharBarra();
     contem(sem, 'id="importar-agora" disabled>');
-    contem(sem, 'escolha o canal de origem');
-    const com = pedaco(['desenharBarra', 'resumoDoLote', 'faltaOCanalDeOrigem'],
+    contem(sem, 'Falta escolher: o canal de origem');
+    const com = pedaco(['desenharBarra'],
       { laudo: { vaoEntrar: 3 }, opcoes: naRet, canalDeOrigem: 'URA' }).desenharBarra();
     verdadeiro(com.indexOf('disabled') < 0, 'escolhido, o botão vale');
     contem(com, 'canal de origem URA');
   });
 
   teste('RET: propostas que já estão no Prisma travam o botão até a escolha (Etapa 100)', () => {
-    const laudo = { vaoEntrar: 2, jaNoPrisma: { quantos: 1, lista: [{ proposta: '7-1', mes: 'outubro de 2026',
-      status: 'Retido' }], decisao: '', comARegraDoMes: true } };
-    const sem = pedaco(['desenharBarra', 'resumoDoLote', 'faltaOCanalDeOrigem'], { laudo }).desenharBarra();
+    const comEscolha = (escolha) => ({ vaoEntrar: 2, repetidas: { distintas: 1, mes: 'dezembro de 2026', coluna: '',
+      grupos: [{ grupo: 'outroMes', quantos: 1, escolha, obrigatoria: true,
+        lista: [{ nome: '7-1', detalhe: 'outubro de 2026 · Retido' }] }] } });
+    const sem = pedaco(['desenharBarra'], { laudo: comEscolha('') }).desenharBarra();
     contem(sem, 'id="importar-agora" disabled>');
-    contem(sem, 'escolha o que fazer com as 1 proposta(s) que já estão no Prisma');
-    const com = pedaco(['desenharBarra', 'resumoDoLote', 'faltaOCanalDeOrigem'],
-      { laudo, decisaoJaNoPrisma: 'manter' }).desenharBarra();
+    contem(sem, 'Falta escolher: 1 proposta que já está no Prisma em outro mês');
+    const com = pedaco(['desenharBarra'], { laudo: comEscolha('manter') }).desenharBarra();
     verdadeiro(com.indexOf('disabled') < 0, 'escolhido, o botão vale');
   });
 
   teste('a escolha mostra o mês e o status, e marca o que foi escolhido (Etapa 100)', () => {
-    const laudo = { jaNoPrisma: { quantos: 3, lista: [{ proposta: '7-1', mes: 'outubro de 2026', status: 'Retido' }],
-      decisao: 'pular', comARegraDoMes: true } };
-    const html = pedaco(['desenharJaNoPrisma'], { laudo, decisaoJaNoPrisma: 'pular' }).desenharJaNoPrisma();
-    contem(html, '3 proposta(s) desta planilha já estão no Prisma em outro mês');
-    contem(html, '<strong>7-1</strong> (outubro de 2026 · Retido)');
-    contem(html, ' e mais 2');
-    contem(html, 'value="pular" checked> Pular as 3');
-    contem(html, 'value="manter"> Manter as 3 (importar mesmo assim)');
-    igual(pedaco(['desenharJaNoPrisma'], { laudo: { jaNoPrisma: { quantos: 0 } } }).desenharJaNoPrisma(), '');
-    igual(pedaco(['desenharJaNoPrisma'], { laudo: { jaNoPrisma: null } }).desenharJaNoPrisma(), '');
+    const repetidas = { distintas: 3, mes: 'dezembro de 2026', coluna: '',
+      grupos: [{ grupo: 'outroMes', quantos: 3, escolha: 'pular', obrigatoria: true,
+        lista: [{ nome: '7-1', detalhe: 'outubro de 2026 · Retido' }] }] };
+    const { desenharRepetidas } = pedaco(['desenharRepetidas'], { laudo: { repetidas } });
+    const html = desenharRepetidas(repetidas);
+    contem(html, '<b class="imp-quantos">3</b>já estão no Prisma <strong>em outro mês</strong>');
+    contem(html, '<span>7-1 · outubro de 2026 · Retido</span>');
+    contem(html, 'data-escolha="pular" aria-pressed="true">Pular</button>');
+    contem(html, 'data-escolha="manter" aria-pressed="false">Manter os dois</button>');
+    verdadeiro(html.indexOf('falta escolher') < 0, 'escolhido, não falta nada');
+    igual(desenharRepetidas({ grupos: [] }), '', 'sem repetida, sem caixa');
+    igual(desenharRepetidas(undefined), '', 'no chat também não há');
   });
 
   /* ----------------------------------------------------------------------- */
@@ -169,7 +178,7 @@ function rodarTestesDaImportacaoEmPassos() {
 
   teste('"Ficam de fora" só aparece quando alguma linha fica de fora', () => {
     const contagem = (laudo) => pedaco(['desenharContagem'], {
-      laudo, porQueRepetem: () => '', emReais: (v) => 'R$ ' + v,
+      laudo, emReais: (v) => 'R$ ' + v,
     }).desenharContagem();
     const limpo = contagem({ linhasNaFonte: 3, vaoEntrar: 3, vaoSerPuladas: 0, motivosParaPular: {} });
     verdadeiro(limpo.indexOf('Ficam de fora') < 0, 'nada fica de fora');
@@ -205,16 +214,15 @@ function rodarTestesDaImportacaoEmPassos() {
     const html = desenharAnalistas();
     contem(html, '<label class="imp-pessoa"><input type="checkbox" data-analista="Ana"><span>Ana</span></label>');
     contem(html, '<label class="imp-pessoa marcada"><input type="checkbox" data-analista="Diego" checked>');
-    const ligar = corpoDe(lerPeca('Importacao'), 'ligar');
-    const trecho = ligar.substring(ligar.indexOf("mudancas('[data-analista]'"), ligar.indexOf("elemento('nome-do-lote')"));
-    contem(trecho, "caixa.parentNode.className = 'imp-pessoa' + (caixa.checked ? ' marcada' : '');");
-    contem(trecho, 'atualizarResumoDoLote();');
-    verdadeiro(trecho.indexOf('desenhar()') < 0, 'redesenhar apagaria as buscas do de-para');
+    const ligar = corpoDe(lerPeca('Importacao'), 'ligarDivisao');
+    contem(ligar, 'redesenharDivisao();');
+    contem(ligar, 'atualizarBarra();');
+    verdadeiro(!/[^r]desenhar\(\)/.test(ligar), 'redesenhar tudo apagaria as buscas do de-para');
   });
 
   teste('o nome do lote atualiza o resumo do pé enquanto se digita', () => {
     contem(corpoDe(lerPeca('Importacao'), 'ligar'),
-      "if (nome) nome.addEventListener('input', function () { nomeDoLote = this.value; atualizarResumoDoLote(); });");
+      "if (nome) nome.addEventListener('input', function () { nomeDoLote = this.value; atualizarBarra(); });");
   });
 
   /* ----------------------------------------------------------------------- */
@@ -222,7 +230,8 @@ function rodarTestesDaImportacaoEmPassos() {
 
   teste('"trocar", "Recomeçar" e "Importar outro lote" voltam ao início, cada um com seu id', () => {
     const tela = lerPeca('Importacao');
-    contem(tela, "cliques('#recomecar-do-laudo, #recomecar-da-barra, #importar-outro-lote', function () {");
+    contem(tela, "cliques('#recomecar-do-laudo, #importar-outro-lote', recomecar);");
+    contem(tela, "cliques('#recomecar-da-barra', recomecar);");
     contem(tela, 'id="recomecar-do-laudo">trocar</button>');
     const desenho = pedaco(['desenhar'], {});
     verdadeiro(typeof desenho.desenhar === 'function');
@@ -245,4 +254,4 @@ function rodarTestesDaImportacaoEmPassos() {
   });
 }
 
-module.exports = { rodarTestesDaImportacaoEmPassos };
+module.exports = { rodarTestesDaImportacaoEmPassos, pedaco, corpoDe };

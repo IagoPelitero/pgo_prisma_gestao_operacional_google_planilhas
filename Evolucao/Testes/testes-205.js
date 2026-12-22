@@ -315,8 +315,9 @@ function rodarTestesDa205() {
     verdadeiro(depois < antes * 0.85, 'pelo menos 15% menor: ' + antes + ' → ' + depois);
   });
 
-  teste('a versão é a 2.05 (a próxima etapa troca este número)', () => {
-    igual(carregar('primeiro.adm@exemplo.com').chamar('RECC_VERSAO').numero, '2.05');
+  teste('a versão é a 2.05 ou mais nova', () => {
+    const numero = carregar('primeiro.adm@exemplo.com').chamar('RECC_VERSAO').numero;
+    verdadeiro(Number(numero) >= 2.05, 'versão ' + numero);
   });
 }
 

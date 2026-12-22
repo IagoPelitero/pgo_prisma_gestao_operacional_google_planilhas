@@ -58,11 +58,17 @@ var TelaImportacao = (function () {
   // A mudança de status agendada (Etapa 78): em branco, o lote não agenda nada.
   var agendarDias = '';
   var agendarPara = '';
-  // A regra 2 (Etapa 100): as propostas que já estão no Prisma — 'pular' ou
-  // 'manter', para todas. Vazio = não escolheu: o Importar fica travado
-  // (decisão do PO). Vale para a conferência em curso; conferir outro arquivo
-  // pede a escolha de novo.
-  var decisaoJaNoPrisma = '';
+  // As escolhas das repetidas, grupo por grupo (Etapa 106): { outroMes: 'manter' }.
+  // Só o que a pessoa clicou; o que já vem marcado quem diz é o servidor. Vale
+  // para a conferência em curso: outro arquivo, ou outra regra, recomeça.
+  var escolhasDasRepetidas = {};
+  // O servidor recusou porque o Prisma mudou depois da conferência.
+  var conferenciaVencida = false;
+  // Por quem a divisão começa (Etapa 106): 'menos', 'az' ou 'za'. Cada lote abre
+  // em "quem recebeu menos no mês" — a mesma ordem sempre favoreceria os mesmos.
+  var ordemDaDivisao = 'menos';
+  // As listas que a pessoa abriu: redesenhar um pedaço não pode fechá-las.
+  var listasAbertas = {};
   // O que importar. Na Mesa há dois destinos: os casos do canal e os
   // atendimentos do chat (pedido do PO: "ler uma planilha de chat ficou confuso"
   // — agora o chat entra por esta mesma tela). O fluxo é o mesmo; muda o
@@ -231,9 +237,9 @@ var TelaImportacao = (function () {
       + tituloDoPasso(2, 'Confira antes de gravar')
       + '<p class="imp-sub">O sistema leu a primeira linha e ligou cada coluna da sua planilha a '
       + 'uma coluna do canal. Ajuste o que estiver errado.</p>'
-      + desenharContagem()
+      + '<div id="imp-contagem">' + desenharContagem() + '</div>'
       + desenharDePara()
-      + desenharAmostra()
+      + '<div id="imp-amostra">' + desenharAmostra() + '</div>'
       + '</section>'
       + '<section class="imp-cartao">'
       + tituloDoPasso(3, ehChat() ? 'O lote' : 'Opções do lote')
@@ -243,24 +249,74 @@ var TelaImportacao = (function () {
       + desenharBarra();
   }
 
-  /** A faixa do pé: o que vai acontecer, e o botão. */
+  /*
+    A FAIXA DO PÉ: o que vai acontecer, e o botão.
+
+    Se as colunas ou a regra de repetição mudarem depois da conferência, os
+    números daqui são os de antes, e o botão vira "Conferir de novo" (Etapa 106).
+    Até a 105 a tela deixava importar assim: o servidor achava as repetidas,
+    recusava pedindo uma escolha, e a escolha não estava em lugar nenhum — foi o
+    que o PO viu ("não apareceu para escolher").
+  */
   function desenharBarra() {
-    return '<div class="imp-barra">'
-      + '<div class="imp-barra-texto"><strong>' + laudo.vaoEntrar + ' ' + oQue(laudo.vaoEntrar !== 1)
+    return '<div class="imp-barra' + (porQueConferirDeNovo() ? ' mudou' : '') + '" id="imp-barra">'
+      + mioloDaBarra() + '</div>';
+  }
+
+  function mioloDaBarra() {
+    var deNovo = porQueConferirDeNovo();
+    var titulo = deNovo ? deNovo.titulo : laudo.vaoEntrar + ' ' + oQue(laudo.vaoEntrar !== 1)
       + ' ' + (laudo.vaoEntrar === 1 ? 'vai' : 'vão') + ' entrar' + (opcoes.canal
-        ? ' em ' + escapar(opcoes.canal.nome) : '') + '</strong>'
-      + '<small id="imp-resumo-do-lote">' + escapar(resumoDoLote()) + '</small></div>'
+        ? ' em ' + escapar(opcoes.canal.nome) : '');
+    return '<div class="imp-barra-texto"><strong>' + titulo + '</strong>'
+      + '<small id="imp-resumo-do-lote">' + (deNovo ? deNovo.texto : escapar(resumoDoLote())) + '</small></div>'
       + '<div class="imp-barra-botoes">'
       + '<button type="button" class="botao vazado" id="recomecar-da-barra">Recomeçar</button>'
-      + '<button type="button" class="botao" id="importar-agora"'
-      + (laudo.vaoEntrar && !faltaOCanalDeOrigem() && !faltaDecidirOJaNoPrisma() ? '' : ' disabled') + '>'
-      + 'Importar ' + laudo.vaoEntrar + ' ' + oQue(false) + '(s)</button></div></div>';
+      + (deNovo
+        ? '<button type="button" class="botao" id="conferir-de-novo">Conferir de novo</button>'
+        : '<button type="button" class="botao" id="importar-agora"'
+          + (laudo.vaoEntrar && !oQueFaltaEscolher().length ? '' : ' disabled') + '>'
+          + 'Importar ' + laudo.vaoEntrar + ' ' + oQue(false) + '(s)</button>')
+      + '</div>';
+  }
+
+  /** Por que os números da tela não valem mais — ou null, quando ainda valem. */
+  function porQueConferirDeNovo() {
+    if (conferenciaVencida) {
+      return { titulo: 'O Prisma mudou depois da conferência',
+        texto: 'Entraram casos com propostas desta planilha. Confira de novo para escolher o que fazer com elas.' };
+    }
+    var mudou = ligacoesMudaram() ? 'As colunas mudaram'
+      : (!ehChat() && (colunaQueIdentifica || '') !== (laudo.colunaQueIdentifica || '')
+        ? 'A regra de repetição mudou' : '');
+    if (!mudou) return null;
+    return { titulo: mudou + ' depois da conferência',
+      texto: 'Confira de novo para os números' + (ehChat() ? '' : ', e a escolha das repetidas,')
+        + ' valerem para o que vai entrar.' };
+  }
+
+  /** O de-para da tela é outro, comparado com o que foi conferido? */
+  function ligacoesMudaram() {
+    return !!deParaEscolhido && deParaEscolhido.some(function (par, i) {
+      return (par.paraAColuna || '') !== (laudo.dePara[i].paraAColuna || '');
+    });
+  }
+
+  /** O que ainda falta a pessoa escolher para o Importar abrir, em palavras. */
+  function oQueFaltaEscolher() {
+    if (ehChat()) return [];
+    return (faltaOCanalDeOrigem() ? ['o ' + opcoes.canalDeOrigem.rotulo.toLowerCase()] : [])
+      .concat(gruposDeRepetidas().filter(function (grupo) { return !grupo.escolha; }).map(function (grupo) {
+        return quantosRepetem(grupo) + ' que ' + semNegrito(oQueRepete(grupo));
+      }));
   }
 
   /** "Divididos entre Ana e Diego · status Não trabalhado · muda sozinho em 24/11/2026". */
   function resumoDoLote() {
     if (ehChat()) return nomeDoLote ? 'Lote "' + nomeDoLote + '"' : 'Dê um nome ao lote antes de importar.';
-    var marcados = Object.keys(analistasMarcados).filter(function (nome) { return analistasMarcados[nome]; });
+    var falta = oQueFaltaEscolher();
+    if (falta.length) return 'Falta escolher: ' + falta.join(' e ');
+    var marcados = quemRecebe().map(function (pessoa) { return pessoa.nome; });
     var partes = [marcados.length ? 'Divididos entre ' + marcados.join(', ')
       : 'Sem divisão: fica o analista que vier na planilha'];
     if ((opcoes.statusDoCanal || []).length) {
@@ -268,30 +324,26 @@ var TelaImportacao = (function () {
     }
     var dias = Number(agendarDias);
     if (agendarDias !== '' && dias >= 1 && agendarPara) partes.push('muda sozinho em ' + diaDaqui(dias));
-    if (opcoes.canalDeOrigem) {
-      partes.push(canalDeOrigem ? opcoes.canalDeOrigem.rotulo.toLowerCase() + ' ' + canalDeOrigem
-        : 'escolha o ' + opcoes.canalDeOrigem.rotulo.toLowerCase());
-    }
-    if (faltaDecidirOJaNoPrisma()) {
-      partes.push('escolha o que fazer com as ' + laudo.jaNoPrisma.quantos + ' proposta(s) que já estão no Prisma');
-    }
+    if (opcoes.canalDeOrigem) partes.push(opcoes.canalDeOrigem.rotulo.toLowerCase() + ' ' + canalDeOrigem);
     return partes.join(' · ');
   }
 
-  function atualizarResumoDoLote() {
-    var caixa = elemento('imp-resumo-do-lote');
-    if (caixa) caixa.textContent = resumoDoLote();
+  function atualizarBarra() {
+    var barra = elemento('imp-barra');
+    if (!barra || !laudo) return;
+    barra.className = 'imp-barra' + (porQueConferirDeNovo() ? ' mudou' : '');
+    barra.innerHTML = mioloDaBarra();
+    ligarBarra();
   }
 
+  /** Os números do lote e, embaixo, os grupos de repetidas. */
   function desenharContagem() {
     return '<div class="imp-numeros">'
       + '<div class="imp-numero"><span>Linhas na origem</span><strong>' + laudo.linhasNaFonte + '</strong></div>'
       + '<div class="imp-numero bom"><span>Vão entrar</span><strong>' + laudo.vaoEntrar + '</strong></div>'
       + (laudo.vaoSerPuladas
         ? '<div class="imp-numero atencao" title="' + laudo.motivosParaPular.vazia + ' em branco, '
-          + laudo.motivosParaPular.repetida + ' repetidas'
-          + (laudo.motivosParaPular.noPrismaPuladas ? ', ' + laudo.motivosParaPular.noPrismaPuladas
-            + ' já no Prisma' : '') + '"><span>Ficam de fora</span><strong>'
+          + laudo.motivosParaPular.repetida + ' repetidas"><span>Ficam de fora</span><strong>'
           + laudo.vaoSerPuladas + '</strong></div>' : '')
       + (laudo.premios || []).map(function (premio) {
         return '<div class="imp-numero" title="Soma da coluna &quot;' + escapar(premio.coluna)
@@ -300,8 +352,7 @@ var TelaImportacao = (function () {
           + '</strong></div>';
       }).join('')
       + '</div>'
-      + porQueRepetem(laudo.motivosParaPular, 'vão ficar de fora')
-      + desenharJaNoPrisma()
+      + desenharRepetidas(laudo.repetidas)
       + (laudo.passaDoLimite
         ? '<p class="aviso-janela">São ' + laudo.linhasNaFonte + ' linhas, e o '
           + 'limite é ' + laudo.limite + '. Divida em levas: se o mapeamento '
@@ -408,7 +459,8 @@ var TelaImportacao = (function () {
       });
     });
 
-    return '<details class="imp-amostra"' + (algumCarimboEscolhido(deParaEscolhido || laudo.dePara)
+    return '<details class="imp-amostra" data-lista="amostra"' + (listasAbertas.amostra
+      || algumCarimboEscolhido(deParaEscolhido || laudo.dePara)
       ? ' open' : '') + '><summary>Ver as ' + laudo.amostra.length
       + ' primeiras linhas como vão ficar</summary>'
       + '<div class="rolagem-tabela"><table class="fila"><thead><tr>'
@@ -490,7 +542,7 @@ var TelaImportacao = (function () {
               + (colunaQueIdentifica === coluna ? ' selected' : '') + '>'
               + escapar(coluna) + '</option>';
           })).join('')
-        + '</select>', 'O que já está no Prisma é pulado, e o resumo acima diz quantos.')
+        + '</select>', 'As repetidas aparecem no passo 2, com a escolha de cada grupo.')
       + desenharAnalistas()
       + escolhaDoStatusDoLote()
       + escolhaDaDataDeRecepcao()
@@ -627,46 +679,141 @@ var TelaImportacao = (function () {
     return !ehChat() && !!(opcoes && opcoes.canalDeOrigem) && !canalDeOrigem;
   }
 
-  /** A regra 2 achou propostas no Prisma, e ninguém escolheu ainda (Etapa 100). */
-  function faltaDecidirOJaNoPrisma() {
-    return !ehChat() && !!(laudo && laudo.jaNoPrisma && laudo.jaNoPrisma.quantos) && !decisaoJaNoPrisma;
-  }
-
-  function atualizarBotaoDeImportar() {
-    var botao = elemento('importar-agora');
-    if (botao && laudo) botao.disabled = !laudo.vaoEntrar || faltaOCanalDeOrigem() || faltaDecidirOJaNoPrisma();
-  }
-
   /*
-    A REGRA 2 (Etapa 100, pedido do PO): a proposta da planilha já está no
-    Prisma — em qualquer mês, em qualquer status. Uma decisão só, para todas:
-    pular ou manter. Até escolher, o Importar fica travado. Escolher confere de
-    novo, para os números de cima e do pé dizerem o que vai acontecer.
+    AS REPETIDAS: UM GRUPO, UMA ESCOLHA (Etapa 106, pedido do PO: "não apareceu
+    para escolher se quero manter os 2 ou pular"). O servidor diz os grupos e o
+    que já vem marcado; o que ele manda sem escolha trava o Importar até a pessoa
+    clicar. E manda a conta de cada combinação pronta: a escolha muda os números
+    na hora, sem ler as planilhas de novo.
+
+    A mesma peça serve depois de gravar, sem os botões: o que ficou de fora e o
+    que entrou mesmo assim.
   */
-  function desenharJaNoPrisma() {
-    var dados = laudo && laudo.jaNoPrisma;
-    if (!dados || !dados.quantos) return '';
-    var mostrados = (dados.lista || []).map(function (uma) {
-      return '<strong>' + escapar(uma.proposta) + '</strong> (' + escapar(uma.mes)
-        + (uma.status ? ' · ' + escapar(uma.status) : '') + ')';
+  function gruposDeRepetidas() {
+    return (laudo && laudo.repetidas && laudo.repetidas.grupos) || [];
+  }
+
+  function desenharRepetidas(dados) {
+    if (!dados || !dados.grupos.length) return '';
+    return '<section class="imp-repetidas" aria-labelledby="titulo-das-repetidas">'
+      + '<header><span id="titulo-das-repetidas">' + quantosSao(dados.distintas, dados)
+      + (dados.distintas === 1 ? ' repetid' + (dados.coluna ? 'o' : 'a') : ' repetid' + (dados.coluna ? 'os' : 'as'))
+      + '</span>' + (resultado ? '' : '<small>Escolha o que fazer com cada grupo. Os números de cima mudam '
+        + 'na hora.</small>') + '</header>'
+      + dados.grupos.map(function (grupo) {
+        var falta = !resultado && !grupo.escolha;
+        return '<div class="imp-repetida' + (falta ? ' falta' : '') + '"><div>'
+          + '<b class="imp-quantos">' + grupo.quantos + '</b>' + oQueRepete(grupo)
+          + (falta ? ' <span class="imp-falta">falta escolher</span>' : '')
+          + listaDoGrupo(grupo) + '</div>'
+          + (resultado ? '<span class="imp-etiqueta ' + (grupo.escolha === 'pular' ? 'fora' : 'ok') + '">'
+            + oQueAconteceu(grupo) + '</span>' : escolhaDoGrupo(grupo)) + '</div>';
+      }).join('') + '</section>';
+  }
+
+  /** "4 propostas" — ou "4 casos", quando a comparação é por uma coluna. */
+  function quantosSao(quantos, dados) {
+    return quantos + (dados.coluna ? (quantos === 1 ? ' caso' : ' casos')
+      : (quantos === 1 ? ' proposta' : ' propostas'));
+  }
+
+  /** O mesmo, para um grupo: os que já estão no Prisma pela proposta são sempre propostas. */
+  function quantosRepetem(grupo) {
+    var pelaColuna = grupo.grupo === 'pelaColuna' || grupo.grupo === 'naPlanilha';
+    return quantosSao(grupo.quantos, { coluna: pelaColuna && dadosDasRepetidas().coluna });
+  }
+
+  function dadosDasRepetidas() { return (resultado || laudo).repetidas; }
+
+  /** O que o grupo tem em comum: "já estão no Prisma neste mês (dezembro de 2026)". */
+  function oQueRepete(grupo) {
+    var dados = dadosDasRepetidas();
+    var um = grupo.quantos === 1;
+    if (grupo.grupo === 'naPlanilha') {
+      return (resultado ? (um ? 'aparecia' : 'apareciam') : (um ? 'aparece' : 'aparecem'))
+        + ' <strong>mais de uma vez nesta planilha</strong>'
+        + (dados.coluna ? ', com o mesmo valor em ' + escapar(dados.coluna) : '');
+    }
+    return (resultado ? (um ? 'já estava' : 'já estavam') : (um ? 'já está' : 'já estão')) + ' no Prisma '
+      + (grupo.grupo === 'noMes' ? '<strong>neste mês</strong> (' + escapar(dados.mes) + ')'
+        : (grupo.grupo === 'outroMes' ? '<strong>em outro mês</strong>'
+          : 'com o mesmo valor em <strong>' + escapar(dados.coluna) + '</strong>'));
+  }
+
+  function semNegrito(html) { return html.replace(/<\/?strong>/g, ''); }
+
+  /** Os dois botões do grupo. O que está valendo fica ligado; sem escolha, nenhum. */
+  function escolhaDoGrupo(grupo) {
+    var naPlanilha = grupo.grupo === 'naPlanilha';
+    return '<div class="mostrar-grupo" role="group" aria-label="O que fazer: ' + quantosRepetem(grupo) + ' que '
+      + semNegrito(oQueRepete(grupo)) + '">'
+      + [['pular', naPlanilha ? 'Só a primeira' : 'Pular'],
+        ['manter', naPlanilha ? 'Manter todas' : 'Manter os dois']].map(function (opcao) {
+        return '<button type="button" class="mostrar-quantos" data-repetida="' + grupo.grupo + '" data-escolha="'
+          + opcao[0] + '" aria-pressed="' + (grupo.escolha === opcao[0]) + '">' + opcao[1] + '</button>';
+      }).join('') + '</div>';
+  }
+
+  /** Antes de gravar: o que a escolha vai fazer com o grupo. */
+  function oQueVaiAcontecer(grupo) {
+    var um = grupo.quantos === 1;
+    if (grupo.grupo === 'naPlanilha') return grupo.escolha === 'pular' ? 'entra só a primeira' : 'entram todas';
+    if (grupo.escolha === 'pular') return um ? 'fica de fora' : 'ficam de fora';
+    return um ? 'entra mesmo assim' : 'entram mesmo assim';
+  }
+
+  /** Depois de gravar: o que a escolha fez com o grupo. */
+  function oQueAconteceu(grupo) {
+    var um = grupo.quantos === 1;
+    if (grupo.grupo === 'naPlanilha') return grupo.escolha === 'pular' ? 'Entrou só a primeira' : 'Entraram todas';
+    if (grupo.escolha === 'pular') return um ? 'Ficou de fora' : 'Ficaram de fora';
+    return um ? 'Entrou mesmo assim' : 'Entraram mesmo assim';
+  }
+
+  /** Quem está no grupo: as duas primeiras à vista, e o resto em "ver as 12". */
+  function listaDoGrupo(grupo) {
+    var itens = grupo.lista.map(function (um) {
+      return '<span>' + escapar(um.nome) + (um.linhas ? ' (' + quaisLinhas(um.linhas) + ')'
+        : (um.detalhe ? ' · ' + escapar(um.detalhe) : '')) + '</span>';
     });
-    return '<div class="imp-ja-no-prisma" role="group" aria-labelledby="titulo-ja-no-prisma">'
-      + '<p class="config-dica" id="titulo-ja-no-prisma"><strong>' + dados.quantos
-      + ' proposta(s) desta planilha já estão no Prisma' + (dados.comARegraDoMes ? ' em outro mês' : '')
-      + '</strong>: ' + mostrados.join(', ')
-      + (dados.quantos > mostrados.length ? ' e mais ' + (dados.quantos - mostrados.length) : '')
-      + '. O que fazer com elas?</p>'
-      + '<div class="imp-escolha">'
-      + '<label><input type="radio" name="ja-no-prisma" value="pular"'
-      + (decisaoJaNoPrisma === 'pular' ? ' checked' : '') + '> Pular as ' + dados.quantos + '</label>'
-      + '<label><input type="radio" name="ja-no-prisma" value="manter"'
-      + (decisaoJaNoPrisma === 'manter' ? ' checked' : '') + '> Manter as ' + dados.quantos
-      + ' (importar mesmo assim)</label></div></div>';
+    if (itens.length < 3) return '<small class="imp-lista">' + itens.join('') + '</small>';
+    return '<details class="imp-lista" data-lista="' + grupo.grupo + '"'
+      + (listasAbertas[grupo.grupo] ? ' open' : '') + '><summary>'
+      + '<span class="imp-previa">' + itens.slice(0, 2).join('') + '</span>'
+      + '<u class="imp-ver">ver ' + (grupo.quantos === grupo.lista.length ? 'as ' + grupo.quantos
+        : 'as primeiras ' + grupo.lista.length) + '</u><u class="imp-fechar">fechar a lista</u></summary>'
+      + '<div class="imp-todas">' + itens.join('') + '</div>'
+      + (grupo.quantos > grupo.lista.length ? '<div>e mais ' + (grupo.quantos - grupo.lista.length) + '</div>' : '')
+      + '</details>';
+  }
+
+  /** "linhas 6 e 33": onde a repetida está, na planilha de origem. */
+  function quaisLinhas(linhas) {
+    if (linhas.length > 6) return 'linhas ' + linhas.slice(0, 5).join(', ') + ' e mais ' + (linhas.length - 5);
+    return 'linhas ' + linhas.slice(0, -1).join(', ') + ' e ' + linhas[linhas.length - 1];
+  }
+
+  /** A escolha de um grupo: muda os números da tela, com a conta que o servidor já mandou. */
+  function escolherRepetida(botao) {
+    var qual = botao.getAttribute('data-repetida');
+    var escolha = botao.getAttribute('data-escolha');
+    escolhasDasRepetidas[qual] = escolha;
+    var grupos = gruposDeRepetidas();
+    grupos.forEach(function (grupo) { if (grupo.grupo === qual) grupo.escolha = escolha; });
+    Object.assign(laudo, laudo.repetidas.contas[grupos.map(function (grupo) {
+      return grupo.escolha === 'pular' ? 'p' : 'm';
+    }).join('')]);
+    redesenharPedaco('imp-contagem', desenharContagem());
+    redesenharPedaco('imp-amostra', desenharAmostra());
+    ligarRepetidas();
+    redesenharDivisao();
+    atualizarBarra();
+    focarEm('[data-repetida="' + qual + '"][data-escolha="' + escolha + '"]');
   }
 
   /** Quem é deste canal e está de férias ou afastado. Pode vir vazio. */
   function quemEstaFora() {
-    return (opcoes && opcoes.foraDaDivisao) || [];
+    return (laudo && laudo.foraDaDivisao) || (opcoes && opcoes.foraDaDivisao) || [];
   }
 
   /*
@@ -687,13 +834,61 @@ var TelaImportacao = (function () {
       + '. Continuam com acesso ao sistema; só não recebem lote.';
   }
 
+  /*
+    A ORDEM DA DIVISÃO (Etapa 106, pedido do PO: "toda vez vai em ordem alfabética
+    crescente (…) para que não fique desequilibrado"). O lote sai em partes iguais,
+    em rodízio; a sobra fica com quem vem primeiro. A tela mostra as pessoas NA
+    ORDEM do rodízio e quantos casos cada uma leva — a mesma conta do servidor
+    (naOrdemDaDivisao_), que confere de novo na hora de gravar.
+  */
+  var ORDENS_DA_DIVISAO = [['az', 'A → Z'], ['za', 'Z → A'], ['menos', 'Quem recebeu menos no mês']];
+
+  /** Quem pode receber, na ordem escolhida. A lista chega do servidor de A a Z. */
+  function analistasNaOrdem() {
+    var gente = ((laudo && laudo.analistas) || opcoes.analistas).slice();
+    if (ordemDaDivisao === 'za') return gente.reverse();
+    return ordemDaDivisao === 'menos'
+      ? gente.sort(function (um, outro) { return (um.noMes || 0) - (outro.noMes || 0); }) : gente;
+  }
+
+  /** Os marcados, na ordem do rodízio, com quantos casos deste lote cada um leva. */
+  function quemRecebe() {
+    var marcados = analistasNaOrdem().filter(function (pessoa) { return analistasMarcados[pessoa.nome]; });
+    var total = (laudo && laudo.paraDividir) || 0;
+    return marcados.map(function (pessoa, i) {
+      return { nome: pessoa.nome,
+        casos: Math.floor(total / marcados.length) + (i < total % marcados.length ? 1 : 0) };
+    });
+  }
+
+  /** Embaixo dos nomes: como a conta fecha, e com quem fica a sobra. */
+  function fraseDaDivisao(recebem) {
+    var total = (laudo && laudo.paraDividir) || 0;
+    var comDono = laudo ? laudo.vaoEntrar - total : 0;
+    var jaTrazem = comDono ? ' ' + (comDono === 1 ? '1 caso já traz o analista na planilha e fica com ele.'
+      : comDono + ' casos já trazem o analista na planilha e ficam com ele.') : '';
+    if (!recebem.length) return 'Ninguém marcado: fica o analista que vier na planilha.';
+    if (!total) return 'Nenhum caso para dividir.' + jaTrazem;
+    var sobra = total % recebem.length;
+    var levam = recebem.slice(0, sobra).map(function (pessoa) { return escapar(pessoa.nome); });
+    return total + (total === 1 ? ' caso' : ' casos') + ' em rodízio, em partes iguais.'
+      + (sobra ? ' A sobra (' + sobra + (sobra === 1 ? ' caso' : ' casos') + ') fica com quem começa: <strong>'
+        + levam.join(', ') + '</strong>.' : '') + jaTrazem;
+  }
+
+  /** Depois de marcar alguém ou trocar a ordem: só o quadro da divisão e a faixa do pé mudam. */
+  function redesenharDivisao() {
+    redesenharPedaco('imp-divisao', mioloDaDivisao());
+    ligarDivisao();
+  }
+
   /**
    * Quem recebe os casos. Vários marcados = rodízio, em partes iguais. Nenhum
    * marcado deixa o responsável como a origem mandou — o certo quando a própria
    * base já traz o analista.
    */
   function desenharAnalistas() {
-    if (!opcoes.analistas.length) {
+    if (!analistasNaOrdem().length) {
       /*
         Lista vazia é RESPOSTA, e a tela tem de dizer qual: ou ninguém deste
         canal foi cadastrado, ou todo mundo está de férias.
@@ -707,46 +902,39 @@ var TelaImportacao = (function () {
           + 'Em Configurações › Usuários, escolha o CANAL de cada analista.', true);
     }
 
-    // A lista já vem SÓ com quem é deste canal e está disponível — o servidor
-    // filtra, a pedido do PO: "distribua apenas para o canal que escolhi".
-    return quadro('Dividir entre', '<div class="imp-pessoas">'
-      + opcoes.analistas.map(function (pessoa) {
+    // A lista já vem SÓ com quem trabalha neste canal e está disponível — o
+    // servidor filtra, a pedido do PO: "distribua apenas para o canal que escolhi".
+    return quadro('Dividir entre', '<div id="imp-divisao">' + mioloDaDivisao() + '</div>', '', true);
+  }
+
+  function mioloDaDivisao() {
+    var recebem = quemRecebe();
+    var leva = {};
+    recebem.forEach(function (pessoa) { leva[pessoa.nome] = pessoa.casos; });
+    return '<div class="imp-comecar"><span>Começar por</span>'
+      + '<div class="mostrar-grupo" role="group" aria-label="Por quem a divisão começa">'
+      + ORDENS_DA_DIVISAO.map(function (ordem) {
+        return '<button type="button" class="mostrar-quantos" data-ordem="' + ordem[0] + '" aria-pressed="'
+          + (ordemDaDivisao === ordem[0]) + '">' + ordem[1] + '</button>';
+      }).join('') + '</div></div>'
+      + '<div class="imp-pessoas">'
+      + analistasNaOrdem().map(function (pessoa) {
         var marcado = !!analistasMarcados[pessoa.nome];
         return '<label class="imp-pessoa' + (marcado ? ' marcada' : '') + '">'
           + '<input type="checkbox" data-analista="' + escapar(pessoa.nome) + '"'
           + (marcado ? ' checked' : '') + '>'
-          + '<span>' + escapar(pessoa.nome) + '</span></label>';
-      }).join('') + '</div>',
-      'Em rodízio, em partes iguais. Ninguém marcado: fica o analista que vier na planilha.'
-        + desenharQuemEstaFora(), true);
+          + '<span>' + escapar(pessoa.nome) + '</span>'
+          + (marcado ? '<b class="imp-leva" title="Casos deste lote">' + leva[pessoa.nome] + '</b>' : '')
+          + (pessoa.noMes === undefined ? '' : '<small>' + pessoa.noMes + ' no mês</small>') + '</label>';
+      }).join('') + '</div>'
+      + '<small>' + fraseDaDivisao(recebem) + ' "No mês" são os casos importados neste mês que estão com cada um.'
+      + desenharQuemEstaFora() + '</small>';
   }
 
   /** R$ 1.234,56 — o prêmio, como a operação lê. */
   function emReais(valor) {
     var numero = Number(valor) || 0;
     return 'R$ ' + numero.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  }
-
-  /**
-   * Por que cada repetida fica de fora — pedido do PO (Etapa 45): "deve ficar
-   * claro o porquê não foram importadas, se é pela planilha importada ou porque
-   * já tem no PGO naquele mês". Com as propostas (até 50 de cada).
-   */
-  function porQueRepetem(motivos, verbo) {
-    if (!motivos || !motivos.repetida) return '';
-    var oQue = motivos.pelaProposta ? 'proposta(s)' : 'caso(s)';
-    var lista = function (itens, total) {
-      return itens.length ? ': <strong>' + escapar(itens.join(', ')) + '</strong>'
-        + (total > itens.length ? ' e mais ' + (total - itens.length) : '') : '';
-    };
-    return (motivos.jaNoPgo
-      ? '<p class="config-dica aviso-de-carimbo">' + motivos.jaNoPgo + ' ' + oQue + ' ' + verbo
-        + ' porque <strong>já estão no Prisma</strong>' + (motivos.mes ? ' em ' + escapar(motivos.mes) : '')
-        + lista(motivos.listaNoPgo || [], motivos.jaNoPgo) + '.</p>' : '')
-      + (motivos.repetidaNoArquivo
-        ? '<p class="config-dica aviso-de-carimbo">' + motivos.repetidaNoArquivo + ' ' + oQue + ' '
-          + verbo + ' porque <strong>se repetem na própria planilha</strong> (entra só a primeira)'
-          + lista(motivos.listaNoArquivo || [], motivos.repetidaNoArquivo) + '.</p>' : '');
   }
 
   function desenharResultado() {
@@ -765,18 +953,13 @@ var TelaImportacao = (function () {
         return '<div class="indicador tom-neutro"><span class="rotulo">' + escapar(premio.rotulo)
           + ' importado</span><strong class="numero">' + emReais(premio.total) + '</strong></div>';
       }).join('')
-      + (resultado.pulados.noPrismaPuladas
-        ? '<div class="indicador tom-atencao"><span class="rotulo">Já estavam no Prisma, puladas'
-          + '</span><strong class="numero">' + resultado.pulados.noPrismaPuladas
-          + '</strong></div>'
-        : '')
       + (resultado.pulados.vazia
         ? '<div class="indicador tom-neutro"><span class="rotulo">Linhas em branco'
           + '</span><strong class="numero">' + resultado.pulados.vazia
           + '</strong></div>'
         : '')
       + '</div>'
-      + porQueRepetem(resultado.pulados, 'ficaram de fora')
+      + desenharRepetidas(resultado.repetidas)
       + '<p class="imp-sub">Lote <strong>' + escapar(resultado.origem) + '</strong>, em '
       + escapar(resultado.canal) + '.'
       + (resultado.primeiroId
@@ -785,9 +968,10 @@ var TelaImportacao = (function () {
         : '')
       + '</p>'
       + fraseDoAgendamento(resultado.agendamento)
-      + (resultado.analistas.length
-        ? '<p class="imp-sub">Divididos entre: '
-          + escapar(resultado.analistas.join(', ')) + '.</p>'
+      + ((resultado.divisao || []).length
+        ? '<p class="imp-sub">Divididos entre: ' + resultado.divisao.map(function (pessoa) {
+          return escapar(pessoa.nome) + ' (' + pessoa.casos + ')';
+        }).join(', ') + '.</p>'
         : '')
       + (ehChat()
         ? '<p class="imp-sub">A Produtividade da Mesa já soma estes atendimentos, na aba "Atendidos".</p>'
@@ -810,7 +994,8 @@ var TelaImportacao = (function () {
       statusDoLote = null;          // e o status padrão dele
       dataDeRecepcao = 'planilha';
       canalDeOrigem = '';           // a escolha é do lote, não passa de um canal a outro
-      decisaoJaNoPrisma = '';       // a da regra 2 também
+      escolhasDasRepetidas = {};    // a das repetidas também
+      ordemDaDivisao = 'menos';
       agendarDias = '';             // o agendamento é do lote, não passa de um canal a outro
       agendarPara = '';
       desenharSeletor();
@@ -833,25 +1018,16 @@ var TelaImportacao = (function () {
       desenhar();
     });
 
-    // Conferir pelo botão é um arquivo (de novo): a escolha da regra 2 recomeça.
-    cliques('#conferir-importacao', function () { decisaoJaNoPrisma = ''; conferir(); });
-    // A escolha da regra 2 confere de novo: os números passam a valer para ela.
-    mudancas('[name="ja-no-prisma"]', function (caixa) {
-      decisaoJaNoPrisma = caixa.value;
-      conferir();
-    });
-    cliques('#importar-agora', importar);
+    // Conferir pelo passo 1 é um arquivo (de novo): as escolhas das repetidas recomeçam.
+    cliques('#conferir-importacao', function () { escolhasDasRepetidas = {}; listasAbertas = {}; conferir(); });
     // Um id por botão, e não um só: "trocar" (no passo 1 já feito), "Recomeçar"
     // (na faixa do pé) e "Importar outro lote" (depois de gravar) dizem coisas
     // diferentes, e os dois primeiros estão na tela juntos. Compartilhar id é
     // o achado 21.
-    cliques('#recomecar-do-laudo, #recomecar-da-barra, #importar-outro-lote', function () {
-      laudo = null;
-      resultado = null;
-      deParaEscolhido = null;
-      decisaoJaNoPrisma = '';
-      desenhar();
-    });
+    cliques('#recomecar-do-laudo, #importar-outro-lote', recomecar);
+    ligarBarra();
+    ligarRepetidas();
+    ligarDivisao();
 
     mudancas('[data-depara]', escolherColuna);
 
@@ -875,24 +1051,19 @@ var TelaImportacao = (function () {
       });
     }
 
-    mudancas('[data-analista]', function (caixa) {
-      analistasMarcados[caixa.getAttribute('data-analista')] = caixa.checked;
-      // Só a marca e o resumo do pé mudam; redesenhar a tela inteira aqui
-      // apagaria o que a pessoa já escreveu nas buscas do de-para.
-      caixa.parentNode.className = 'imp-pessoa' + (caixa.checked ? ' marcada' : '');
-      guardarOQueEstaNaTela();
-      atualizarResumoDoLote();
-    });
     var nome = elemento('nome-do-lote');
-    if (nome) nome.addEventListener('input', function () { nomeDoLote = this.value; atualizarResumoDoLote(); });
+    if (nome) nome.addEventListener('input', function () { nomeDoLote = this.value; atualizarBarra(); });
 
+    // Outra regra são outros grupos: as escolhas recomeçam, e a faixa do pé pede
+    // para conferir de novo.
     mudancas('#coluna-que-identifica', function (caixa) {
       colunaQueIdentifica = caixa.value;
+      escolhasDasRepetidas = {};
+      atualizarBarra();
     });
     mudancas('#canal-de-origem-do-lote', function (caixa) {
       canalDeOrigem = caixa.value;
-      atualizarResumoDoLote();
-      atualizarBotaoDeImportar();
+      atualizarBarra();
     });
 
     // O status do lote muda o texto de baixo, e o laudo já conferido vale
@@ -914,6 +1085,69 @@ var TelaImportacao = (function () {
     });
   }
 
+  /* Os três pedaços que se redesenham sozinhos ligam os próprios botões. */
+
+  function ligarBarra() {
+    cliques('#importar-agora', importar);
+    cliques('#conferir-de-novo', conferir);
+    cliques('#recomecar-da-barra', recomecar);
+  }
+
+  function ligarRepetidas() {
+    cliques('[data-repetida]', escolherRepetida);
+    var listas = document.querySelectorAll('#importacao [data-lista]');
+    for (var i = 0; i < listas.length; i++) {
+      listas[i].addEventListener('toggle', function () {
+        listasAbertas[this.getAttribute('data-lista')] = this.open;
+      });
+    }
+  }
+
+  function ligarDivisao() {
+    cliques('[data-ordem]', function (botao) {
+      ordemDaDivisao = botao.getAttribute('data-ordem');
+      redesenharDivisao();
+      atualizarBarra();
+      focarEm('[data-ordem="' + ordemDaDivisao + '"]');
+    });
+    mudancas('[data-analista]', function (caixa) {
+      var nome = caixa.getAttribute('data-analista');
+      analistasMarcados[nome] = caixa.checked;
+      redesenharDivisao();
+      atualizarBarra();
+      var caixas = document.querySelectorAll('#importacao [data-analista]');
+      for (var i = 0; i < caixas.length; i++) {
+        if (caixas[i].getAttribute('data-analista') === nome) caixas[i].focus();
+      }
+    });
+  }
+
+  /** Volta ao passo 1. O que foi digitado e as opções do lote continuam. */
+  function recomecar() {
+    if (resultado) ordemDaDivisao = 'menos';   // outro lote: a ordem recomeça
+    laudo = null;
+    resultado = null;
+    deParaEscolhido = null;
+    escolhasDasRepetidas = {};
+    conferenciaVencida = false;
+    desenhar();
+  }
+
+  /**
+   * Redesenha só um pedaço da tela. Redesenhar tudo apagaria o que a pessoa já
+   * escreveu nas buscas do de-para.
+   */
+  function redesenharPedaco(id, html) {
+    var pedaco = elemento(id);
+    if (pedaco) pedaco.innerHTML = html;
+  }
+
+  /** O botão clicado foi redesenhado: quem usa o teclado continua nele. */
+  function focarEm(seletor) {
+    var alvo = document.querySelector('#importacao ' + seletor);
+    if (alvo) alvo.focus();
+  }
+
   function escolherColuna(caixa) {
     if (!deParaEscolhido) {
       deParaEscolhido = laudo.dePara.map(function (par) {
@@ -926,6 +1160,7 @@ var TelaImportacao = (function () {
     par.lembrado = false;   // agora é escolha desta importação
     var etiqueta = document.querySelector('#importacao [data-etiqueta-da-coluna="' + indice + '"]');
     if (etiqueta) etiqueta.innerHTML = etiquetaDaColuna(par);
+    atualizarBarra();       // os números são os de antes desta troca
   }
 
   function desenharSeletor() {
@@ -995,7 +1230,8 @@ var TelaImportacao = (function () {
   function conferir() {
     guardarOQueEstaNaTela();
 
-    var botao = elemento('conferir-importacao');
+    var botao = elemento('conferir-importacao') || elemento('conferir-de-novo');
+    var comoEstava = botao ? botao.textContent : '';
     if (botao) { botao.disabled = true; botao.textContent = 'Conferindo…'; }
 
     var conferencia = ehChat()
@@ -1007,20 +1243,21 @@ var TelaImportacao = (function () {
         statusDoLote: statusQueVale(),
         agendamento: agendamentoDoLote(),
         dataDeRecepcao: opcoes.dataDeRecepcao ? dataDeRecepcao : '',
-        jaNoPrisma: decisaoJaNoPrisma
+        repetidas: escolhasDasRepetidas
       });
     conferencia
       .entao(function (resposta) {
         laudo = resposta;
         envioDoLote = Servidor.novoEnvio();
         deParaEscolhido = null;   // o servidor acabou de sugerir; a tela obedece
+        conferenciaVencida = false;
         desenhar();
         avisarDaConferencia();
       })
       .senao(function (erro) {
         if (botao) {
           botao.disabled = false;
-          botao.textContent = 'Conferir antes de importar';
+          botao.textContent = comoEstava;
         }
         avisarDoErro('Não deu para conferir', erro);
       });
@@ -1035,7 +1272,6 @@ var TelaImportacao = (function () {
   function avisosDaConferencia() {
     var avisos = [];
     var motivos = laudo.motivosParaPular || {};
-    var deQue = motivos.pelaProposta ? 'proposta(s)' : oQue(false) + '(s)';
 
     if (!laudo.vaoEntrar) {
       avisos.push('<strong>Nenhum ' + oQue(false) + ' vai entrar.</strong> Confira o de-para e '
@@ -1045,18 +1281,11 @@ var TelaImportacao = (function () {
       avisos.push('São <strong>' + laudo.linhasNaFonte + ' linhas</strong>, e o limite é '
         + laudo.limite + '. Divida em levas.');
     }
-    if (motivos.jaNoPgo) {
-      avisos.push('<strong>' + motivos.jaNoPgo + ' ' + deQue + '</strong> vão ficar de fora porque '
-        + 'já estão no Prisma' + (motivos.mes ? ' em ' + escapar(motivos.mes) : '') + '.');
-    }
-    if (laudo.jaNoPrisma && laudo.jaNoPrisma.quantos && !decisaoJaNoPrisma) {
-      avisos.push('<strong>' + laudo.jaNoPrisma.quantos + ' proposta(s)</strong> desta planilha já estão no '
-        + 'Prisma. Escolha, no passo 2, se elas são puladas ou mantidas — o Importar espera a escolha.');
-    }
-    if (motivos.repetidaNoArquivo) {
-      avisos.push('<strong>' + motivos.repetidaNoArquivo + ' ' + deQue + '</strong> vão ficar de fora '
-        + 'porque se repetem na própria planilha (entra só a primeira).');
-    }
+    gruposDeRepetidas().forEach(function (grupo) {
+      avisos.push('<strong>' + quantosRepetem(grupo) + '</strong> ' + semNegrito(oQueRepete(grupo))
+        + (grupo.escolha ? ': ' + oQueVaiAcontecer(grupo) + '. Dá para mudar no passo 2.'
+          : '. Escolha, no passo 2, o que fazer: o Importar espera a escolha.'));
+    });
     if (motivos.vazia) {
       avisos.push('<strong>' + motivos.vazia + ' linha(s) em branco</strong> vão ser puladas.');
     }
@@ -1117,9 +1346,7 @@ var TelaImportacao = (function () {
       return;
     }
 
-    var escolhidos = Object.keys(analistasMarcados).filter(function (nome) {
-      return analistasMarcados[nome];
-    });
+    var escolhidos = quemRecebe().map(function (pessoa) { return pessoa.nome; });
 
     // A confirmação diz o NÚMERO, porque é o número que não tem desfazer
     // fácil: importar errado se desfaz apagando linha por linha. É o pop-up
@@ -1134,6 +1361,13 @@ var TelaImportacao = (function () {
       botao: 'Importar ' + laudo.vaoEntrar + ' ' + oQue(false) + '(s)',
       aoConfirmar: function () { gravar(escolhidos); }
     });
+  }
+
+  /** A escolha de cada grupo como está na tela — a que a pessoa clicou e a que já veio marcada. */
+  function escolhasQueValem() {
+    var valem = {};
+    gruposDeRepetidas().forEach(function (grupo) { valem[grupo.grupo] = grupo.escolha; });
+    return valem;
   }
 
   function gravar(escolhidos) {
@@ -1158,7 +1392,8 @@ var TelaImportacao = (function () {
         agendamento: agendamentoDoLote(),
         dataDeRecepcao: opcoes.dataDeRecepcao ? dataDeRecepcao : '',
         canalDeOrigem: opcoes.canalDeOrigem ? canalDeOrigem : '',
-        jaNoPrisma: decisaoJaNoPrisma
+        repetidas: escolhasQueValem(),
+        ordemDaDivisao: ordemDaDivisao
       });
     gravacao
       .entao(function (resposta) {
@@ -1171,6 +1406,9 @@ var TelaImportacao = (function () {
           botao.disabled = false;
           botao.textContent = 'Importar ' + laudo.vaoEntrar + ' ' + oQue(false) + '(s)';
         }
+        // Alguém importou as mesmas propostas entre a conferência e agora: a
+        // escolha que o servidor pede só aparece conferindo de novo.
+        if (/confira de novo/i.test(erro && erro.message)) { conferenciaVencida = true; atualizarBarra(); }
         avisarDoErro('Não deu para importar', erro);
       });
   }

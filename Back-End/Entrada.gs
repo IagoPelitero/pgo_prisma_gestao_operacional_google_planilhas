@@ -276,8 +276,8 @@ function montarPacoteDePartida_(quem) {
  * o que mudou em Evolucao/05-progresso.md.
  */
 const RECC_VERSAO = {
-  numero: '2.05',
-  data: '15/12/2026'
+  numero: '2.06',
+  data: '22/12/2026'
 };
 
 // ============================================================================
@@ -969,12 +969,8 @@ function colunaDoResponsavel_(estrutura) {
 }
 
 /**
- * Filtra os registros pelo alcance do nível.
- *
- * EQUIPE é definida pelo NÍVEL DE ACESSO do usuário — é a
- * única noção de equipe que existe na estrutura hoje. Se a operação passar a
- * ter hierarquia de supervisão, isso vira uma coluna nova em USUARIOS e só
- * esta função muda.
+ * Filtra os registros pelo alcance do nível. Quem forma a EQUIPE é o canal em
+ * que a pessoa trabalha — ver `nomesDaMinhaEquipe_`.
  */
 function filtrarPeloAlcance_(registros, nomeDaAba, quem) {
   if (quem.permissoes.escopo === RECC_ESCOPOS.TODOS) return registros;
@@ -992,7 +988,7 @@ function filtrarPeloAlcance_(registros, nomeDaAba, quem) {
   }
 
   // EQUIPE
-  var nomesDaEquipe = nomesDaMinhaEquipe_(quem);
+  var nomesDaEquipe = nomesDaMinhaEquipe_(quem, nomeDaAba);
   if (nomesDaEquipe === null) return [];
 
   var indice = {};
@@ -1033,7 +1029,8 @@ function linhasNoMeuAlcance_(nomeDaAba, numerosDeLinha, quem) {
 }
 
 /**
- * Quem é da MINHA equipe: as pessoas cadastradas no MESMO CANAL que eu.
+ * Quem é da MINHA equipe nesta base: as pessoas que trabalham no MESMO CANAL
+ * que eu.
  *
  * Mora aqui, fora do `filtrarPeloAlcance_`, porque duas coisas fazem a mesma
  * pergunta — o alcance da fila e o alcance EQUIPE da Produtividade RECC.
@@ -1044,7 +1041,7 @@ function linhasNoMeuAlcance_(nomeDaAba, numerosDeLinha, quem) {
  * equipe não tem ninguém" e "eu não tenho equipe" pedem respostas diferentes
  * na tela, e quem decide o que fazer com cada uma é quem chama.
  */
-function nomesDaMinhaEquipe_(quem) {
+function nomesDaMinhaEquipe_(quem, nomeDaAba) {
   /*
    * A EQUIPE É O CANAL, por decisão do PO: "a Equipe deve vir atrelada aos
    * canais existentes. Se escolhi um específico já dá para saber a qual equipe
@@ -1062,16 +1059,25 @@ function nomesDaMinhaEquipe_(quem) {
    * faz trabalho diferente, o que o nível não fazia — a RET e o VG podem ter
    * o mesmo nível de acesso e são equipes distintas.
    */
-  var meuCanal = converterParaIdentificador_((quem.usuario || {}).CanalId);
-  if (!meuCanal) return null;
+  var meus = canaisDaPessoa_(quem.usuario);
+  if (!meus.length) return null;
 
-  var nomes = [];
-  lerRegistros_('USUARIOS').forEach(function (usuario) {
-    if (normalizarParaComparar_(usuario.Ativo) !== 'sim') return;
-    if (converterParaIdentificador_(usuario.CanalId) !== meuCanal) return;
-    nomes.push(String(usuario.Nome));
-  });
-  return nomes;
+  // Quem trabalha em mais de um canal (Etapa 106) tem uma equipe em cada um: na
+  // base da RET, a da RET; na da Mesa, a da Mesa. Numa base que não é de nenhum
+  // dos canais dela, valem todos — com um canal só é o que sempre foi.
+  if (meus.length > 1) {
+    var destaBase = lerRegistros_('CANAIS').filter(function (canal) {
+      return String(canal.Aba) === nomeDaAba && trabalhaNoCanal_(quem.usuario, canal.Id);
+    });
+    if (destaBase.length) meus = [converterParaIdentificador_(destaBase[0].Id)];
+  }
+
+  return lerRegistros_('USUARIOS')
+    .filter(function (usuario) {
+      return normalizarParaComparar_(usuario.Ativo) === 'sim'
+        && meus.some(function (idDoCanal) { return trabalhaNoCanal_(usuario, idDoCanal); });
+    })
+    .map(function (usuario) { return String(usuario.Nome); });
 }
 
 // ============================================================================
@@ -1774,14 +1780,15 @@ function listarUsuarios() {
   });
 
   return lerRegistros_('USUARIOS').map(function (usuario) {
-    var canalId = converterParaIdentificador_(usuario.CanalId);
     return {
       id: String(usuario.Id || ''),
       nome: String(usuario.Nome || ''),
       email: String(usuario.Email || ''),
-      canalId: canalId,
-      // Sem canal NÃO é falta de dado: é o administrador, que atende todas.
-      canal: canalId ? (canais[canalId] || 'Canal desligada') : '',
+      canalId: canaisDaPessoa_(usuario).join(';'),
+      // Sem canal NÃO é falta de dado: é o administrador, que atende todos.
+      canal: canaisDaPessoa_(usuario).map(function (id) {
+        return canais[id] || 'Canal desligado';
+      }).join(' + '),
       cargoId: converterParaIdentificador_(usuario.CargoId),
       cargo: catalogo[converterParaIdentificador_(usuario.CargoId)] || 'Sem cargo',
       nivelAcessoId: converterParaIdentificador_(usuario.NivelAcessoId),
@@ -1832,18 +1839,17 @@ function salvarUsuario(dados) {
       'Sem nível válido a pessoa fica cadastrada e não consegue entrar.');
   }
 
-  // O canal é OPCIONAL — quem administra não pertence a nenhuma. Mas se vier
-  // preenchida, tem de existir: um canal que sumiu deixaria a pessoa apontando
-  // para o nada, e ninguém descobriria até alguém estranhar o Trabalho vazio.
-  var canalEscolhido = converterParaIdentificador_(dados.canalId);
-  if (canalEscolhido) {
-    var existe = lerRegistros_('CANAIS').filter(function (canal) {
-      return converterParaIdentificador_(canal.Id) === canalEscolhido;
-    })[0];
-    if (!existe) {
-      throw new Error('O canal escolhido não existe mais. Escolha outro, ou ' +
-        'deixe em branco — quem administra não pertence a um canal.');
-    }
+  // Os canais em que a pessoa trabalha: um, vários ("1;2", Etapa 106) ou nenhum
+  // — quem administra não pertence a canal. Cada um tem de existir: um canal que
+  // sumiu deixaria a pessoa apontando para o nada, e ninguém descobriria até
+  // alguém estranhar o Trabalho vazio.
+  var escolhidos = canaisDaPessoa_({ CanalId: dados.canalId });
+  var queExistem = lerRegistros_('CANAIS').sort(function (um, outro) {
+    return (Number(um.Ordem) || 0) - (Number(outro.Ordem) || 0);
+  }).map(function (canal) { return converterParaIdentificador_(canal.Id); });
+  if (escolhidos.some(function (id) { return queExistem.indexOf(id) < 0; })) {
+    throw new Error('Um canal escolhido não existe mais. Desmarque-o e escolha ' +
+      'outro, ou deixe todos desmarcados — quem administra não pertence a um canal.');
   }
 
   var idInformado = converterParaIdentificador_(dados.id);
@@ -1862,8 +1868,9 @@ function salvarUsuario(dados) {
   var campos = {
     Nome: String(dados.nome).trim(),
     Email: email,
-    // Canal VAZIA é válida: é o administrador, que atende todas e delega.
-    CanalId: converterParaIdentificador_(dados.canalId),
+    // Na ordem dos canais, e sem repetir. Vazio é válido: é o administrador,
+    // que atende todos e delega.
+    CanalId: queExistem.filter(function (id) { return escolhidos.indexOf(id) >= 0; }).join(';'),
     CargoId: converterParaIdentificador_(dados.cargoId),
     NivelAcessoId: converterParaIdentificador_(dados.nivelAcessoId),
     Ativo: dados.ativo === false ? 'NAO' : 'SIM'

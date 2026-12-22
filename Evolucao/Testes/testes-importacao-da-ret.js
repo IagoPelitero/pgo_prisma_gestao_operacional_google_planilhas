@@ -150,12 +150,13 @@ function rodarTestesDaImportacaoDaRet() {
     const laudo = t.conferir([['7', '5600001', dataDeHoje, 'De novo', '', ''],
       ['7', '5600002', dataDeHoje, 'Nova', '', ''], ['7', '5600002', dataDeHoje, 'Nova de novo', '', '']]);
     igual(laudo.vaoEntrar, 1);
-    igual(laudo.motivosParaPular.jaNoPgo, 1);
-    igual(laudo.motivosParaPular.listaNoPgo.join(','), '7-5600001');
-    igual(laudo.motivosParaPular.repetidaNoArquivo, 1);
-    igual(laudo.motivosParaPular.listaNoArquivo.join(','), '7-5600002');
-    contem(laudo.motivosParaPular.mes, String(hoje.getFullYear()), 'e diz o mês: "outubro de 2026"');
-    igual(laudo.motivosParaPular.pelaProposta, true);
+    igual(laudo.motivosParaPular.noMes, 1);
+    igual(laudo.motivosParaPular.naPlanilha, 1);
+    const grupos = laudo.repetidas.grupos;
+    igual(grupos.map((g) => g.grupo + ': ' + g.lista.map((um) => um.nome).join()).join(' | '),
+      'noMes: 7-5600001 | naPlanilha: 7-5600002');
+    contem(laudo.repetidas.mes, String(hoje.getFullYear()), 'e diz o mês: "outubro de 2026"');
+    igual(laudo.repetidas.coluna, '', 'a comparação é pela proposta, e não por uma coluna');
   });
 
   teste('o recado de "nada entraria" separa os dois motivos', () => {
@@ -167,20 +168,23 @@ function rodarTestesDaImportacaoDaRet() {
     contem(recado, '0 repetidas na própria planilha');
   });
 
-  teste('a lista do laudo para nas 50 primeiras de cada motivo', () => {
+  teste('a lista do laudo para nas 50 primeiras de cada grupo', () => {
     const t = ret();
     const linhas = [];
-    for (let i = 0; i < 60; i++) linhas.push(['7', '5800001', dataDeHoje, 'Repetida ' + i, '', '']);
+    for (let i = 0; i < 60; i++) {
+      linhas.push(['7', String(5800000 + i), dataDeHoje, 'A', '', ''], ['7', String(5800000 + i), dataDeHoje, 'B', '', '']);
+    }
     const laudo = t.conferir(linhas);
-    igual(laudo.motivosParaPular.repetidaNoArquivo, 59);
-    igual(laudo.motivosParaPular.listaNoArquivo.length, 50);
+    igual(laudo.motivosParaPular.naPlanilha, 60);
+    igual(laudo.repetidas.grupos[0].quantos, 60, 'o número é o de todas');
+    igual(laudo.repetidas.grupos[0].lista.length, 50, 'a lista é que para');
   });
 
   teste('a tela escreve o porquê, com as propostas e o mês', () => {
     const tela = lerTela('Importacao.html');
-    contem(tela, 'function porQueRepetem(motivos, verbo)');
-    contem(tela, 'já estão no Prisma');
-    contem(tela, 'se repetem na própria planilha');
+    contem(tela, 'function oQueRepete(grupo)');
+    contem(tela, "'já está' : 'já estão')) + ' no Prisma '");
+    contem(tela, '<strong>mais de uma vez nesta planilha</strong>');
   });
 
   /* ----------------------------------------------------------------------- */
@@ -249,7 +253,8 @@ function rodarTestesDaImportacaoDaRet() {
     contem(tela, 'function escolhaDoCanalDeOrigem()');
     contem(tela, "'<select class=\"filtro\" id=\"canal-de-origem-do-lote\" aria-required=\"true\"");
     // A Etapa 100 juntou a trava da regra 2 na mesma condição.
-    contem(tela, "(laudo.vaoEntrar && !faltaOCanalDeOrigem() && !faltaDecidirOJaNoPrisma() ? '' : ' disabled')");
+    contem(tela, "(laudo.vaoEntrar && !oQueFaltaEscolher().length ? '' : ' disabled')");
+    contem(tela, "(faltaOCanalDeOrigem() ? ['o ' + opcoes.canalDeOrigem.rotulo.toLowerCase()] : [])");
     contem(tela, "canalDeOrigem: opcoes.canalDeOrigem ? canalDeOrigem : ''");
   });
 }

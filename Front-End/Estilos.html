@@ -519,7 +519,7 @@ button { font: inherit; color: inherit; }
   flex: none; display: inline-flex; align-items: center; justify-content: center;
   width: 36px; height: 36px; padding: 0;
   border: 1px solid var(--linha); border-radius: 50%;
-  background: var(--superficie); color: var(--texto-suave); cursor: pointer;
+  background: var(--superficie); color: var(--suave); cursor: pointer;
   transition: color .15s, border-color .15s, background .15s;
 }
 .recarregar:hover { color: var(--destaque); border-color: var(--destaque); }
@@ -800,12 +800,58 @@ button { font: inherit; color: inherit; }
 .imp-pessoa.marcada { border-color: var(--destaque); background: var(--destaque-tenue); font-weight: 600; }
 .imp-pessoa input { accent-color: var(--destaque); margin: 0; }
 
+.imp-pessoa small { font-weight: 400; color: var(--suave); font-size: 12px; }
+.imp-leva {
+  min-width: 14px; padding: 1px 8px; border-radius: 99px; text-align: center;
+  background: var(--destaque); color: var(--destaque-sobre); font-size: 12px; font-weight: 700;
+}
+.imp-comecar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 12px; font-size: 13.5px; }
+#imp-divisao > small { display: block; margin-top: 10px; color: var(--suave); font-size: 12.5px; line-height: 1.5; }
+
+/* As repetidas (Etapa 106): uma linha por grupo, com o que há nele e a escolha à direita. */
+.imp-repetidas { border: 1px solid var(--linha); border-radius: var(--raio); margin: 4px 0 18px; overflow: hidden; }
+.imp-repetidas > header {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 16px;
+  background: var(--superficie-2); border-bottom: 1px solid var(--linha); font-size: 14.5px; font-weight: 700;
+}
+.imp-repetidas > header small { font-weight: 400; color: var(--suave); font-size: 13px; }
+.imp-repetida {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: center;
+  padding: 14px 16px; font-size: 14px;
+}
+.imp-repetida + .imp-repetida { border-top: 1px solid var(--linha); }
+.imp-quantos {
+  display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 5px; margin-right: 8px;
+  box-sizing: border-box; border-radius: 99px; background: var(--superficie-2); font-size: 13px;
+}
+.imp-repetida .mostrar-quantos { font-size: 13px; white-space: nowrap; }
+/* Falta escolher: a linha inteira muda, porque é ela que está travando o Importar. */
+.imp-repetida.falta { background: var(--atencao-tenue); box-shadow: inset 4px 0 0 var(--atencao); }
+.imp-repetida.falta .imp-quantos { background: var(--atencao); color: var(--destaque-sobre); }
+.imp-falta {
+  display: inline-block; margin-left: 4px; padding: 1px 9px; border-radius: 99px;
+  background: var(--atencao); color: var(--destaque-sobre); font-size: 11.5px; font-weight: 700;
+}
+.imp-lista { display: block; margin-top: 5px; color: var(--suave); font-size: 12.5px; line-height: 1.6; }
+.imp-lista span span + span::before, small.imp-lista > span + span::before { content: '|'; margin: 0 8px; color: var(--tenue); }
+.imp-lista summary { cursor: pointer; list-style: none; }
+.imp-lista summary::-webkit-details-marker { display: none; }
+.imp-lista summary:hover u { color: var(--destaque); }
+.imp-ver { margin-left: 10px; }
+.imp-fechar, .imp-lista[open] .imp-previa, .imp-lista[open] .imp-ver { display: none; }
+.imp-lista[open] .imp-fechar { display: inline; }
+.imp-todas {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 2px 18px;
+  max-height: 210px; overflow-y: auto; margin-top: 4px;
+}
+
 .imp-barra {
   position: sticky; bottom: 0; z-index: 4;
   display: flex; align-items: center; gap: 14px; padding: 14px 20px;
   background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio);
   box-shadow: 0 -10px 24px -18px rgba(12, 27, 51, .45);
 }
+.imp-barra.mudou { border-color: var(--atencao); }
 .imp-barra-texto { font-size: 14px; min-width: 0; }
 .imp-barra-texto small { display: block; color: var(--suave); font-size: 12.5px; }
 .imp-barra-botoes { margin-left: auto; display: flex; gap: 10px; flex: none; }
@@ -817,6 +863,7 @@ button { font: inherit; color: inherit; }
   .imp-quadros { grid-template-columns: minmax(0, 1fr); }
   .imp-escolha, .imp-lado-a-lado { flex-wrap: wrap; }
   .imp-escolha select, .imp-escolha .procurar-coluna { max-width: none; flex-basis: 100%; }
+  .imp-repetida { grid-template-columns: minmax(0, 1fr); }
   .imp-barra { flex-wrap: wrap; }
   .imp-barra-botoes { margin-left: 0; width: 100%; }
   .imp-barra-botoes .botao { flex: 1; }
@@ -1047,7 +1094,9 @@ table.fila.prazos-lista td.direita, table.fila.prazos-lista th.direita { text-al
 }
 
 /* A tabela rola sozinha em vez de empurrar a página para o lado. */
-.rolagem-tabela { overflow-x: auto; }
+/* `relative`: o texto só para leitor de tela, que é absoluto, fica preso aqui
+   dentro — solto, ele alargava a página até onde a tabela iria. */
+.rolagem-tabela { overflow-x: auto; position: relative; }
 /* O raio-x da velocidade (Etapa 85): as abas da mais lenta para a mais rápida. */
 .raio-x-da-velocidade { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
 .raio-x-da-velocidade th, .raio-x-da-velocidade td {
@@ -1671,6 +1720,8 @@ table.fila tr.importar-igual { color: var(--tenue); }
   padding: 16px 18px;
 }
 .config-painel { position: sticky; top: 16px; max-height: calc(100vh - 120px); overflow-y: auto; }
+/* Enquanto a seção carrega, o painel está vazio: sem isto, sobrava um quadro em branco. */
+.config-painel:empty { visibility: hidden; }
 
 .config-cabeca {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
@@ -1776,13 +1827,15 @@ table.fila tr.importar-igual { color: var(--tenue); }
 .config-item.laudo, .config-itens.laudo .config-item { display: block; padding: 9px 4px; }
 
 .config-item .mover { display: flex; gap: 2px; flex: none; }
-.config-item .seta {
-  width: 24px; height: 24px; cursor: pointer;
-  background: none; border: 1px solid var(--linha);
+/* As setas de ordem e o × de tirar: um desenho só, em toda lista que se arruma. */
+.seta {
+  width: 26px; height: 26px; flex: none; cursor: pointer; padding: 0;
+  background: var(--superficie); border: 1px solid var(--linha);
   border-radius: 4px; color: var(--suave); line-height: 1;
 }
-.config-item .seta:hover:not(:disabled) { background: var(--superficie-2); color: var(--texto); }
-.config-item .seta:disabled { opacity: .3; cursor: default; }
+.seta:hover:not(:disabled) { color: var(--texto); border-color: var(--linha-forte); }
+.seta.perigo:hover:not(:disabled) { color: var(--ruim); border-color: var(--ruim); }
+.seta:disabled { opacity: .3; cursor: default; }
 
 /* O editor das colunas da fila, em Configurações › Canais de trabalho. Cada
    grupo é um cartão: o nome em cima, as linhas numeradas, e as setas que já
@@ -1820,17 +1873,9 @@ table.fila tr.importar-igual { color: var(--tenue); }
   border-radius: 999px; padding: 1px 7px;
 }
 .fila-item-acoes { display: flex; align-items: center; gap: 3px; flex: none; }
-.editor-da-fila select.fila-juntar { width: auto; max-width: 140px; padding: 3px 6px; font-size: 12.5px; }
+.editor-da-fila select.fila-juntar { width: auto; max-width: 140px; min-height: 26px; padding: 3px 6px; font-size: 12.5px; }
 .editor-da-fila select.fila-acrescentar { font-size: 13px; }
 .fila-vazio { margin: 0; font-size: 12.5px; color: var(--tenue); }
-.editor-da-fila .seta {
-  width: 26px; height: 26px; flex: none; cursor: pointer;
-  background: var(--superficie); border: 1px solid var(--linha);
-  border-radius: 4px; color: var(--suave); line-height: 1;
-}
-.editor-da-fila .seta:hover:not(:disabled) { color: var(--texto); border-color: var(--linha-forte); }
-.editor-da-fila .seta.perigo:hover:not(:disabled) { color: var(--ruim); border-color: var(--ruim); }
-.editor-da-fila .seta:disabled { opacity: .3; cursor: default; }
 .editor-da-fila > .botao-secundario { justify-self: start; }
 
 /* ------------------------------------------------ o painel de propriedades */
@@ -1841,7 +1886,12 @@ table.fila tr.importar-igual { color: var(--tenue); }
 .config-form { display: grid; gap: 12px; }
 .config-form.larga { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 
-.config-campo { display: grid; gap: 4px; }
+/* `align-content: start`: ao lado de um vizinho mais alto (as cores do card),
+   o campo fica do tamanho dele, em vez de esticar junto. */
+.config-campo { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.config-campo > .botao-texto { justify-self: start; }
+/* Vários campos dentro de um bloco, com o mesmo respiro do formulário. */
+.config-campos { display: grid; gap: 12px; min-width: 0; }
 .config-campo > span { font-size: 12.5px; font-weight: 600; color: var(--suave); }
 /*
   O :not() não é firula. Esta regra foi escrita para campo de digitar, e
@@ -1857,6 +1907,9 @@ table.fila tr.importar-igual { color: var(--tenue); }
 }
 .config-campo input:not([type="checkbox"]):focus,
 .config-campo select:focus { border-color: var(--destaque); }
+/* Da altura do campo de texto: lado a lado, um não fica menor que o outro. */
+.config-campo select { min-height: 39px; }
+.config .config-cabeca select { min-height: 36px; }
 .config-campo em {
   font-style: normal; font-size: 11.5px; color: var(--tenue); line-height: 1.4;
 }
@@ -1870,25 +1923,28 @@ table.fila tr.importar-igual { color: var(--tenue); }
 }
 .config-chave input { margin-top: 2px; flex: none; accent-color: var(--destaque); }
 .config-chave em {
-  display: block; font-style: normal; font-size: 11.5px; color: var(--tenue);
+  display: block; font-style: normal; font-size: 11.5px; font-weight: 400; line-height: 1.4; color: var(--tenue);
 }
 
 .config-radio { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; font-size: 13.5px; }
-.config-radio input { margin-top: 3px; flex: none; accent-color: var(--destaque); }
-.config-radio em { display: block; font-style: normal; font-size: 11.5px; color: var(--tenue); }
+.config-radio input { width: 16px; height: 16px; margin: 2px 0 0; flex: none; accent-color: var(--destaque); }
+.config-radio em { display: block; font-style: normal; font-size: 11.5px; line-height: 1.4; color: var(--tenue); }
 
 .config-grupo {
   border: 1px solid var(--linha); border-radius: var(--raio-pequeno);
-  padding: 10px 12px; margin: 0;
+  padding: 10px 12px; margin: 0; min-width: 0;
   display: grid; gap: 7px;
 }
+/* O bloco que tem campos dentro (as sub-abas, o aviso no Chat…), e não só chaves. */
+.config-grupo.de-campos { gap: 12px; padding-bottom: 14px; }
+.config-grupo .config-explica { margin: 0; }
 
 /* A frase que explica o grupo, antes das opções. Existe para o caso em que
    uma lista toda desmarcada NÃO quer dizer "nenhum" — como nos canais que um
    nível enxerga, em que nada marcado quer dizer todos. Regra que contraria a
    leitura natural precisa estar escrita ao lado dela. */
 .config-dica {
-  margin: 0; font-size: var(--fonte-pequena); color: var(--texto-suave);
+  margin: 0; font-size: 12.5px; color: var(--suave);
   line-height: 1.45;
 }
 .config-grupo legend {
@@ -1901,6 +1957,9 @@ table.fila tr.importar-igual { color: var(--tenue); }
   padding-top: 12px; border-top: 1px solid var(--linha);
   grid-column: 1 / -1;
 }
+
+.config-acoes + .config-explica { margin-top: 10px; }
+.config-explica small { font-size: 11.5px; }
 
 .config-vazio { color: var(--tenue); font-size: 13.5px; margin: 0; }
 .config-erro {
@@ -2134,12 +2193,6 @@ body.com-casca.menu-encolhido .dialogo { padding-left: calc(var(--lateral-encolh
 }
 
 /* O aviso de retenção no Google Chat, em Configurações › Canais de trabalho (Etapa 95). */
-.config-bloco-chat {
-  border: 1px solid var(--linha); border-radius: var(--raio); background: var(--superficie-2);
-  padding: 10px 14px 14px; margin: 16px 0; min-width: 0;
-}
-.config-bloco-chat legend { padding: 0 6px; font-weight: 700; font-size: 14px; color: var(--texto); }
-.config-bloco-chat .config-acoes { flex-wrap: wrap; }
 /* Em que mês o caso conta (Etapa 98): as datas extras e os feriados nacionais. */
 .config-bloco-competencia textarea {
   border: 1px solid var(--linha); border-radius: var(--raio-pequeno);
@@ -2147,14 +2200,12 @@ body.com-casca.menu-encolhido .dialogo { padding-left: calc(var(--lateral-encolh
   padding: 8px 10px; font: inherit; font-size: 13.5px; width: 100%; min-height: 64px; resize: vertical;
 }
 .config-bloco-competencia textarea:focus { border-color: var(--destaque); }
-.competencia-nacionais { margin: 2px 0 10px; font-size: 13px; color: var(--suave); }
+.competencia-nacionais { font-size: 12.5px; color: var(--suave); }
 .competencia-nacionais summary { cursor: pointer; color: var(--texto); font-weight: 600; }
 .competencia-nacionais ul { margin: 6px 0 0; padding-left: 18px; columns: 2 220px; }
-.chat-conversa { margin: 2px 0 6px; }
-.chat-conversa .config-explica { margin: 0 0 4px; }
 .chat-endereco {
-  display: block; margin: 4px 0 8px; padding: 6px 8px; border-radius: var(--raio-pequeno);
-  background: var(--superficie); border: 1px solid var(--linha); font-size: 12px; overflow-wrap: anywhere;
+  display: block; margin-top: 4px; padding: 6px 8px; border-radius: var(--raio-pequeno);
+  background: var(--superficie-2); border: 1px solid var(--linha); font-size: 12px; overflow-wrap: anywhere;
 }
 
 /* Dentro do modal o formulário não tem cartão próprio — o modal já é um. */
@@ -2335,7 +2386,7 @@ body.com-casca.menu-encolhido .dialogo { padding-left: calc(var(--lateral-encolh
 
 /* ------------------------------------------------- os cards dos painéis -- */
 .config-canais-cartao {
-  display: grid; gap: 10px; grid-template-columns: repeat(2, 1fr);
+  display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   margin-bottom: 16px;
 }
 .canal-cartao {
@@ -2369,12 +2420,20 @@ body.com-casca.menu-encolhido .dialogo { padding-left: calc(var(--lateral-encolh
 }
 .config-aba:hover { color: var(--texto); }
 .config-aba.atual { color: var(--destaque); border-bottom-color: var(--destaque); }
-/* Configurações › Canais de trabalho: os status da aba 1 e os filtros (Etapa 84). */
+/* As três abas dos Painéis dividem a linha por igual. Com nomes compridos elas
+   quebravam em duas fileiras, e o traço da escolhida ficava solto no meio. */
+.config-abas.por-igual { flex-wrap: nowrap; }
+.config-abas.por-igual .config-aba { flex: 1 1 0; min-width: 0; padding-inline: 4px; font-size: 13px; line-height: 1.3; }
+/* Configurações › Canais de trabalho: os status da aba 1 e os filtros (Etapa 84).
+   Cada status é um cartão, como o grupo de colunas da fila logo acima: a ordem,
+   o status e as setas em cima; o nome no cartão e a condição embaixo. */
+#lista-da-aba-1 { display: grid; gap: 8px; }
 .linha-da-aba-1 {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px;
+  display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 6px;
+  padding: 10px; border: 1px solid var(--linha); border-radius: var(--raio-pequeno); background: var(--superficie-2);
 }
-.linha-da-aba-1 select, .linha-da-aba-1 input[type="text"] { flex: 1 1 140px; min-width: 0; }
-.ordem-da-aba-1 { min-width: 2.2em; font-weight: 700; color: var(--suave); }
+.linha-da-aba-1 > :nth-child(n+4) { grid-column: 2 / -1; }
+.ordem-da-aba-1 { font-size: 12.5px; font-weight: 700; color: var(--suave); }
 .filtros-do-trabalho { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; }
 
 /* A barra das sub-abas do Trabalho (Etapa 84): as abas e, na Mesa, as Reuniões. */
@@ -2398,9 +2457,11 @@ body.com-casca.menu-encolhido .dialogo { padding-left: calc(var(--lateral-encolh
 }
 .card-linha.rodape .botao-texto { margin-left: auto; }
 
-.tira-de-tons { display: flex; gap: 6px; flex-wrap: wrap; }
+/* As seis cores numa linha só: na coluna estreita elas encolhem, em vez de a
+   última cair sozinha para a linha de baixo. */
+.tira-de-tons { display: grid; gap: 6px; grid-template-columns: repeat(6, minmax(0, 34px)); }
 .tom-escolha {
-  width: 34px; height: 34px; cursor: pointer; border-radius: var(--raio-pequeno);
+  aspect-ratio: 1; padding: 0; cursor: pointer; border-radius: var(--raio-pequeno);
   border: 2px solid transparent; background: var(--tom, var(--tenue));
 }
 .tom-escolha[aria-pressed="true"] {
@@ -2615,37 +2676,43 @@ table.fila.legado td { color: var(--suave); }
 .numeros-da-meta span { display: block; font-size: 12px; color: var(--suave); }
 .numeros-da-meta strong { display: block; font-size: 18px; }
 .numeros-da-meta small { display: block; font-size: 11.5px; color: var(--suave); margin-top: 2px; }
-/* A regra 2 da Importação (Etapa 100): a proposta que já está no Prisma, e a escolha. */
-.imp-ja-no-prisma {
-  margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--atencao);
-  border-radius: var(--raio); background: var(--superficie-2);
+/* Configurações › Propostas repetidas (Etapa 100; a tabela e o lote, Etapa 106):
+   um bloco por proposta, a linha marcada em vermelho, e a faixa do pé que
+   gruda na janela — a mesma da Importação. */
+.rep-modo { margin: 6px 0 12px; font-size: 13px; }
+.rep-modo .mostrar-quantos { font-size: 13px; white-space: nowrap; }
+.rep-filtros { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 10px; }
+.rep-filtros .filtro { flex: 0 1 190px; min-width: 0; max-width: none; }
+.rep-filtros .filtro[type="search"] { flex: 1 1 230px; max-width: 340px; }
+.rep-atalhos {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 12px;
+  border-radius: var(--raio-pequeno); background: var(--superficie-2); font-size: 13px;
 }
-.imp-ja-no-prisma .config-dica { margin: 0 0 10px; }
-.imp-escolha { display: flex; flex-wrap: wrap; gap: 10px 22px; }
-.imp-escolha label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
-/* Configurações › Propostas repetidas (Etapa 100). */
-.repetidas-modo { display: flex; flex-wrap: wrap; row-gap: 6px; margin: 4px 0 14px; font-size: 13px; }
-.repetidas-modo .mostrar-quantos { font-size: 13px; white-space: nowrap; }
-/* A tabela de cada grupo: cabe na coluna do meio, o texto quebra (o status é longo). */
-.tabela-repetida { width: 100%; border-collapse: collapse; font-size: 13px; }
-.tabela-repetida th, .tabela-repetida td {
-  text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--linha);
+.rep-nota { color: var(--suave); }
+.rep-tabela { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+.rep-tabela thead th {
+  padding: 6px 10px; border-bottom: 1px solid var(--linha-forte);
+  font-size: 11.5px; color: var(--suave); white-space: nowrap;
 }
-.tabela-repetida thead th { font-size: 11.5px; color: var(--suave); white-space: nowrap; }
-.tabela-repetida tbody th { font-family: var(--fonte-dado); white-space: nowrap; }
-.tabela-repetida td:nth-child(2) { font-family: var(--fonte-dado); white-space: nowrap; }
-.repetida-grupo {
-  border: 1px solid var(--linha); border-radius: var(--raio); padding: 12px 14px;
-  margin: 0 0 14px; background: var(--superficie); min-width: 0;
+.rep-tabela tbody { border-bottom: 1px solid var(--linha-forte); }
+.rep-tabela td { padding: 7px 10px; }
+.rep-tabela tr + tr td { border-top: 1px dashed var(--linha); }
+.rep-tabela tr.sai { background: var(--ruim-tenue); }
+.rep-proposta { padding: 7px 10px; vertical-align: top; white-space: nowrap; background: var(--superficie); }
+.rep-proposta small {
+  display: block; margin-top: 2px; font-size: 11.5px; font-weight: 400; color: var(--suave); white-space: normal;
 }
-.repetida-grupo h4 { margin: 0 0 8px; font-size: 15px; }
-.repetida-grupo h4 small { font-weight: 400; color: var(--suave); margin-left: 6px; }
-.repetida-recente {
-  display: table; margin: 4px 0 0; padding: 1px 8px; border-radius: 999px; font-family: var(--fonte);
-  font-size: 11.5px; font-weight: 700; background: var(--atencao-tenue); color: var(--texto); white-space: nowrap;
+.rep-dado { font-family: var(--fonte-dado); white-space: nowrap; }
+.rep-marca input { display: block; width: 17px; height: 17px; margin: 0; accent-color: var(--ruim); cursor: pointer; }
+.rep-chip {
+  display: inline-block; padding: 1px 9px; border-radius: 99px;
+  font-size: 11.5px; font-weight: 700; white-space: nowrap;
 }
-.repetida-grupo tr.mais-recente th, .repetida-grupo tr.mais-recente td { background: var(--atencao-tenue); }
-.repetida-grupo .config-acoes { margin-top: 10px; }
+.rep-chip.fica { background: var(--bom-tenue); color: var(--bom); }
+.rep-chip.sai { background: var(--ruim); color: var(--superficie); }
+.rep-chip.trabalhado { background: var(--atencao-tenue); color: var(--atencao); }
+.rep-analista { min-width: 118px; }
+.rep-barra { margin-top: 12px; }
 /* Retidos por contato, o total da equipe (Etapa 99), na Produtividade. */
 .retidos-por-contato .linha-total td { font-weight: 700; border-top: 2px solid var(--linha); }
 .retidos-por-contato .porcentagem-retida { color: var(--bom); font-weight: 600; }
@@ -2790,7 +2857,7 @@ table.fila.legado td { color: var(--suave); }
 
 .config-cabeca.numa-linha { flex-wrap: nowrap; margin-bottom: 0; padding-bottom: 12px; }
 .config-cabeca.numa-linha .config-canais { flex: none; }
-.config-cabeca.numa-linha .config-busca { flex: 1 1 200px; width: auto; min-width: 0; margin: 0; }
+.config-cabeca.numa-linha .config-busca { flex: 1 1 200px; width: auto; height: 36px; min-width: 0; margin: 0; }
 .config-cabeca.numa-linha .botao.pequeno { margin-left: 0; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .config-cabeca.numa-linha .botao.pequeno svg { width: 15px; height: 15px; }
 /* Em notebook, a busca desce para a linha de baixo, inteira — numa linha só
@@ -2801,15 +2868,15 @@ table.fila.legado td { color: var(--suave); }
   .config-cabeca.numa-linha .botao.pequeno { margin-left: auto; }
 }
 
-.config-grupo {
+.config-divisao {
   list-style: none; display: flex; align-items: baseline; gap: 2px;
   margin: 0 -18px; padding: 7px 18px; background: var(--superficie-2);
   border-top: 1px solid var(--linha); border-bottom: 1px solid var(--linha);
   font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--suave);
 }
-.config-grupo .nome-do-grupo { color: var(--suave); }
-.config-grupo .quantos-no-grupo { text-transform: none; letter-spacing: 0; font-weight: 600; }
-.config-grupo + .config-item { border-top: 0; }
+.config-divisao .nome-do-grupo { color: var(--suave); }
+.config-divisao .quantos-no-grupo { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.config-divisao + .config-item { border-top: 0; }
 .config-item .abrir.com-icone { display: flex; align-items: center; gap: 12px; }
 .config-item .abrir.com-icone .textos { display: grid; gap: 1px; min-width: 0; }
 .icone-do-tipo {
@@ -2821,30 +2888,52 @@ table.fila.legado td { color: var(--suave); }
   padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
   background: var(--ruim-tenue); color: var(--ruim);
 }
-.config-item.atual { box-shadow: inset 3px 0 0 var(--destaque); border-radius: 0; }
+/* O aberto sai um pouco para os lados: a barra não encosta no nome, e ele não muda de lugar. */
+.config-item.atual { box-shadow: inset 3px 0 0 var(--destaque); border-radius: 0; margin-inline: -7px; padding-inline: 7px; }
 
 /* O painel da direita mais largo em monitor grande, como na proposta, e preso
    logo abaixo da barra superior (que é fixa). */
 @media (min-width: 1500px) { .config { grid-template-columns: 260px minmax(0, 1fr) 440px; } }
+/* A seção sem item para abrir (Propostas repetidas): a lista usa a largura do painel. */
+.config.so-lista { grid-template-columns: 260px minmax(0, 1fr); }
+.config.so-lista .config-painel { display: none; }
+/* Janela menor que um notebook (ou o notebook com zoom): as três colunas não
+   cabem — a do meio ficava com menos de 170px. As seções vão para cima, em
+   faixas, e a lista e o painel dividem a largura. */
+@media (max-width: 1279px) {
+  .config { grid-template-columns: minmax(0, 1fr) 340px; }
+  .config.so-lista { grid-template-columns: minmax(0, 1fr); }
+  .config-secoes {
+    grid-column: 1 / -1;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 4px 6px;
+  }
+  .config-secoes > .config-alerta { grid-column: 1 / -1; margin: 0; }
+}
+/* Entre o tablet e o notebook, com o menu do sistema aberto, cada pixel conta. */
+@media (max-width: 1040px) {
+  .config { grid-template-columns: minmax(0, 1fr) 300px; }
+  .rep-tabela td, .rep-tabela thead th, .rep-proposta { padding-inline: 6px; }
+}
 .config-painel { top: calc(var(--altura-da-barra-superior, 76px) + 16px); max-height: calc(100vh - var(--altura-da-barra-superior, 76px) - 32px); }
 
-/* As chaves sim/não do painel como interruptor (aprovado). Continua sendo a
+/* As chaves sim/não de Configurações como interruptor (aprovado). Continua sendo a
    caixa de marcar de sempre — o teclado, o leitor de tela e o valor gravado
    não mudam; muda só o desenho. */
-.config-painel .config-chave { align-items: center; font-weight: 600; }
-.config-painel .config-chave input[type="checkbox"] {
+.config .config-chave { align-items: center; font-weight: 600; }
+.config .botao-secundario { font-weight: 600; }
+.config .config-chave input[type="checkbox"] {
   -webkit-appearance: none; appearance: none; margin: 0; flex: none; cursor: pointer;
   width: 38px; height: 22px; border-radius: 999px; position: relative;
   background: var(--linha-forte); transition: background .15s;
 }
-.config-painel .config-chave input[type="checkbox"]::after {
+.config .config-chave input[type="checkbox"]::after {
   content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
   border-radius: 50%; background: var(--destaque-sobre); box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s;
 }
-.config-painel .config-chave input[type="checkbox"]:checked { background: var(--destaque); }
-.config-painel .config-chave input[type="checkbox"]:checked::after { transform: translateX(16px); }
-.config-painel .config-chave input[type="checkbox"]:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
-.config-painel .config-chave input[type="checkbox"]:disabled { opacity: .5; cursor: default; }
+.config .config-chave input[type="checkbox"]:checked { background: var(--destaque); }
+.config .config-chave input[type="checkbox"]:checked::after { transform: translateX(16px); }
+.config .config-chave input[type="checkbox"]:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
+.config .config-chave input[type="checkbox"]:disabled { opacity: .5; cursor: default; }
 
 .config-previa { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--linha); }
 .config-previa-titulo { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); }
@@ -3265,9 +3354,9 @@ table.fila.cadastro tr.aberta td:first-child { box-shadow: inset 3px 0 0 var(--d
     position: fixed; left: 0; top: 0; z-index: 40;
     transform: translateX(-100%);
     transition: transform var(--transicao);
-    box-shadow: 0 0 40px rgba(0, 0, 0, .3);
   }
-  .aplicacao.menu-aberto .lateral { transform: translateX(0); }
+  /* A sombra só com a gaveta aberta: fechada, ela vazava pela borda esquerda. */
+  .aplicacao.menu-aberto .lateral { transform: translateX(0); box-shadow: 0 0 40px rgba(0, 0, 0, .3); }
   .aplicacao.encolhida .lateral { flex-basis: var(--lateral-largura); width: var(--lateral-largura); }
   .aplicacao.encolhida .lateral-item .rotulo,
   .aplicacao.encolhida .lateral-marca .escrito { display: block; }
@@ -3285,14 +3374,6 @@ table.fila.cadastro tr.aberta td:first-child { box-shadow: inset 3px 0 0 var(--d
   .miolo { padding: 16px; }
   .cabecalho-da-tela h2 { font-size: 21px; }
 
-  /* As três colunas viram duas: seções em cima, lista e painel embaixo. */
-  .config { grid-template-columns: minmax(0, 1fr) 300px; }
-  .config-secoes {
-    grid-column: 1 / -1;
-    flex-direction: row; flex-wrap: wrap; gap: 6px;
-  }
-  .config-secao { flex: 1 1 170px; }
-  .config-alerta { flex-basis: 100%; margin-top: 0; }
   .config-painel { position: static; max-height: none; }
   .config-canais-cartao { grid-template-columns: 1fr; }
   .card-linha { grid-template-columns: 1fr; }
@@ -3300,11 +3381,36 @@ table.fila.cadastro tr.aberta td:first-child { box-shadow: inset 3px 0 0 var(--d
 
 @media (max-width: 680px) {
   .config { grid-template-columns: minmax(0, 1fr); }
+  /* No celular, as seções em duas colunas: numa só, elas empurravam a lista para fora da tela. */
+  .config-secoes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .config-secao { gap: 8px; padding: 8px; }
+  /* As repetidas no celular: a tabela vira uma lista, a proposta em cima dos casos dela. */
+  .rep-modo > span { flex-basis: 100%; }
+  .rep-filtros .filtro { flex: 1 1 130px; }
+  .rep-barra .botao { flex: 1 1 auto; padding: 10px 12px; font-size: 14px; }
+  .rep-tabela, .rep-tabela tbody { display: block; }
+  .rep-tabela thead { display: none; }
+  .rep-tabela tr {
+    display: grid; grid-template-columns: 36px auto minmax(0, 1fr) auto; align-items: center;
+    grid-template-areas: "proposta proposta proposta proposta" "marca caso data destino"
+      "marca status status status" "marca analista analista analista";
+  }
+  .rep-tabela td, .rep-tabela tr + tr td { padding: 3px 8px 3px 0; border: 0; }
+  .rep-tabela tr + tr { border-top: 1px dashed var(--linha); }
+  .rep-proposta { grid-area: proposta; padding: 10px 0 6px; }
+  .rep-tabela .rep-marca { grid-area: marca; align-self: start; padding: 8px 0 0 8px; }
+  .rep-caso { grid-area: caso; } .rep-data { grid-area: data; }
+  .rep-destino { grid-area: destino; } .rep-status { grid-area: status; } .rep-analista { grid-area: analista; }
   .dialogo-caixa.larga { max-height: 92vh; }
   .modal-cabeca, .modal-corpo, .modal-pe { padding-inline: 18px; }
   .modal-pares { grid-template-columns: 1fr; }
   .modal-pe { justify-content: stretch; }
   .modal-pe .botao { flex: 1 1 auto; justify-content: center; }
+}
+/* O celular mais estreito: o nome da seção fica com o lugar do número dela. */
+@media (max-width: 380px) {
+  .config-secao .quantos { display: none; }
+  .config-abas.por-igual .config-aba { padding-inline: 2px; font-size: 12px; }
 }
 
 @media (max-width: 560px) {

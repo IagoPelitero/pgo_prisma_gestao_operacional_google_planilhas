@@ -12,8 +12,9 @@
  *   - regra 2 (já no Prisma, qualquer mês, qualquer status): UMA decisão para
  *     todas, pular ou manter; o Importar fica TRAVADO até ela (e o servidor
  *     recusa sem ela);
- *   - Configurações › Propostas repetidas: as duas regras, "Excluir a mais
- *     recente" (recepção mais nova; no empate, a que entrou por último);
+ *   - Configurações › Propostas repetidas: as duas regras, da mais antiga à
+ *     mais nova (no empate, por quem entrou primeiro). Excluir é em lote desde a
+ *     Etapa 106: ver testes-206.js;
  *   - só a RET;
  *   - "a aba de importação pode ler o link todo da planilha?" — sim, e com o
  *     nome da aba em branco vale a aba do link (o #gid=).
@@ -137,16 +138,19 @@ function rodarTestesDa200() {
   /* ----------------------------------------------------------------------- */
   secao('A regra 2 na Importação: a proposta que já está no Prisma');
 
+  // Desde a Etapa 106 a regra 2 é o grupo "em outro mês" das repetidas.
+  const grupoDe = (laudo, qual) => laudo.repetidas.grupos.find((g) => g.grupo === qual);
+
   teste('a conferência lista as que já estão no Prisma, com o mês e o status do caso de lá', () => {
     const t = ret();
     t.naBase([{ 'número da proposta': '6000001', [R]: outroMes, status: 'Retido' }]);
     const laudo = t.conferir([['7', '6000001', dataDeHoje, 'Velha'], ['7', '6000002', dataDeHoje, 'Nova']]);
-    igual(laudo.jaNoPrisma.quantos, 1);
-    igual(laudo.jaNoPrisma.lista[0].proposta, '7-6000001');
-    igual(laudo.jaNoPrisma.lista[0].mes, nomeDoOutroMes);
-    igual(laudo.jaNoPrisma.lista[0].status, 'Retido');
-    igual(laudo.jaNoPrisma.decisao, '', 'ninguém escolheu ainda');
-    igual(laudo.jaNoPrisma.comARegraDoMes, true, 'a regra 1 está ligada: são as de OUTRO mês');
+    const grupo = grupoDe(laudo, 'outroMes');
+    igual(grupo.quantos, 1);
+    igual(grupo.lista[0].nome, '7-6000001');
+    igual(grupo.lista[0].detalhe, nomeDoOutroMes + ' · Retido');
+    igual(grupo.escolha, '', 'ninguém escolheu ainda');
+    igual(grupo.obrigatoria, true, 'e sem a escolha não importa');
     igual(laudo.vaoEntrar, 2, 'sem a escolha, ninguém é pulado por esta regra');
   });
 
@@ -154,18 +158,18 @@ function rodarTestesDa200() {
     const t = ret();
     t.naBase([{ 'número da proposta': '6000001', [R]: outroMes, status: 'Retido' }]);
     const laudo = t.conferir([['7', '6000001', dataDeHoje, 'Velha'], ['7', '6000002', dataDeHoje, 'Nova']],
-      { jaNoPrisma: 'pular' });
+      { repetidas: { outroMes: 'pular' } });
     igual(laudo.vaoEntrar, 1);
     igual(laudo.vaoSerPuladas, 1);
-    igual(laudo.motivosParaPular.noPrismaPuladas, 1);
-    igual(laudo.jaNoPrisma.decisao, 'pular');
+    igual(laudo.motivosParaPular.outroMes, 1);
+    igual(grupoDe(laudo, 'outroMes').escolha, 'pular');
   });
 
   teste('"Manter": entram todas', () => {
     const t = ret();
     t.naBase([{ 'número da proposta': '6000001', [R]: outroMes, status: 'Retido' }]);
     const laudo = t.conferir([['7', '6000001', dataDeHoje, 'Velha'], ['7', '6000002', dataDeHoje, 'Nova']],
-      { jaNoPrisma: 'manter' });
+      { repetidas: { outroMes: 'manter' } });
     igual(laudo.vaoEntrar, 2);
     igual(laudo.vaoSerPuladas, 0);
   });
@@ -182,35 +186,36 @@ function rodarTestesDa200() {
   teste('uma escolha inventada vale como nenhuma', () => {
     const t = ret();
     t.naBase([{ 'número da proposta': '6000001', [R]: outroMes, status: 'Retido' }]);
-    igual(t.conferir([['7', '6000001', dataDeHoje, 'Velha']], { jaNoPrisma: 'talvez' }).jaNoPrisma.decisao, '');
-    lanca(() => t.importar([['7', '6000001', dataDeHoje, 'Velha']], { jaNoPrisma: 'talvez' }), 'Escolha se');
+    const inventada = { repetidas: { outroMes: 'talvez' } };
+    igual(grupoDe(t.conferir([['7', '6000001', dataDeHoje, 'Velha']], inventada), 'outroMes').escolha, '');
+    contem(lanca(() => t.importar([['7', '6000001', dataDeHoje, 'Velha']], inventada)).message, 'Escolha entre pular e manter');
   });
 
   teste('importar com "Pular": só a nova entra, e a auditoria conta as puladas', () => {
     const t = ret();
     t.naBase([{ 'número da proposta': '6000001', [R]: outroMes, status: 'Retido' }]);
     const resultado = t.importar([['7', '6000001', dataDeHoje, 'Velha'], ['7', '6000002', dataDeHoje, 'Nova']],
-      { jaNoPrisma: 'pular' });
+      { repetidas: { outroMes: 'pular' } });
     igual(t.doCliente('Velha').length, 0);
     igual(t.doCliente('Nova').length, 1);
-    igual(resultado.pulados.noPrismaPuladas, 1);
-    contem(t.auditoria().find((l) => l.acao === 'caso.importar').detalhe, '1 já no Prisma: puladas');
+    igual(resultado.pulados.outroMes, 1);
+    contem(t.auditoria().find((l) => l.acao === 'caso.importar').detalhe, '1 já no Prisma em outro mês: puladas');
   });
 
   teste('importar com "Manter": as duas entram, e a auditoria diz que foram mantidas', () => {
     const t = ret();
     t.naBase([{ 'número da proposta': '6000001', [R]: outroMes, status: 'Retido' }]);
     t.importar([['7', '6000001', dataDeHoje, 'Velha'], ['7', '6000002', dataDeHoje, 'Nova']],
-      { jaNoPrisma: 'manter' });
+      { repetidas: { outroMes: 'manter' } });
     igual(t.doCliente('Velha').length, 1);
     igual(t.doCliente('Nova').length, 1);
-    contem(t.auditoria().find((l) => l.acao === 'caso.importar').detalhe, '1 já no Prisma: mantidas');
+    contem(t.auditoria().find((l) => l.acao === 'caso.importar').detalhe, '1 já no Prisma em outro mês: mantidas');
   });
 
   teste('qualquer status conta — o caso finalizado também', () => {
     const t = ret();
     t.naBase([{ 'número da proposta': '6000001', [R]: outroMes, status: 'Não retido' }]);
-    igual(t.conferir([['7', '6000001', dataDeHoje, 'Velha']]).jaNoPrisma.lista[0].status, 'Não retido');
+    contem(grupoDe(t.conferir([['7', '6000001', dataDeHoje, 'Velha']]), 'outroMes').lista[0].detalhe, 'Não retido');
   });
 
   teste('a regra 1 continua igual: a do mesmo mês pula sozinha, sem pedir escolha', () => {
@@ -218,25 +223,27 @@ function rodarTestesDa200() {
     t.naBase([{ 'número da proposta': '6100001', [R]: hoje, status: 'Novo' }]);
     const laudo = t.conferir([['7', '6100001', dataDeHoje, 'Mesmo mês'], ['7', '6100002', dataDeHoje, 'Nova']]);
     igual(laudo.motivosParaPular.repetida, 1, 'a regra 1 pegou');
-    igual(laudo.jaNoPrisma.quantos, 0, 'a regra 2 não conta a mesma de novo');
+    igual(laudo.repetidas.grupos.map((g) => g.grupo).join(), 'noMes', 'a regra 2 não conta a mesma de novo');
+    igual(grupoDe(laudo, 'noMes').escolha, 'pular', 'já vem marcada');
     t.importar([['7', '6100001', dataDeHoje, 'Mesmo mês'], ['7', '6100002', dataDeHoje, 'Nova']]);
     igual(t.doCliente('Nova').length, 1, 'importou sem a escolha: não havia o que escolher');
     igual(t.doCliente('Mesmo mês').length, 0);
   });
 
-  teste('sem a regra 1, a do mesmo mês também cai na regra 2', () => {
+  teste('sem a regra 1, a do mesmo mês também espera a escolha', () => {
     const t = ret();
     t.naBase([{ 'número da proposta': '6100001', [R]: hoje, status: 'Novo' }]);
     const laudo = t.conferir([['7', '6100001', dataDeHoje, 'Mesmo mês']], { colunaQueIdentifica: '' });
-    igual(laudo.jaNoPrisma.quantos, 1);
-    igual(laudo.jaNoPrisma.comARegraDoMes, false);
+    igual(grupoDe(laudo, 'noMes').quantos, 1);
+    igual(grupoDe(laudo, 'noMes').escolha, '', 'nada vem marcado');
+    igual(grupoDe(laudo, 'noMes').obrigatoria, true);
   });
 
   teste('caso excluído (_Visivel NAO) não conta como "já no Prisma"', () => {
     const t = ret();
     const [velho] = t.naBase([{ 'número da proposta': '6000001', [R]: outroMes, status: 'Retido' }]);
     t.chamar('atualizarRegistro_')('BASE_RET', velho.__id, { _Visivel: 'NAO' });
-    igual(t.conferir([['7', '6000001', dataDeHoje, 'Velha']]).jaNoPrisma.quantos, 0);
+    igual(t.conferir([['7', '6000001', dataDeHoje, 'Velha']]).repetidas.grupos.length, 0);
   });
 
   teste('o caso mais recente da proposta é o que a lista mostra', () => {
@@ -244,9 +251,8 @@ function rodarTestesDa200() {
     const maisAntigo = new Date(outroMes.getFullYear(), outroMes.getMonth() - 1, 5, 10);
     t.naBase([{ 'número da proposta': '6000001', [R]: outroMes, status: 'Em tratativa' },
       { 'número da proposta': '6000001', [R]: maisAntigo, status: 'Retido' }]);
-    const um = t.conferir([['7', '6000001', dataDeHoje, 'Velha']]).jaNoPrisma.lista[0];
-    igual(um.mes, nomeDoOutroMes);
-    igual(um.status, 'Em tratativa');
+    igual(grupoDe(t.conferir([['7', '6000001', dataDeHoje, 'Velha']]), 'outroMes').lista[0].detalhe,
+      nomeDoOutroMes + ' · Em tratativa');
   });
 
   teste('a Mesa não tem a regra 2', () => {
@@ -255,17 +261,17 @@ function rodarTestesDa200() {
       canalId: t.mesa.id, ativo: true });
     const laudo = t.chamar('conferirImportacaoDeCasos')(t.mesa.id, {
       fonte: colado([['Nome do segurado'], ['Alguém']]), analistas: ['Diego'], origem: 'Mesa' });
-    igual(laudo.jaNoPrisma, null);
+    igual(laudo.repetidas.grupos.length, 0);
   });
 
   teste('as duas regras leem a base numa ida por coluna (memória da carga)', () => {
     const t = ret();
     t.naBase([{ 'número da proposta': '6000001', [R]: outroMes, status: 'Retido' }]);
     const regras = t.chamar('regrasDaImportacao_')(t.chamar('canalPeloId_')(t.ret.id),
-      { colunaQueIdentifica: '@PROPOSTA_NO_MES', jaNoPrisma: 'pular' });
-    verdadeiro(!!regras.regra && !!regras.jaNoPrisma, 'as duas regras');
-    igual(regras.jaNoPrisma.decisao, 'pular');
-    igual(Object.keys(regras.jaNoPrisma.porProposta).join(), '7-6000001');
+      { colunaQueIdentifica: '@PROPOSTA_NO_MES', repetidas: { outroMes: 'pular' } });
+    igual(regras.opcao, '@PROPOSTA_NO_MES');
+    igual(regras.escolhas.noMes + '|' + regras.escolhas.outroMes, 'pular|pular', 'as duas regras');
+    igual(Object.keys(regras.noPrisma).join(), '7-6000001');
   });
 
   /* ----------------------------------------------------------------------- */
@@ -300,8 +306,6 @@ function rodarTestesDa200() {
     const a = r.qualquerMes.find((g) => g.proposta === '7-7000001');
     igual(a.casos.length, 3);
     igual(a.casos.map((c) => c.id).join(), [t.id('A1'), t.id('A2'), t.id('A3')].join(), 'do mais antigo ao mais recente');
-    igual(a.maisRecente, t.id('A3'));
-    igual(a.casos[2].maisRecente, true);
     igual(a.casos[2].analista, 'Bruno Lima');
     igual(a.casos[2].status, 'Novo');
     igual(a.casos[2].recebido.length, 10, 'dd/MM/aaaa');
@@ -310,10 +314,10 @@ function rodarTestesDa200() {
     igual(aNoMes.mes, nomeDoOutroMes);
   });
 
-  teste('no empate da data, a mais recente é a que entrou por último', () => {
+  teste('no empate da data, a que entrou por último é a última da lista', () => {
     const t = comRepetidas();
     const b = t.chamar('propostasRepetidas()').mesmoMes.find((g) => g.proposta === '7-7000002');
-    igual(b.maisRecente, t.id('B2'));
+    igual(b.casos.map((c) => c.id).join(), t.id('B1') + ',' + t.id('B2'));
   });
 
   teste('o grupo mais recente vem primeiro', () => {
@@ -325,43 +329,11 @@ function rodarTestesDa200() {
     const t = comRepetidas();
     lanca(() => comoUsuario(t.ambiente, 'marcos@exemplo.com', () => t.chamar('propostasRepetidas()')));
     lanca(() => comoUsuario(t.ambiente, 'marcos@exemplo.com',
-      () => t.chamar('excluirPropostaRepetida')(t.id('A3'), 'mes')));
+      () => t.chamar('excluirPropostasRepetidas')([{ id: t.id('A3'), status: 'Novo', trabalho: 'status' }], 'mes')));
     igual(t.casos().length, 7, 'nada foi excluído (a D2 já estava excluída)');
   });
 
-  teste('"Excluir a mais recente" apaga ela, devolve a lista nova e deixa a trilha', () => {
-    const t = comRepetidas();
-    const nova = t.chamar('excluirPropostaRepetida')(t.id('A3'), 'mes');
-    igual(t.casos().filter((c) => c['nome do cliente'] === 'A3').length, 0);
-    igual(nova.totalMesmoMes, 1, 'sobrou só a B no mesmo mês');
-    igual(nova.qualquerMes.find((g) => g.proposta === '7-7000001').maisRecente, t.id('A2'));
-    const trilha = t.auditoria();
-    const repetida = trilha.find((l) => l.acao === 'proposta.repetida.excluir');
-    verdadeiro(!!repetida, 'a ação própria');
-    contem(repetida.detalhe, 'ficou o caso ' + t.id('A2'));
-    contem(repetida.detalhe, 'no mesmo mês');
-    verdadeiro(trilha.some((l) => l.acao === 'caso.excluir' && l.registro === t.id('A3')),
-      'e a do Excluir da fila, com o que o caso tinha');
-  });
-
-  teste('o caso que não é o mais recente é recusado, e nada é apagado', () => {
-    const t = comRepetidas();
-    lanca(() => t.chamar('excluirPropostaRepetida')(t.id('A1'), 'qualquer'), 'não é mais o mais recente');
-    lanca(() => t.chamar('excluirPropostaRepetida')(t.id('C1'), 'qualquer'), 'não é mais o mais recente');
-    igual(t.casos().length, 7);
-  });
-
-  teste('a tela velha: excluir duas vezes o mesmo é recusado na segunda', () => {
-    const t = comRepetidas();
-    t.chamar('excluirPropostaRepetida')(t.id('B2'), 'qualquer');
-    lanca(() => t.chamar('excluirPropostaRepetida')(t.id('B2'), 'qualquer'), 'não é mais o mais recente');
-  });
-
-  teste('a regra do mês não deixa excluir o mais recente de outro mês', () => {
-    const t = comRepetidas();
-    // A1 é a única do mês dela: no mesmo mês ela não repete.
-    lanca(() => t.chamar('excluirPropostaRepetida')(t.id('A1'), 'mes'), 'não é mais o mais recente');
-  });
+  // Excluir, em lote desde a Etapa 106: testes-206.js.
 
   teste('a seção está no menu, sem contar ao abrir Configurações', () => {
     const t = ret();
@@ -378,30 +350,27 @@ function rodarTestesDa200() {
     contem(tela, 'Link da planilha');
     contem(tela, 'cole o link inteiro (ou só o Id)');
     contem(tela, 'em branco = a aba do link (ou a primeira)');
-    contem(tela, 'name="ja-no-prisma" value="pular"');
-    contem(tela, 'name="ja-no-prisma" value="manter"');
-    contem(tela, '|| faltaDecidirOJaNoPrisma();');
-    contem(tela, "&& !faltaDecidirOJaNoPrisma() ? '' : ' disabled'");
-    igual(tela.split('jaNoPrisma: decisaoJaNoPrisma').length - 1, 2, 'na conferência e na importação');
-    contem(tela, 'Já estavam no Prisma, puladas');
+    contem(tela, 'data-repetida="\' + grupo.grupo + \'" data-escolha="\'');
+    contem(tela, "[['pular', naPlanilha ? 'Só a primeira' : 'Pular'],");
+    contem(tela, "['manter', naPlanilha ? 'Manter todas' : 'Manter os dois']]");
+    contem(tela, "(laudo.vaoEntrar && !oQueFaltaEscolher().length ? '' : ' disabled')");
+    contem(tela, 'repetidas: escolhasDasRepetidas', 'na conferência');
+    contem(tela, 'repetidas: escolhasQueValem()', 'na importação, tudo o que está na tela');
   });
 
   teste('Importação: a escolha recomeça com outro arquivo, outro canal e o recomeçar', () => {
     const tela = ler('Importacao.html');
-    contem(tela, "cliques('#conferir-importacao', function () { decisaoJaNoPrisma = ''; conferir(); });");
-    igual(tela.split("decisaoJaNoPrisma = '';").length - 1 >= 3, true);
+    contem(tela, "cliques('#conferir-importacao', function () { escolhasDasRepetidas = {}; listasAbertas = {}; conferir(); });");
+    igual(tela.split('escolhasDasRepetidas = {};').length - 1, 5,
+      'o estado, o canal, o passo 1, a regra e o recomeçar');
   });
 
-  teste('Configurações: a seção, os dois modos, a tabela e o excluir com o aviso', () => {
+  teste('Configurações: a seção, os dois modos e a tabela', () => {
     const tela = ler('Configuracoes.html');
-    contem(tela, "if (secaoAtual === 'propostas') return carregarPropostasRepetidas();");
+    contem(tela, "if (secaoAtual === 'propostas') {");
     contem(tela, "Servidor.chamar('propostasRepetidas')");
     contem(tela, "data-modo-repetidas");
     contem(tela, 'Recebido em');
-    contem(tela, 'a mais recente');
-    contem(tela, 'Excluir a mais recente (caso ');
-    contem(tela, 'Formulario.confirmarExclusao(id');
-    contem(tela, "Servidor.chamar('excluirPropostaRepetida', id, regra)");
     contem(tela, "respostaAtrasada('propostas')");
     contem(ler('Comuns.html'), '    propostas:\n');
   });

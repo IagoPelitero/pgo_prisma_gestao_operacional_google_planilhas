@@ -9,7 +9,7 @@
 
        node Evolucao/Testes/gerar-pacote.js
 
-   Gerado em 2026-12-15 18:43
+   Gerado em 2026-12-22 20:11
    ========================================================================== */
 
 
@@ -1265,6 +1265,15 @@ function estaDisponivelParaReceber_(usuario) {
     === normalizarParaComparar_(RECC_DISPONIBILIDADE_QUE_RECEBE);
 }
 
+function canaisDaPessoa_(usuario) {
+  var texto = converterParaIdentificador_((usuario || {}).CanalId);
+  return texto ? texto.split(';') : [];
+}
+
+function trabalhaNoCanal_(usuario, idDoCanal) {
+  return canaisDaPessoa_(usuario).indexOf(converterParaIdentificador_(idDoCanal)) >= 0;
+}
+
 function apenasDigitos_(texto) {
   return String(texto === null || texto === undefined ? '' : texto).replace(/\D/g, '');
 }
@@ -2299,6 +2308,68 @@ function apagarRegistroDeVez_(nomeDaAba, id) {
   } finally {
     trava.releaseLock();
   }
+}
+
+const RECC_PEDACOS_APAGADOS_POR_RODADA = 50;
+
+function apagarVariosDeVez_(nomeDaAba, ids, antesDeApagar) {
+  exigirQuePossaEscreverNaAbaDeFora_(nomeDaAba);
+  var apagados = 0;
+  var faltam = ids.length;
+  while (faltam > 0) {
+    var trava = LockService.getScriptLock();
+    if (!esperarATrava_(trava, 25000)) {
+      throw new Error('A planilha está ocupada com outra gravação. '
+        + (apagados ? apagados + ' de ' + ids.length + ' já saíram; os outros continuam lá. ' : '')
+        + 'Tente de novo.');
+    }
+    try {
+      esquecerEstruturaLida_(nomeDaAba);
+      var estrutura = estruturaDaAba_(nomeDaAba, true);
+      var linhas = linhasDosRegistros_(estrutura, ids);
+
+      var corridas = corridasDeLinhas_(linhas).reverse().slice(0, RECC_PEDACOS_APAGADOS_POR_RODADA);
+      if (!corridas.length) break;
+
+      var destaRodada = linhas.filter(function (linha) {
+        return linha >= corridas[corridas.length - 1].inicio;
+      });
+      antesDeApagar(lerLinhasEspecificas_(nomeDaAba, destaRodada));
+
+      garantirLinhasNaGrade_(estrutura.aba, quantidadeDeRegistros_(estrutura) + 2);
+      corridas.forEach(function (corrida) {
+        estrutura.aba.deleteRows(corrida.inicio, corrida.fim - corrida.inicio + 1);
+      });
+      esquecerEstruturaLida_(nomeDaAba);
+      apagados += destaRodada.length;
+      faltam = linhas.length - destaRodada.length;
+    } finally {
+      trava.releaseLock();
+    }
+  }
+  return apagados;
+}
+
+function linhasDosRegistros_(estrutura, ids) {
+  var iId = exigirPosicaoDaColuna_(estrutura, 'Id');
+  var total = quantidadeDeRegistros_(estrutura);
+  if (total <= 0) return [];
+  var linhaDoId = {};
+  ids.forEach(function (id) { linhaDoId[converterParaIdentificador_(id)] = 0; });
+  estrutura.aba.getRange(2, iId + 1, total, 1).getValues().forEach(function (valor, i) {
+    var id = converterParaIdentificador_(valor[0]);
+    if (!id || linhaDoId[id] === undefined) return;
+    if (linhaDoId[id]) {
+      throw new Error('O Id ' + id + ' aparece em mais de uma linha da aba "' + estrutura.nomeDaAba
+        + '" (linhas ' + linhaDoId[id] + ' e ' + (i + 2) + '). Nada foi apagado. Na planilha, apague o Id '
+        + 'da linha que é a cópia e rode normalizarBase() no editor do Apps Script: ela dá um Id '
+        + 'novo a quem ficou sem.');
+    }
+    linhaDoId[id] = i + 2;
+  });
+  return Object.keys(linhaDoId).map(function (id) { return linhaDoId[id]; })
+    .filter(function (linha) { return linha > 0; })
+    .sort(function (uma, outra) { return uma - outra; });
 }
 
 function garantirLinhasNaGrade_(aba, ateLinha) {
@@ -5788,10 +5859,7 @@ const RECC_MAXIMO_DE_LINHAS_POR_IMPORTACAO = 2000;
 const RECC_LINHAS_DE_AMOSTRA = 3;
 
 function separarTextoColado_(texto) {
-  var inteiro = String(texto || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-  var linhas = inteiro.split('\n').filter(function (uma) {
-    return String(uma).trim() !== '';
-  });
+  var linhas = linhasDoTextoColado_(texto).map(function (uma) { return uma.texto; });
   if (!linhas.length) return [];
 
   var separador = linhas[0].indexOf('\t') >= 0 ? '\t' : ';';
@@ -5806,6 +5874,12 @@ function separarTextoColado_(texto) {
       return valor;
     });
   });
+}
+
+function linhasDoTextoColado_(texto) {
+  return String(texto || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n')
+    .map(function (uma, i) { return { numero: i + 1, texto: uma }; })
+    .filter(function (uma) { return uma.texto.trim() !== ''; });
 }
 
 function gradeDeOutraPlanilha_(idDaPlanilha, nomeDaAba) {
@@ -5843,6 +5917,13 @@ function gradeDaFonte_(fonte) {
     return gradeDeOutraPlanilha_(fonte.planilhaId, fonte.aba);
   }
   return separarTextoColado_((fonte || {}).texto);
+}
+
+function numerosDasLinhas_(fonte, grade) {
+  if (normalizarParaComparar_((fonte || {}).tipo) === 'planilha') {
+    return grade.map(function (linha, i) { return i + 1; });
+  }
+  return linhasDoTextoColado_((fonte || {}).texto).map(function (uma) { return uma.numero; });
 }
 
 function sugerirDeParaDaImportacao_(cabecalhosDaFonte, canal) {
@@ -5951,19 +6032,17 @@ function conferirImportacaoDeCasos(idDoCanal, pedido) {
   }
 
   var cabecalhosDaFonte = grade[0];
-  var corpo = grade.slice(1);
   var deParaEscolhido = Array.isArray(pedido.dePara) && pedido.dePara.length
     ? pedido.dePara
     : sugerirDeParaDaImportacao_(cabecalhosDaFonte, canal);
 
-  var regras = regrasDaImportacao_(canal, pedido);
-  var regra = regras.regra;
-  var premios = premiosDoDePara_(deParaEscolhido, canal);
-  var jaNoPrisma = regras.jaNoPrisma;
-  var contagem = contarOQueEntraEOQuePula_(corpo, cabecalhosDaFonte,
-    deParaEscolhido, regra, premios, jaNoPrisma);
+  var lido = comMemoriaDaCarga_(function () {
+    return { regras: regrasDaImportacao_(canal, pedido), analistas: analistasDaDivisao_(canal) };
+  }, []);
+  var leva = lerALeva_(grade, numerosDasLinhas_(pedido.fonte, grade), deParaEscolhido, lido.regras);
+  var contas = contasDaLeva_(leva, canal, premiosDoDePara_(deParaEscolhido, canal));
 
-  return {
+  return Object.assign({
     canal: { id: canal.id, nome: canal.nome, aba: canal.aba },
     cabecalhosDaFonte: cabecalhosDaFonte,
     colunasDoCanal: colunasQueAImportacaoAceita_(canal),
@@ -5974,91 +6053,225 @@ function conferirImportacaoDeCasos(idDoCanal, pedido) {
       })
       : [],
     dePara: deParaEscolhido,
-    linhasNaFonte: corpo.length,
-    vaoEntrar: contagem.entram,
-    vaoSerPuladas: contagem.pulam,
-    motivosParaPular: contagem.motivos,
+
+    colunaQueIdentifica: lido.regras.opcao,
+    linhasNaFonte: leva.linhas.length,
     limite: RECC_MAXIMO_DE_LINHAS_POR_IMPORTACAO,
-    passaDoLimite: corpo.length > RECC_MAXIMO_DE_LINHAS_POR_IMPORTACAO,
-    amostra: contagem.amostra,
-    analistas: analistasParaDistribuir_(canal),
+    passaDoLimite: leva.linhas.length > RECC_MAXIMO_DE_LINHAS_POR_IMPORTACAO,
+    analistas: lido.analistas,
     foraDaDivisao: quemEstaForaDaDivisao_(canal),
     statusPadrao: statusDoLote_(canal, pedido.statusDoLote),
 
     agendamento: agendamentoParaATela_(agendamentoDoLote_(canal, pedido.agendamento, new Date())),
-    premios: premios,
     dataDeRecepcao: dataDeRecepcaoNaImportacao_(canal),
 
-    jaNoPrisma: jaNoPrisma ? { quantos: contagem.motivos.noPrisma, lista: contagem.motivos.listaNoPrisma,
-      decisao: jaNoPrisma.decisao, comARegraDoMes: !!(regra && regra.partir) } : null
-  };
+    repetidas: Object.assign(repetidasParaATela_(leva, lido.regras), { contas: contas })
+  }, contas[chaveDasEscolhas_(leva.grupos)]);
 }
 
 const RECC_REPETIR_PELA_PROPOSTA_NO_MES = '@PROPOSTA_NO_MES';
 
-function regraDeRepeticao_(canal, escolha) {
-  var escolhida = String(escolha || '').trim();
-  if (!escolhida) return null;
+var RECC_GRUPOS_DE_REPETIDAS = ['pelaColuna', 'noMes', 'outroMes', 'naPlanilha'];
+var RECC_ESCOLHAS_DA_REPETIDA = { pular: true, manter: true };
 
-  if (escolhida !== RECC_REPETIR_PELA_PROPOSTA_NO_MES) {
-    return { coluna: escolhida, jaDentro: jaEstaNaBase_(canal, escolhida) };
-  }
+const RECC_REPETIDOS_LISTADOS = 50;
 
-  var partir = partirDaPropostaDoCanal_(canal);
-  if (!partir) {
-    throw new Error('O canal ' + canal.nome + ' não tem campo de proposta, então '
-      + 'não dá para conferir repetição pela proposta. Escolha uma coluna.');
-  }
+function regrasDaImportacao_(canal, pedido) {
+  return comMemoriaDaCarga_(function () {
+    var opcao = String(pedido.colunaQueIdentifica || '').trim();
+    var pelaProposta = opcao === RECC_REPETIR_PELA_PROPOSTA_NO_MES;
+    var coluna = pelaProposta ? '' : opcao;
+    var base = casosComProposta_(canal, { analista: true });
+    if (pelaProposta && !base) {
+      throw new Error('O canal ' + canal.nome + ' não tem campo de proposta, então '
+        + 'não dá para conferir repetição pela proposta. Escolha uma coluna.');
+    }
 
-  var reserva = posicaoDaColuna_(estruturaDaAba_(canal.aba),
-    RECC_COLUNA_DATA_DA_IMPORTACAO) >= 0 ? RECC_COLUNA_DATA_DA_IMPORTACAO : '';
+    var marcadas = {};
+    if (base) {
+      marcadas.noMes = pelaProposta ? 'pular' : '';
+      marcadas.outroMes = '';
+    }
+    if (coluna) marcadas.pelaColuna = 'pular';
+    if (base || coluna) marcadas.naPlanilha = opcao ? 'pular' : 'manter';
 
-  var colunas = {};
-  partir.colunas
-    .concat(canal.colunaDaData ? [canal.colunaDaData] : [])
-    .concat(reserva ? [reserva] : [])
-    .forEach(function (cabecalho) {
-      colunas[cabecalho] = lerColunaInteira_(canal.aba, cabecalho);
+    var daTela = pedido.repetidas || {};
+    var escolhas = {};
+    Object.keys(marcadas).forEach(function (grupo) {
+      var escolha = normalizarParaComparar_(daTela[grupo]);
+      escolhas[grupo] = RECC_ESCOLHAS_DA_REPETIDA[escolha] === true ? escolha : marcadas[grupo];
     });
 
-  var jaDentro = {};
-  var quantas = colunas[partir.colunas[0]].length;
-  for (var i = 0; i < quantas; i++) {
-    var naBase = {};
-    partir.colunas.forEach(function (cabecalho) {
-      naBase[cabecalho] = colunas[cabecalho][i];
-    });
-    var daData = canal.colunaDaData ? converterParaData_(colunas[canal.colunaDaData][i]) : '';
-    naBase.__mes = daData || (reserva ? converterParaData_(colunas[reserva][i]) : '');
+    var hoje = new Date();
+    return {
+      opcao: opcao,
+      coluna: coluna,
+      jaNaColuna: coluna ? jaEstaNaBase_(canal, coluna) : {},
+      partir: base ? base.partir : null,
+      noPrisma: base ? ondeCadaPropostaEsta_(base.casos, hoje) : {},
+      mes: nomeDoMesDoCaso_(hoje),
+      marcadas: marcadas,
+      escolhas: escolhas
+    };
+  }, []);
+}
 
-    var chave = chaveDaPropostaNoMes_(naBase, partir, '__mes', null);
-    if (chave) jaDentro[chave] = true;
+function ondeCadaPropostaEsta_(casos, hoje) {
+  var onde = {};
+  casos.forEach(function (caso) {
+    var grupo = caso.quando && caso.quando.getMonth() === hoje.getMonth()
+      && caso.quando.getFullYear() === hoje.getFullYear() ? 'noMes' : 'outroMes';
+    var achado = onde[caso.chave];
+    if (achado) {
+      if (achado.grupo === 'noMes' && grupo === 'outroMes') return;
+      if (achado.grupo === grupo && achado.caso.quando
+        && (!caso.quando || caso.quando.getTime() < achado.caso.quando.getTime())) return;
+    }
+    onde[caso.chave] = { grupo: grupo, caso: caso };
+  });
+  return onde;
+}
+
+function lerALeva_(grade, numeros, dePara, regras) {
+  var linhas = grade.slice(1).map(function (bruta, i) {
+    var caso = linhaDaFonteParaOCaso_(bruta, grade[0], dePara);
+    var linha = { numero: numeros[i + 1], caso: caso, vazia: !temAlgumValor_(caso),
+      proposta: '', chave: '', nome: '', noPrisma: '' };
+    if (!linha.vazia) marcarARepetida_(linha, regras);
+    return linha;
+  });
+  return Object.assign({ linhas: linhas }, gruposDaLeva_(linhas, regras));
+}
+
+function marcarARepetida_(linha, regras) {
+  linha.proposta = regras.partir ? chaveDaProposta_(linha.caso, regras.partir) : '';
+  linha.chave = linha.proposta;
+  linha.nome = propostaEscrita_(linha.proposta);
+  if (regras.coluna) {
+    var valor = linha.caso[regras.coluna];
+    var soDigitos = apenasDigitos_(valor);
+    linha.chave = normalizarParaComparar_(valor);
+    linha.nome = String(valor === undefined || valor === null ? '' : valor).trim();
+
+    if (linha.chave && (regras.jaNaColuna[linha.chave] || (soDigitos && regras.jaNaColuna[soDigitos]))) {
+      linha.noPrisma = 'pelaColuna';
+    }
   }
+  if (!linha.noPrisma && linha.proposta && regras.noPrisma[linha.proposta]) {
+    linha.noPrisma = regras.noPrisma[linha.proposta].grupo;
+  }
+}
 
-  var hoje = new Date();
+function gruposDaLeva_(linhas, regras) {
+  var iguais = {};
+  linhas.forEach(function (linha) {
+    if (linha.chave) (iguais[linha.chave] = iguais[linha.chave] || []).push(linha);
+  });
+
+  var porGrupo = {};
+  var distintas = {};
+  var anotar = function (grupo, chave, item) {
+    var este = porGrupo[grupo] = porGrupo[grupo] || { vistas: {}, itens: [] };
+    distintas[chave] = true;
+    if (este.vistas[chave]) return;
+    este.vistas[chave] = true;
+    este.itens.push(item);
+  };
+
+  linhas.forEach(function (linha) {
+    if (linha.noPrisma === 'pelaColuna') {
+      anotar('pelaColuna', linha.chave, { nome: linha.nome, detalhe: '' });
+    } else if (linha.noPrisma) {
+      var la = regras.noPrisma[linha.proposta].caso;
+      anotar(linha.noPrisma, linha.proposta, { nome: propostaEscrita_(linha.proposta),
+        detalhe: [linha.noPrisma === 'noMes' ? '' : nomeDoMesDoCaso_(la.quando), la.status,
+          linha.noPrisma === 'noMes' ? la.analista : '']
+          .filter(function (um) { return um; }).join(' · ') });
+    }
+    if (linha.chave && iguais[linha.chave].length > 1) {
+      anotar('naPlanilha', linha.chave, { nome: linha.nome,
+        linhas: iguais[linha.chave].map(function (uma) { return uma.numero; }) });
+    }
+  });
+
   return {
-    partir: partir,
-
-    colunaDaData: '',
-    hoje: hoje,
-    mes: RECC_NOMES_DOS_MESES[hoje.getMonth()] + ' de ' + hoje.getFullYear(),
-    jaDentro: jaDentro
+    distintas: Object.keys(distintas).length,
+    grupos: RECC_GRUPOS_DE_REPETIDAS.filter(function (grupo) { return porGrupo[grupo]; })
+      .map(function (grupo) {
+        return { grupo: grupo, quantos: porGrupo[grupo].itens.length, escolha: regras.escolhas[grupo],
+          obrigatoria: !regras.marcadas[grupo],
+          lista: porGrupo[grupo].itens.slice(0, RECC_REPETIDOS_LISTADOS) };
+      })
   };
 }
 
-function chaveDaPropostaNoMes_(registro, partir, colunaDaData, hoje) {
-  var pedacos = partir.colunas.map(function (cabecalho) {
-    return converterParaIdentificador_(registro[cabecalho]);
-  });
-  if (!pedacos[pedacos.length - 1]) return '';
-
-  var quando = colunaDaData ? converterParaData_(registro[colunaDaData]) : '';
-  if (!quando) quando = hoje;
-  if (!quando) return '';
-  return pedacos.join('-') + '|' + quando.getFullYear() + '-' + (quando.getMonth() + 1);
+function repetidasParaATela_(leva, regras) {
+  return { mes: regras.mes, coluna: regras.coluna, distintas: leva.distintas, grupos: leva.grupos };
 }
 
-var RECC_ESCOLHAS_DO_JA_NO_PRISMA = { pular: true, manter: true };
+function chaveDasEscolhas_(grupos) {
+  return grupos.map(function (um) { return um.escolha === 'pular' ? 'p' : 'm'; }).join('');
+}
+
+function separarALeva_(leva, grupos) {
+  var pular = {};
+  grupos.forEach(function (um) { pular[um.grupo] = um.escolha === 'pular'; });
+  var fora = { vazia: 0, repetida: 0 };
+  RECC_GRUPOS_DE_REPETIDAS.forEach(function (grupo) { fora[grupo] = 0; });
+  var jaEntrou = {};
+  var entram = leva.linhas.filter(function (linha) {
+    if (linha.vazia) { fora.vazia++; return false; }
+    var grupo = linha.chave && jaEntrou[linha.chave] && pular.naPlanilha ? 'naPlanilha' : linha.noPrisma;
+    if (grupo && pular[grupo]) { fora[grupo]++; fora.repetida++; return false; }
+    if (linha.chave) jaEntrou[linha.chave] = true;
+    return true;
+  });
+  return { entram: entram, fora: fora };
+}
+
+function contasDaLeva_(leva, canal, premios) {
+  var colunaDoAnalista = colunaDoResponsavel_(estruturaDaAba_(canal.aba));
+  var contas = {};
+  for (var n = 0; n < Math.pow(2, leva.grupos.length); n++) {
+    var grupos = leva.grupos.map(function (um, i) {
+      return { grupo: um.grupo, escolha: Math.floor(n / Math.pow(2, i)) % 2 ? 'pular' : 'manter' };
+    });
+    var separada = separarALeva_(leva, grupos);
+    var somados = premios.map(function (premio) { return Object.assign({}, premio); });
+    separada.entram.forEach(function (linha) { somarPremios_(somados, linha.caso); });
+    contas[chaveDasEscolhas_(grupos)] = {
+      vaoEntrar: separada.entram.length,
+      vaoSerPuladas: separada.fora.vazia + separada.fora.repetida,
+      motivosParaPular: separada.fora,
+      premios: somados,
+
+      paraDividir: separada.entram.filter(function (linha) {
+        return !colunaDoAnalista || !linha.caso[colunaDoAnalista];
+      }).length,
+      amostra: separada.entram.slice(0, RECC_LINHAS_DE_AMOSTRA).map(function (linha) { return linha.caso; })
+    };
+  }
+  return contas;
+}
+
+function exigirAEscolhaDasRepetidas_(leva, regras) {
+  var falta = leva.grupos.filter(function (um) { return !um.escolha; })[0];
+  if (!falta) return;
+  throw new Error(falta.quantos
+    + (falta.quantos === 1 ? ' proposta desta planilha já está' : ' propostas desta planilha já estão')
+    + ' no Prisma em ' + (falta.grupo === 'noMes' ? regras.mes : 'outro mês') + '. Escolha entre pular e manter '
+    + 'antes de importar. Nada foi gravado. Se a escolha não aparece na tela, confira de novo.');
+}
+
+function repetidasParaAAuditoria_(leva) {
+  var nomes = { noMes: 'já no Prisma neste mês', outroMes: 'já no Prisma em outro mês',
+    pelaColuna: 'já no Prisma pela coluna escolhida', naPlanilha: 'repetidas na planilha' };
+  return leva.grupos.map(function (um) {
+    return ' · ' + um.quantos + ' ' + nomes[um.grupo] + ': '
+      + (um.escolha !== 'pular' ? 'mantidas' : (um.grupo === 'naPlanilha' ? 'só a primeira' : 'puladas'));
+  }).join('');
+}
+
 var RECC_GRUPOS_REPETIDOS_LISTADOS = 200;
 
 function chaveDaProposta_(registro, partir) {
@@ -6068,7 +6281,11 @@ function chaveDaProposta_(registro, partir) {
   return pedacos[pedacos.length - 1] ? pedacos.join('-') : '';
 }
 
-function casosComProposta_(canal, comQuem) {
+function propostaEscrita_(chave) {
+  return chave.replace(/^-+/, '');
+}
+
+function casosComProposta_(canal, tambem) {
   var partir = partirDaPropostaDoCanal_(canal);
   if (!partir) return null;
   var estrutura = estruturaDaAba_(canal.aba);
@@ -6080,10 +6297,13 @@ function casosComProposta_(canal, comQuem) {
   var reserva = achar(RECC_COLUNA_DATA_DA_IMPORTACAO);
   var colunaDoStatus = achar(canal.colunaDoStatus);
   var visivel = achar('_Visivel');
-  var colunaDoId = comQuem ? achar('Id') : '';
-  var colunaDoAnalista = comQuem ? colunaDoResponsavel_(estrutura) : '';
+  var colunaDoId = tambem.id ? achar('Id') : '';
+  var colunaDoAnalista = tambem.analista ? colunaDoResponsavel_(estrutura) : '';
+  var inicial = tambem.trabalho ? normalizarParaComparar_(statusPadraoDoCanal_(canal)) : '';
+  var provas = tambem.trabalho ? colunasQueProvamTrabalho_(canal, inicial).map(achar).filter(String) : [];
   var lidas = {};
-  var lista = partir.colunas.concat([colunaDaData, reserva, colunaDoStatus, visivel, colunaDoId, colunaDoAnalista])
+  var lista = partir.colunas.concat([colunaDaData, reserva, colunaDoStatus, visivel, colunaDoId, colunaDoAnalista],
+    provas)
     .filter(function (cabecalho, i, todas) { return cabecalho && todas.indexOf(cabecalho) === i; });
   lerColunasJuntas_(canal.aba, lista);
   lista.forEach(function (cabecalho) { lidas[cabecalho] = lerColunaInteira_(canal.aba, cabecalho); });
@@ -6102,57 +6322,38 @@ function casosComProposta_(canal, comQuem) {
       linha: i + 2, chave: chave, recebido: recebido || '', quando: quando || '',
       status: colunaDoStatus ? String(lidas[colunaDoStatus][i] || '').trim() : '',
       id: colunaDoId ? converterParaIdentificador_(lidas[colunaDoId][i]) : '',
-      analista: colunaDoAnalista ? String(lidas[colunaDoAnalista][i] || '').trim() : ''
+      analista: colunaDoAnalista ? String(lidas[colunaDoAnalista][i] || '').trim() : '',
+      trabalho: tambem.trabalho ? trabalhoNoCaso_(colunaDoStatus ? lidas[colunaDoStatus][i] : '', inicial,
+        provas.map(function (cabecalho) { return lidas[cabecalho][i]; })) : ''
     });
   }
-  return { partir: partir, casos: casos };
+  return { partir: partir, casos: casos, inicial: inicial, provas: provas };
 }
 
-function regrasDaImportacao_(canal, pedido) {
-  return comMemoriaDaCarga_(function () {
-    return { regra: regraDeRepeticao_(canal, pedido.colunaQueIdentifica),
-      jaNoPrisma: regraDoJaNoPrisma_(canal, pedido.jaNoPrisma) };
-  }, []);
+function colunasQueProvamTrabalho_(canal, inicial) {
+  return ['tentativas de contato', RECC_COLUNA_DATA_DA_PRIMEIRA_MUDANCA_DE_STATUS].concat(
+    situacoesDoCanal_(canal)
+      .filter(function (situacao) { return situacao.colunaDeCarimbo && situacao.chave !== inicial; })
+      .map(function (situacao) { return situacao.colunaDeCarimbo; }));
+}
+
+function trabalhoNoCaso_(status, inicial, provas) {
+  var atual = normalizarParaComparar_(status);
+  if (atual && atual !== inicial) return 'status';
+  return provas.some(function (valor) {
+    return String(valor === null || valor === undefined ? '' : valor).trim() !== '';
+  }) ? 'registro' : '';
 }
 
 function nomeDoMesDoCaso_(data) {
   return data ? RECC_NOMES_DOS_MESES[data.getMonth()] + ' de ' + data.getFullYear() : 'sem data';
 }
 
-function regraDoJaNoPrisma_(canal, decisao) {
-  var base = casosComProposta_(canal, false);
-  if (!base) return null;
-  var porProposta = {};
-  base.casos.forEach(function (caso) {
-    var guardado = porProposta[caso.chave];
-    if (!guardado || (caso.quando && (!guardado.quando || caso.quando.getTime() >= guardado.quando.getTime()))) {
-      porProposta[caso.chave] = caso;
-    }
-  });
-  var escolha = normalizarParaComparar_(decisao);
-  return { partir: base.partir, porProposta: porProposta,
-    decisao: RECC_ESCOLHAS_DO_JA_NO_PRISMA[escolha] ? escolha : '' };
-}
-
-function pularPorqueJaEstaNoPrisma_(regra, caso, motivos) {
-  if (!regra) return false;
-  var chave = chaveDaProposta_(caso, regra.partir);
-  var naBase = chave ? regra.porProposta[chave] : null;
-  if (!naBase) return false;
-  motivos.noPrisma++;
-  if (motivos.listaNoPrisma.length < RECC_REPETIDOS_LISTADOS) {
-    motivos.listaNoPrisma.push({ proposta: chave, mes: nomeDoMesDoCaso_(naBase.quando), status: naBase.status });
-  }
-  if (regra.decisao !== 'pular') return false;
-  motivos.noPrismaPuladas++;
-  return true;
-}
-
 function gruposDePropostasRepetidas_() {
   var canal = canaisVisiveis_().map(function (um) { return canalPeloId_(um.id); })
     .filter(function (um) { return ehCanalComCompetencia_(um) && partirDaPropostaDoCanal_(um); })[0];
   if (!canal) return null;
-  var base = casosComProposta_(canal, true);
+  var base = casosComProposta_(canal, { id: true, analista: true, trabalho: true });
   var agrupar = function (chaveDoGrupo) {
     var grupos = {};
     var ordem = [];
@@ -6180,7 +6381,10 @@ function gruposDePropostasRepetidas_() {
     mesmoMes: agrupar(function (caso) {
       return caso.quando ? caso.chave + '|' + caso.quando.getFullYear() + '-' + (caso.quando.getMonth() + 1) : '';
     }),
-    qualquerMes: agrupar(function (caso) { return caso.chave; })
+    qualquerMes: agrupar(function (caso) { return caso.chave; }),
+
+    inicial: base.inicial,
+    provas: base.provas
   };
 }
 
@@ -6197,12 +6401,11 @@ function propostasRepetidasSemRelogio_() {
   var paraATela = function (lista, comMes) {
     return lista.slice(0, RECC_GRUPOS_REPETIDOS_LISTADOS).map(function (grupo) {
       return {
-        proposta: grupo.casos[0].chave,
+        proposta: propostaEscrita_(grupo.casos[0].chave),
         mes: comMes ? nomeDoMesDoCaso_(grupo.maisRecente.quando) : '',
-        maisRecente: grupo.maisRecente.id,
         casos: grupo.casos.map(function (caso) {
           return { id: caso.id, recebido: caso.recebido ? formatarData_(caso.recebido, 'dd/MM/yyyy') : '—',
-            status: caso.status || '—', analista: caso.analista || '—', maisRecente: caso === grupo.maisRecente };
+            status: statusDaRepetida_(caso.status), analista: caso.analista || '—', trabalho: caso.trabalho };
         })
       };
     });
@@ -6217,75 +6420,95 @@ function propostasRepetidasSemRelogio_() {
   };
 }
 
-function excluirPropostaRepetida(idDoCaso, regra) {
+function excluirPropostasRepetidas(marcados, regra) {
   exigirPermissao_(RECC_ACOES.CONFIGURAR);
-  var alvo = converterParaIdentificador_(idDoCaso);
-  var grupos = gruposDePropostasRepetidas_();
-  var lista = grupos ? (regra === 'mes' ? grupos.mesmoMes : grupos.qualquerMes) : [];
-  var grupo = lista.filter(function (um) { return um.maisRecente.id === alvo; })[0];
-  if (!grupo) {
-    throw new Error('O caso ' + alvo + ' não é mais o mais recente de uma proposta repetida — a lista '
-      + 'mudou desde que a tela abriu. Ela foi recarregada; confira antes de excluir.');
-  }
-  excluirCaso(grupos.canal.id, alvo);
-  registrarAuditoria_('proposta.repetida.excluir', grupos.canal.aba, alvo,
-    'Proposta ' + grupo.casos[0].chave + ' · ' + grupo.casos.length + ' casos ('
-    + (regra === 'mes' ? 'no mesmo mês' : 'em qualquer mês') + ') · ficou o caso '
-    + grupo.casos[grupo.casos.length - 2].id);
-  return comMemoriaDaCarga_(propostasRepetidasSemRelogio_, []);
+  var grupos = comMemoriaDaCarga_(gruposDePropostasRepetidas_, []);
+  var repetida = regra === 'mes' ? 'no mesmo mês' : 'em qualquer mês';
+  var lista = !grupos ? [] : (regra === 'mes' ? grupos.mesmoMes : grupos.qualquerMes);
+  var saem = repetidasQueSaem_(lista, marcados);
+  var canal = grupos.canal;
+  var quem = usuarioAtual_().usuario.Id;
+  var jaSairam = 0;
+
+  var excluidos = apagarVariosDeVez_(canal.aba, Object.keys(saem.casos), function (registros) {
+
+    registros.forEach(function (registro) {
+      var visto = saem.casos[registro.__id];
+      var agora = statusDaRepetida_(registro[canal.colunaDoStatus]);
+      var trabalho = trabalhoNoCaso_(registro[canal.colunaDoStatus], grupos.inicial,
+        grupos.provas.map(function (cabecalho) { return registro[cabecalho]; }));
+      if (agora === visto.status && trabalho === visto.trabalho) return;
+      throw new Error('O caso ' + registro.__id + ' mudou agora há pouco: '
+        + (agora === visto.status ? 'o contato registrado nele mudou. ' : 'o status dele é ' + agora + '. ')
+        + (jaSairam ? jaSairam + ' dos marcados já saíram; os outros continuam lá.' : 'Nada foi excluído.')
+        + ' A lista foi recarregada; confira e exclua de novo.');
+    });
+    jaSairam += registros.length;
+    inserirComATravaNaMao_('AUDITORIA', registros.map(function (registro) {
+      var um = saem.casos[registro.__id];
+      return {
+        DataHora: new Date(), UsuarioId: quem, Acao: 'caso.excluir', Entidade: canal.aba, RegistroId: registro.__id,
+        Detalhe: canal.nome + ' — ' + resumoDoCasoParaAuditoria_(registro, canal)
+          + ' · proposta ' + um.proposta + ', repetida ' + repetida + ': '
+          + (um.ficam.length > 1 ? 'ficaram os casos ' : 'ficou o caso ') + um.ficam.join(', ')
+      };
+    }));
+  });
+  registrarAuditoria_('proposta.repetida.excluir', canal.aba, '', excluidos + (excluidos === 1 ? ' caso de ' : ' casos de ')
+    + saem.propostas + (saem.propostas === 1 ? ' proposta repetida ' : ' propostas repetidas ') + repetida
+    + ', marcados em Configurações');
+
+  var nova = comMemoriaDaCarga_(propostasRepetidasSemRelogio_, []);
+  nova.excluidos = excluidos;
+  return nova;
 }
 
-function ehRepetido_(regra, caso, vistosNestaLeva) {
-  if (!regra) return '';
-
-  if (regra.partir) {
-    var chaveDoMes = chaveDaPropostaNoMes_(caso, regra.partir, regra.colunaDaData,
-      regra.hoje);
-    if (!chaveDoMes) return '';
-    if (regra.jaDentro[chaveDoMes]) return 'base';
-    if (vistosNestaLeva[chaveDoMes]) return 'arquivo';
-    vistosNestaLeva[chaveDoMes] = true;
-    return '';
-  }
-
-  var chave = normalizarParaComparar_(caso[regra.coluna]);
-  var soDigitos = apenasDigitos_(caso[regra.coluna]);
-
-  if (regra.jaDentro[chave] || (soDigitos && regra.jaDentro[soDigitos])) return 'base';
-  if (vistosNestaLeva[chave || soDigitos]) return 'arquivo';
-  vistosNestaLeva[chave || soDigitos] = true;
-  return '';
+function statusDaRepetida_(status) {
+  return String(status || '').trim() || '—';
 }
 
-function comoMostrarORepetido_(regra, caso) {
-  if (regra.partir) {
-    return regra.partir.colunas.map(function (cabecalho) {
-      return converterParaIdentificador_(caso[cabecalho]);
-    }).join('-');
+function repetidasQueSaem_(lista, marcados) {
+  var vistos = {};
+  (Array.isArray(marcados) ? marcados : []).forEach(function (um) {
+    var id = um ? converterParaIdentificador_(um.id) : '';
+    if (id) vistos[id] = um;
+  });
+  if (!Object.keys(vistos).length) throw new Error('Marque pelo menos um caso para excluir.');
+  var recusar = function (motivo) {
+    throw new Error(motivo + ' Nada foi excluído. A lista foi recarregada; confira e exclua de novo.');
+  };
+
+  var saem = { casos: {}, propostas: 0 };
+  var mudaram = [];
+  lista.forEach(function (grupo) {
+    var ids = grupo.casos.map(function (caso) { return caso.id; });
+    var ficam = ids.filter(function (id) { return !vistos[id]; });
+    if (ficam.length === ids.length) return;
+    if (!ficam.length) {
+      throw new Error('A proposta ' + propostaEscrita_(grupo.casos[0].chave) + ' ficaria sem nenhum caso. Deixe pelo menos um '
+        + 'desmarcado. Nada foi excluído.');
+    }
+    saem.propostas++;
+    grupo.casos.forEach(function (caso) {
+      var visto = vistos[caso.id];
+      if (!visto) return;
+      var status = statusDaRepetida_(caso.status);
+      if (visto.status !== status || visto.trabalho !== caso.trabalho) mudaram.push(caso.id);
+      saem.casos[caso.id] = { proposta: propostaEscrita_(grupo.casos[0].chave), ficam: ficam, status: status,
+        trabalho: caso.trabalho };
+    });
+  });
+  var fora = Object.keys(vistos).filter(function (id) { return !saem.casos[id]; });
+  if (fora.length) {
+    recusar('A lista mudou desde que a tela abriu: ' + (fora.length > 1
+      ? fora.length + ' dos casos marcados não estão' : 'o caso ' + fora[0] + ' não está')
+      + ' mais entre as propostas repetidas.');
   }
-  return String(caso[regra.coluna] === undefined ? '' : caso[regra.coluna]).trim();
-}
-
-const RECC_REPETIDOS_LISTADOS = 50;
-
-function novosMotivosParaPular_(regra) {
-  return { vazia: 0, repetida: 0, repetidaNoArquivo: 0, jaNoPgo: 0,
-    listaNoArquivo: [], listaNoPgo: [], mes: regra && regra.mes ? regra.mes : '',
-    pelaProposta: !!(regra && regra.partir),
-
-    noPrisma: 0, noPrismaPuladas: 0, listaNoPrisma: [] };
-}
-
-function anotarORepetido_(motivos, regra, caso, porque) {
-  motivos.repetida++;
-  var mostrar = comoMostrarORepetido_(regra, caso);
-  if (porque === 'base') {
-    motivos.jaNoPgo++;
-    if (motivos.listaNoPgo.length < RECC_REPETIDOS_LISTADOS) motivos.listaNoPgo.push(mostrar);
-  } else {
-    motivos.repetidaNoArquivo++;
-    if (motivos.listaNoArquivo.length < RECC_REPETIDOS_LISTADOS) motivos.listaNoArquivo.push(mostrar);
+  if (mudaram.length) {
+    recusar((mudaram.length > 1 ? mudaram.length + ' dos casos marcados foram trabalhados'
+      : 'O caso ' + mudaram[0] + ' foi trabalhado') + ' depois que a tela abriu.');
   }
+  return saem;
 }
 
 function aplicarDataDeRecepcao_(caso, canal, escolha, agora) {
@@ -6373,8 +6596,6 @@ function premiosDoDePara_(dePara, canal) {
 
 function jaEstaNaBase_(canal, cabecalho) {
   var dentro = {};
-  if (!cabecalho) return dentro;
-
   var estrutura = estruturaDaAba_(canal.aba);
   var posicao = posicaoDaColuna_(estrutura, cabecalho);
   if (posicao < 0) {
@@ -6383,7 +6604,10 @@ function jaEstaNaBase_(canal, cabecalho) {
       + 'Escolha uma das colunas do canal.');
   }
 
-  lerColunaInteira_(canal.aba, cabecalho).forEach(function (valor) {
+  lerColunasJuntas_(canal.aba, [cabecalho, '_Visivel']);
+  var visiveis = posicaoDaColuna_(estrutura, '_Visivel') >= 0 ? lerColunaInteira_(canal.aba, '_Visivel') : [];
+  lerColunaInteira_(canal.aba, cabecalho).forEach(function (valor, i) {
+    if (normalizarParaComparar_(visiveis[i]) === 'nao') return;
 
     var texto = normalizarParaComparar_(valor);
     if (texto) dentro[texto] = true;
@@ -6391,37 +6615,6 @@ function jaEstaNaBase_(canal, cabecalho) {
     if (soDigitos) dentro[soDigitos] = true;
   });
   return dentro;
-}
-
-function contarOQueEntraEOQuePula_(corpo, cabecalhosDaFonte, dePara, regra, premios, jaNoPrisma) {
-  var motivos = novosMotivosParaPular_(regra);
-  var amostra = [];
-  var entram = 0;
-  var vistosNestaLeva = {};
-
-  for (var i = 0; i < corpo.length; i++) {
-    var caso = linhaDaFonteParaOCaso_(corpo[i], cabecalhosDaFonte, dePara);
-
-    if (!temAlgumValor_(caso)) { motivos.vazia++; continue; }
-
-    var porque = ehRepetido_(regra, caso, vistosNestaLeva);
-    if (porque) {
-      anotarORepetido_(motivos, regra, caso, porque);
-      continue;
-    }
-    if (pularPorqueJaEstaNoPrisma_(jaNoPrisma, caso, motivos)) continue;
-
-    entram++;
-    if (premios) somarPremios_(premios, caso);
-    if (amostra.length < RECC_LINHAS_DE_AMOSTRA) amostra.push(caso);
-  }
-
-  return {
-    entram: entram,
-    pulam: motivos.vazia + motivos.repetida + motivos.noPrismaPuladas,
-    motivos: motivos,
-    amostra: amostra
-  };
 }
 
 function linhaDaFonteParaOCaso_(linha, cabecalhosDaFonte, dePara) {
@@ -6450,13 +6643,11 @@ function temAlgumValor_(caso) {
 }
 
 function analistasParaDistribuir_(canal) {
-  var doCanal = converterParaIdentificador_(canal.id);
-
   return lerRegistros_('USUARIOS')
     .filter(function (usuario) {
       if (normalizarParaComparar_(usuario.Ativo) !== 'sim') return false;
       if (!String(usuario.Nome || '').trim()) return false;
-      if (converterParaIdentificador_(usuario.CanalId) !== doCanal) return false;
+      if (!trabalhaNoCanal_(usuario, canal.id)) return false;
       return estaDisponivelParaReceber_(usuario);
     })
     .map(function (usuario) {
@@ -6466,19 +6657,56 @@ function analistasParaDistribuir_(canal) {
         atendeEsteCanal: true
       };
     })
-    .sort(function (um, outro) {
-      return um.nome < outro.nome ? -1 : (um.nome > outro.nome ? 1 : 0);
-    });
+    .sort(function (um, outro) { return compararNomes_(um.nome, outro.nome); });
+}
+
+function analistasDaDivisao_(canal) {
+  var noMes = quantosRecebeuNoMes_(canal);
+  return analistasParaDistribuir_(canal).map(function (um) {
+    um.noMes = noMes[normalizarParaComparar_(um.nome)] || 0;
+    return um;
+  });
+}
+
+function quantosRecebeuNoMes_(canal) {
+  var estrutura = estruturaDaAba_(canal.aba);
+  var colunaDoAnalista = colunaDoResponsavel_(estrutura);
+  if (!colunaDoAnalista || posicaoDaColuna_(estrutura, RECC_COLUNA_DATA_DA_IMPORTACAO) < 0) return {};
+  lerColunasJuntas_(canal.aba, [colunaDoAnalista, RECC_COLUNA_DATA_DA_IMPORTACAO, '_Visivel']);
+  var datas = lerColunaInteira_(canal.aba, RECC_COLUNA_DATA_DA_IMPORTACAO);
+  var visiveis = posicaoDaColuna_(estrutura, '_Visivel') >= 0 ? lerColunaInteira_(canal.aba, '_Visivel') : [];
+  var hoje = new Date();
+  var quantos = {};
+  lerColunaInteira_(canal.aba, colunaDoAnalista).forEach(function (nome, i) {
+    var chave = normalizarParaComparar_(nome);
+    var quando = chave ? converterParaData_(datas[i]) : '';
+    if (!quando || quando.getMonth() !== hoje.getMonth() || quando.getFullYear() !== hoje.getFullYear()
+      || normalizarParaComparar_(visiveis[i]) === 'nao') return;
+    quantos[chave] = (quantos[chave] || 0) + 1;
+  });
+  return quantos;
+}
+
+var RECC_ORDENS_DA_DIVISAO = { az: 'de A a Z', za: 'de Z a A', menos: 'por quem recebeu menos no mês' };
+
+function naOrdemDaDivisao_(nomes, ordem, canal) {
+  if (!RECC_ORDENS_DA_DIVISAO[ordem]) return nomes;
+  var lista = nomes.slice().sort(compararNomes_);
+  if (ordem === 'za') return lista.reverse();
+  if (ordem === 'az' || lista.length < 2) return lista;
+  var noMes = quantosRecebeuNoMes_(canal);
+  var recebeu = function (nome) { return noMes[normalizarParaComparar_(nome)] || 0; };
+  return lista.sort(function (um, outro) {
+    return recebeu(um) - recebeu(outro) || compararNomes_(um, outro);
+  });
 }
 
 function quemEstaForaDaDivisao_(canal) {
-  var doCanal = converterParaIdentificador_(canal.id);
-
   return lerRegistros_('USUARIOS')
     .filter(function (usuario) {
       return normalizarParaComparar_(usuario.Ativo) === 'sim'
         && String(usuario.Nome || '').trim()
-        && converterParaIdentificador_(usuario.CanalId) === doCanal
+        && trabalhaNoCanal_(usuario, canal.id)
         && !estaDisponivelParaReceber_(usuario);
     })
     .map(function (usuario) {
@@ -6487,9 +6715,7 @@ function quemEstaForaDaDivisao_(canal) {
         porque: String(usuario.Disponibilidade || '').trim()
       };
     })
-    .sort(function (um, outro) {
-      return um.nome < outro.nome ? -1 : (um.nome > outro.nome ? 1 : 0);
-    });
+    .sort(function (um, outro) { return compararNomes_(um.nome, outro.nome); });
 }
 
 function nomesQuePodemReceberCasos_(canal) {
@@ -6710,23 +6936,23 @@ function importarCasosUmaVez_(idDoCanal, pedido) {
       + 'nomes das colunas e ao menos uma de dado.');
   }
 
-  var cabecalhosDaFonte = grade[0];
-  var corpo = grade.slice(1);
-  if (corpo.length > RECC_MAXIMO_DE_LINHAS_POR_IMPORTACAO) {
+  if (grade.length - 1 > RECC_MAXIMO_DE_LINHAS_POR_IMPORTACAO) {
     throw new Error('São no máximo ' + RECC_MAXIMO_DE_LINHAS_POR_IMPORTACAO
-      + ' linhas por importação, e vieram ' + corpo.length + '. Divida em '
+      + ' linhas por importação, e vieram ' + (grade.length - 1) + '. Divida em '
       + 'levas — assim, se o mapeamento estiver errado, o estrago é menor.');
   }
 
   var dePara = Array.isArray(pedido.dePara) && pedido.dePara.length
     ? pedido.dePara
-    : sugerirDeParaDaImportacao_(cabecalhosDaFonte, canal);
+    : sugerirDeParaDaImportacao_(grade[0], canal);
   exigirQueODeParaLeveAAlgumLugar_(dePara, canal);
 
-  var regras = regrasDaImportacao_(canal, pedido);
-  var regra = regras.regra;
-
-  var analistas = analistasEscolhidos_(pedido.analistas, canal);
+  var lido = comMemoriaDaCarga_(function () {
+    return { regras: regrasDaImportacao_(canal, pedido),
+      analistas: naOrdemDaDivisao_(analistasEscolhidos_(pedido.analistas, canal), pedido.ordemDaDivisao, canal) };
+  }, []);
+  var regras = lido.regras;
+  var analistas = lido.analistas;
   var colunaDoAnalista = colunaDoResponsavel_(estruturaDaAba_(canal.aba));
   var agora = new Date();
   var statusPadrao = statusDoLote_(canal, pedido.statusDoLote);
@@ -6735,28 +6961,32 @@ function importarCasosUmaVez_(idDoCanal, pedido) {
 
   var canalDeOrigem = canalDeOrigemDoLote_(canal, pedido.canalDeOrigem);
 
-  var paraGravar = [];
-  var pulados = novosMotivosParaPular_(regra);
+  var leva = lerALeva_(grade, numerosDasLinhas_(pedido.fonte, grade), dePara, regras);
+  exigirAEscolhaDasRepetidas_(leva, regras);
+  var separada = separarALeva_(leva, leva.grupos);
+  var pulados = separada.fora;
+  if (!separada.entram.length) {
+    throw new Error('Nenhuma linha entraria: ' + pulados.vazia + ' em branco, '
+      + (pulados.noMes + pulados.pelaColuna) + ' já estão no Prisma' + (pulados.noMes ? ' em ' + regras.mes : '')
+      + (pulados.outroMes ? ', ' + pulados.outroMes + ' já estão no Prisma em outro mês' : '')
+      + ' e ' + pulados.naPlanilha + ' repetidas na própria planilha. Nada foi gravado.');
+  }
+
   var premios = premiosDoDePara_(dePara, canal);
-  var vistosNestaLeva = {};
-  var jaNoPrisma = regras.jaNoPrisma;
+  var divisao = analistas.map(function (nome) { return { nome: nome, casos: 0 }; });
+  var divididos = 0;
 
-  for (var i = 0; i < corpo.length; i++) {
-    var caso = linhaDaFonteParaOCaso_(corpo[i], cabecalhosDaFonte, dePara);
-    if (!temAlgumValor_(caso)) { pulados.vazia++; continue; }
-
-    var porque = ehRepetido_(regra, caso, vistosNestaLeva);
-    if (porque) {
-      anotarORepetido_(pulados, regra, caso, porque);
-      continue;
-    }
-    if (pularPorqueJaEstaNoPrisma_(jaNoPrisma, caso, pulados)) continue;
+  var paraGravar = separada.entram.map(function (linha) {
+    var caso = linha.caso;
     somarPremios_(premios, caso);
     aplicarDataDeRecepcao_(caso, canal, pedido.dataDeRecepcao, agora);
 
     if (colunaDoAnalista && analistas.length && !caso[colunaDoAnalista]) {
 
-      caso[colunaDoAnalista] = analistas[paraGravar.length % analistas.length];
+      var daVez = divisao[divididos % divisao.length];
+      caso[colunaDoAnalista] = daVez.nome;
+      daVez.casos++;
+      divididos++;
     }
     if (canal.colunaDoStatus && !caso[canal.colunaDoStatus] && statusPadrao) {
       caso[canal.colunaDoStatus] = statusPadrao;
@@ -6773,19 +7003,8 @@ function importarCasosUmaVez_(idDoCanal, pedido) {
       caso[colunasDoAgendamento.para] = agendamento.para;
     }
 
-    paraGravar.push(caso);
-  }
-
-  if (pulados.noPrisma && !(jaNoPrisma && jaNoPrisma.decisao)) {
-    throw new Error(pulados.noPrisma + ' proposta(s) desta planilha já estão no Prisma. Escolha se elas '
-      + 'são puladas ou mantidas antes de importar. Nada foi gravado.');
-  }
-
-  if (!paraGravar.length) {
-    throw new Error('Nenhuma linha entraria: ' + pulados.vazia + ' em branco, '
-      + pulados.jaNoPgo + ' já estão no Prisma' + (pulados.mes ? ' em ' + pulados.mes : '')
-      + ' e ' + pulados.repetidaNoArquivo + ' repetidas na própria planilha. Nada foi gravado.');
-  }
+    return caso;
+  });
 
   var gravados = inserirVariosRegistros_(canal.aba, paraGravar,
     { origem: RECC_ORIGEM_PLANILHA });
@@ -6799,9 +7018,9 @@ function importarCasosUmaVez_(idDoCanal, pedido) {
 
   registrarAuditoria_('caso.importar', canal.aba, '',
     canal.nome + ' · ' + nomeDoLote + ' · ' + gravados.length + ' casos'
-    + (pulados.repetida ? ' · ' + pulados.repetida + ' repetidos pulados' : '')
-    + (pulados.noPrisma ? ' · ' + pulados.noPrisma + ' já no Prisma: '
-      + (jaNoPrisma.decisao === 'pular' ? 'puladas' : 'mantidas') : '')
+    + repetidasParaAAuditoria_(leva)
+    + (divididos && RECC_ORDENS_DA_DIVISAO[pedido.ordemDaDivisao]
+      ? ' · divididos entre ' + divisao.length + ', ' + RECC_ORDENS_DA_DIVISAO[pedido.ordemDaDivisao] : '')
     + (agendamento ? ' · mudança de status agendada para '
       + formatarData_(agendamento.em, 'dd/MM/yyyy') + ', para "' + agendamento.para + '"' : ''));
 
@@ -6811,8 +7030,10 @@ function importarCasosUmaVez_(idDoCanal, pedido) {
     agendamento: agendamentoParaATela_(agendamento),
     entraram: gravados.length,
     pulados: pulados,
+    repetidas: repetidasParaATela_(leva, regras),
     premios: premios,
-    analistas: analistas,
+
+    divisao: divisao,
     primeiroId: gravados.length ? gravados[0].__id : '',
     ultimoId: gravados.length ? gravados[gravados.length - 1].__id : ''
   };
@@ -7430,7 +7651,7 @@ function resumoDasConfiguracoesSemRelogio_() {
         }).length },
 
       { chave: 'propostas', titulo: 'Propostas repetidas',
-        descricao: 'A mesma proposta mais de uma vez na RET — e a exclusão da mais recente',
+        descricao: 'A mesma proposta mais de uma vez na RET. Marque os casos que sobram e exclua todos juntos',
         quantidade: 0 },
       { chave: 'estrutura', titulo: 'Estrutura',
         descricao: 'O laudo da planilha, a auditoria e a base antiga',
@@ -10737,8 +10958,8 @@ function montarPacoteDePartida_(quem) {
 }
 
 const RECC_VERSAO = {
-  numero: '2.05',
-  data: '15/12/2026'
+  numero: '2.06',
+  data: '22/12/2026'
 };
 
 const RECC_TEMAS = ['padrao', 'rosa', 'dark', 'brasil'];
@@ -11201,7 +11422,7 @@ function filtrarPeloAlcance_(registros, nomeDaAba, quem) {
     });
   }
 
-  var nomesDaEquipe = nomesDaMinhaEquipe_(quem);
+  var nomesDaEquipe = nomesDaMinhaEquipe_(quem, nomeDaAba);
   if (nomesDaEquipe === null) return [];
 
   var indice = {};
@@ -11232,18 +11453,24 @@ function linhasNoMeuAlcance_(nomeDaAba, numerosDeLinha, quem) {
   });
 }
 
-function nomesDaMinhaEquipe_(quem) {
+function nomesDaMinhaEquipe_(quem, nomeDaAba) {
 
-  var meuCanal = converterParaIdentificador_((quem.usuario || {}).CanalId);
-  if (!meuCanal) return null;
+  var meus = canaisDaPessoa_(quem.usuario);
+  if (!meus.length) return null;
 
-  var nomes = [];
-  lerRegistros_('USUARIOS').forEach(function (usuario) {
-    if (normalizarParaComparar_(usuario.Ativo) !== 'sim') return;
-    if (converterParaIdentificador_(usuario.CanalId) !== meuCanal) return;
-    nomes.push(String(usuario.Nome));
-  });
-  return nomes;
+  if (meus.length > 1) {
+    var destaBase = lerRegistros_('CANAIS').filter(function (canal) {
+      return String(canal.Aba) === nomeDaAba && trabalhaNoCanal_(quem.usuario, canal.Id);
+    });
+    if (destaBase.length) meus = [converterParaIdentificador_(destaBase[0].Id)];
+  }
+
+  return lerRegistros_('USUARIOS')
+    .filter(function (usuario) {
+      return normalizarParaComparar_(usuario.Ativo) === 'sim'
+        && meus.some(function (idDoCanal) { return trabalhaNoCanal_(usuario, idDoCanal); });
+    })
+    .map(function (usuario) { return String(usuario.Nome); });
 }
 
 const RECC_CHAVE_DA_SENHA = 'RECC_SENHA_DO_ADMINISTRADOR';
@@ -11723,14 +11950,15 @@ function listarUsuarios() {
   });
 
   return lerRegistros_('USUARIOS').map(function (usuario) {
-    var canalId = converterParaIdentificador_(usuario.CanalId);
     return {
       id: String(usuario.Id || ''),
       nome: String(usuario.Nome || ''),
       email: String(usuario.Email || ''),
-      canalId: canalId,
+      canalId: canaisDaPessoa_(usuario).join(';'),
 
-      canal: canalId ? (canais[canalId] || 'Canal desligada') : '',
+      canal: canaisDaPessoa_(usuario).map(function (id) {
+        return canais[id] || 'Canal desligado';
+      }).join(' + '),
       cargoId: converterParaIdentificador_(usuario.CargoId),
       cargo: catalogo[converterParaIdentificador_(usuario.CargoId)] || 'Sem cargo',
       nivelAcessoId: converterParaIdentificador_(usuario.NivelAcessoId),
@@ -11771,15 +11999,13 @@ function salvarUsuario(dados) {
       'Sem nível válido a pessoa fica cadastrada e não consegue entrar.');
   }
 
-  var canalEscolhido = converterParaIdentificador_(dados.canalId);
-  if (canalEscolhido) {
-    var existe = lerRegistros_('CANAIS').filter(function (canal) {
-      return converterParaIdentificador_(canal.Id) === canalEscolhido;
-    })[0];
-    if (!existe) {
-      throw new Error('O canal escolhido não existe mais. Escolha outro, ou ' +
-        'deixe em branco — quem administra não pertence a um canal.');
-    }
+  var escolhidos = canaisDaPessoa_({ CanalId: dados.canalId });
+  var queExistem = lerRegistros_('CANAIS').sort(function (um, outro) {
+    return (Number(um.Ordem) || 0) - (Number(outro.Ordem) || 0);
+  }).map(function (canal) { return converterParaIdentificador_(canal.Id); });
+  if (escolhidos.some(function (id) { return queExistem.indexOf(id) < 0; })) {
+    throw new Error('Um canal escolhido não existe mais. Desmarque-o e escolha ' +
+      'outro, ou deixe todos desmarcados — quem administra não pertence a um canal.');
   }
 
   var idInformado = converterParaIdentificador_(dados.id);
@@ -11799,7 +12025,7 @@ function salvarUsuario(dados) {
     Nome: String(dados.nome).trim(),
     Email: email,
 
-    CanalId: converterParaIdentificador_(dados.canalId),
+    CanalId: queExistem.filter(function (id) { return escolhidos.indexOf(id) >= 0; }).join(';'),
     CargoId: converterParaIdentificador_(dados.cargoId),
     NivelAcessoId: converterParaIdentificador_(dados.nivelAcessoId),
     Ativo: dados.ativo === false ? 'NAO' : 'SIM'
@@ -14488,7 +14714,7 @@ function alcanceDaProdutividade_(registros, canal, quem) {
     });
   }
 
-  var minhaEquipe = nomesDaMinhaEquipe_(quem);
+  var minhaEquipe = nomesDaMinhaEquipe_(quem, canal.aba);
 
   if (!minhaEquipe || !minhaEquipe.length) {
     return filtrarPeloAlcance_(registros, canal.aba, quem);

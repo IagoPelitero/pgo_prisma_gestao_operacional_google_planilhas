@@ -403,6 +403,8 @@ var TelaConfiguracoes = (function () {
   function carregarSecao() {
     dados = {};
     atualizarDescricao();
+    // A seção sem item para abrir à direita: a lista fica com a largura do painel.
+    elemento('config').classList.toggle('so-lista', secaoAtual === 'propostas');
 
     if (secaoAtual === 'campos') return carregarCampos();
     if (secaoAtual === 'usuarios') return carregarUsuarios();
@@ -413,127 +415,353 @@ var TelaConfiguracoes = (function () {
     if (secaoAtual === 'analises') return carregarAnalises();
     if (secaoAtual === 'sinalizadores') return carregarSinalizadores();
     if (secaoAtual === 'identidade') return desenharIdentidade();
-    if (secaoAtual === 'propostas') return carregarPropostasRepetidas();
+    if (secaoAtual === 'propostas') {
+      marcasDasRepetidas = { mes: {}, qualquer: {} };
+      filtroDasRepetidas = { busca: '', analista: '', status: '' };
+      return carregarPropostasRepetidas();
+    }
     if (secaoAtual === 'estrutura') return carregarEstrutura();
   }
 
   /* ------------------------------------------- propostas repetidas (Etapa 100) */
 
   /*
-    O ANALISADOR DA PROPOSTA REPETIDA (Etapa 100, pedido do PO). Só a RET. Duas
-    regras, num botão de alternar: "no mesmo mês" (a da Importação, que já pula)
-    e "em qualquer mês" (a proposta que entrou de novo, meses depois). Cada grupo
-    mostra os casos da proposta, e a mais recente — a recepção mais nova; no
-    empate, a que entrou por último — pode ser excluída, com o mesmo aviso e a
-    mesma auditoria do Excluir da fila.
+    AS PROPOSTAS REPETIDAS (Etapa 100), em lote desde a Etapa 106: "quando tem
+    muitas fica difícil excluir uma a uma", palavra do PO. Só a RET. Duas regras,
+    num botão de alternar: "no mesmo mês" (a da Importação, que já vem em pular)
+    e "em qualquer mês" (a proposta que entrou de novo, meses depois).
+
+    Uma tabela só, um bloco por proposta, os casos do mais antigo ao mais novo. A
+    pessoa MARCA os que saem — um a um, ou pelos atalhos, que marcam as CÓPIAS
+    (todos menos o mais antigo) do que está à vista — e exclui todos juntos.
+    Qualquer caso pode ser marcado, menos o último desmarcado da proposta: cada
+    uma fica com pelo menos um. As marcas são de cada modo e não se perdem com a
+    busca nem com os filtros: a faixa do pé diz quantas são e quantas estão
+    escondidas.
+
+    Marcar e filtrar não redesenham a tabela: mudam a linha, os números e a faixa.
+    O foco e a rolagem ficam onde estão, mesmo com centenas de linhas.
   */
   var modoDasRepetidas = 'mes';
+  var marcasDasRepetidas = { mes: {}, qualquer: {} };
+  var filtroDasRepetidas = { busca: '', analista: '', status: '' };
+  var excluindoRepetidas = false;
 
   function carregarPropostasRepetidas() {
+    excluindoRepetidas = false;
     aguarde('Procurando propostas repetidas na RET…');
     Servidor.chamar('propostasRepetidas')
-      .entao(function (resposta) {
-        dados.repetidas = resposta;
-        desenharPropostasRepetidas();
-      })
+      .entao(receberRepetidas)
       .senao(falhou);
   }
 
-  function desenharPropostasRepetidas() {
+  /** Chegou uma lista nova: a do começo, ou a de depois de excluir. */
+  function receberRepetidas(resposta) {
     if (respostaAtrasada('propostas')) return;
+    dados.repetidas = resposta;
+    acertarAsMarcas();
+    desenharPropostasRepetidas();
+  }
+
+  /**
+   * A marca de quem saiu da lista some, e a de quem foi trabalhado nesse meio
+   * tempo também: quem marcou viu outra coisa. Cada proposta continua com um caso
+   * desmarcado. A marca guarda o caso como ele estava ao ser marcado.
+   */
+  function acertarAsMarcas() {
+    [['mes', dados.repetidas.mesmoMes], ['qualquer', dados.repetidas.qualquerMes]].forEach(function (par) {
+      var antes = marcasDasRepetidas[par[0]];
+      var marcas = {};
+      par[1].forEach(function (grupo) {
+        var marcados = grupo.casos.filter(function (caso) {
+          var visto = antes[caso.id];
+          return visto && visto.status === caso.status && visto.trabalho === caso.trabalho;
+        });
+        if (marcados.length === grupo.casos.length) marcados.shift();   // o mais antigo fica
+        marcados.forEach(function (caso) { marcas[caso.id] = caso; });
+      });
+      marcasDasRepetidas[par[0]] = marcas;
+    });
+  }
+
+  function gruposDasRepetidas() {
+    return modoDasRepetidas === 'mes' ? dados.repetidas.mesmoMes : dados.repetidas.qualquerMes;
+  }
+
+  /** O caso é do analista e do status escolhidos? */
+  function repetidaNoFiltro(caso) {
+    return (!filtroDasRepetidas.analista || caso.analista === filtroDasRepetidas.analista)
+      && (!filtroDasRepetidas.status || caso.status === filtroDasRepetidas.status);
+  }
+
+  /** As propostas à vista: a busca acha a proposta ou um caso dela, e um dos casos passa no filtro. */
+  function repetidasAVista() {
+    var procurado = filtroDasRepetidas.busca.trim();
+    return gruposDasRepetidas().filter(function (grupo) {
+      return grupo.casos.some(repetidaNoFiltro)
+        && [grupo.proposta, grupo.proposta.replace(/-/g, '')]
+          .concat(grupo.casos.map(function (caso) { return caso.id; }))
+          .some(function (numero) { return numero.indexOf(procurado) >= 0; });
+    });
+  }
+
+  /** As cópias à vista: os casos que passam no filtro, menos o mais antigo de cada proposta. */
+  function copiasAVista(soAsParadas) {
+    var copias = [];
+    repetidasAVista().forEach(function (grupo) {
+      grupo.casos.slice(1).forEach(function (caso) {
+        if (repetidaNoFiltro(caso) && !(soAsParadas && caso.trabalho)) copias.push(caso);
+      });
+    });
+    return copias;
+  }
+
+  /** Os casos marcados no modo da vez, na ordem da lista. */
+  function repetidasMarcadas(grupos) {
+    var marcas = marcasDasRepetidas[modoDasRepetidas];
+    var marcados = [];
+    (grupos || gruposDasRepetidas()).forEach(function (grupo) {
+      grupo.casos.forEach(function (caso) { if (marcas[caso.id]) marcados.push(caso); });
+    });
+    return marcados;
+  }
+
+  function marcarAsCopias(soAsParadas) {
+    var marcas = marcasDasRepetidas[modoDasRepetidas];
+    repetidasAVista().forEach(function (grupo) { delete marcas[grupo.casos[0].id]; });
+    copiasAVista(false).forEach(function (caso) { delete marcas[caso.id]; });
+    copiasAVista(soAsParadas).forEach(function (caso) { marcas[caso.id] = caso; });
+    atualizarRepetidas();
+  }
+
+  function marcarUmaRepetida(id, sai) {
+    var marcas = marcasDasRepetidas[modoDasRepetidas];
+    var grupo = gruposDasRepetidas().filter(function (um) {
+      return um.casos.some(function (caso) { return caso.id === id; });
+    })[0];
+    var sobraOutro = grupo.casos.some(function (caso) { return caso.id !== id && !marcas[caso.id]; });
+    if (!sai) delete marcas[id];
+    else if (sobraOutro) marcas[id] = acharNaLista(grupo.casos, id);
+    else avisar('A proposta ' + grupo.proposta + ' precisa ficar com um caso. Para excluir este, desmarque '
+      + 'antes outro caso dela.', 'atencao');
+    atualizarRepetidas();
+  }
+
+  function desenharPropostasRepetidas() {
     var resposta = dados.repetidas;
     if (!resposta.canal) {
       elemento('config-lista').innerHTML = '<p class="config-aviso forte">Nenhum canal com proposta '
         + 'e competência foi encontrado — o analisador olha a RET. Confira, em Canais de trabalho, '
         + 'se a RET está visível e tem a coluna da proposta.</p>';
-      elemento('config-painel').innerHTML = '';
       return;
     }
     var doMes = modoDasRepetidas === 'mes';
-    var grupos = doMes ? resposta.mesmoMes : resposta.qualquerMes;
+    var grupos = gruposDasRepetidas();
     var total = doMes ? resposta.totalMesmoMes : resposta.totalQualquerMes;
+    var onde = doMes ? 'no mesmo mês' : 'em qualquer mês';
 
-    var botaoDoModo = function (modo, rotulo, quantos) {
-      return '<button type="button" class="mostrar-quantos" data-modo-repetidas="' + modo + '"'
-        + ' aria-pressed="' + (modoDasRepetidas === modo ? 'true' : 'false') + '">'
-        + escapar(rotulo) + ' · ' + quantos + '</button>';
-    };
-
-    var desenhados = grupos.map(function (grupo) {
-      var linhas = grupo.casos.map(function (caso) {
-        return '<tr' + (caso.maisRecente ? ' class="mais-recente"' : '') + '>'
-          + '<th scope="row">' + escapar(caso.id)
-          + (caso.maisRecente ? '<span class="repetida-recente">a mais recente</span>' : '') + '</th>'
-          + '<td>' + escapar(caso.recebido) + '</td>'
-          + '<td>' + escapar(caso.status) + '</td>'
-          + '<td>' + escapar(caso.analista) + '</td></tr>';
-      }).join('');
-      return '<section class="repetida-grupo" aria-label="Proposta ' + escapar(grupo.proposta) + '">'
-        + '<h4>Proposta ' + escapar(grupo.proposta)
-        + '<small>' + grupo.casos.length + ' casos' + (grupo.mes ? ' · ' + escapar(grupo.mes) : '')
-        + '</small></h4>'
-        + '<div class="rolagem-tabela"><table class="tabela-repetida">'
-        + '<thead><tr><th scope="col">Caso</th><th scope="col">Recebido em</th>'
-        + '<th scope="col">Status</th><th scope="col">Analista</th></tr></thead>'
-        + '<tbody>' + linhas + '</tbody></table></div>'
-        + '<div class="config-acoes"><button type="button" class="botao perigo pequeno"'
-        + ' data-excluir-repetida="' + escapar(grupo.maisRecente) + '">'
-        + 'Excluir a mais recente (caso ' + escapar(grupo.maisRecente) + ')</button></div>'
-        + '</section>';
-    }).join('');
-
-    elemento('config-lista').innerHTML = '<div class="config-cabeca">'
-      + '<span class="config-titulo">' + total + ' proposta(s) repetida(s) '
-      + (doMes ? 'no mesmo mês' : 'em qualquer mês') + ' · ' + escapar(resposta.canal.nome) + '</span></div>'
-      + '<div class="mostrar-grupo repetidas-modo" role="group" aria-label="Qual regra olhar">'
-      + '<span>Repetida</span>'
-      + botaoDoModo('mes', 'No mesmo mês', resposta.totalMesmoMes)
-      + botaoDoModo('qualquer', 'Em qualquer mês', resposta.totalQualquerMes)
+    elemento('config-lista').innerHTML = '<div class="config-cabeca"><span class="config-titulo">'
+      + (total === 1 ? '1 proposta repetida ' : (total || 'Nenhuma') + (total ? ' propostas repetidas '
+        : ' proposta repetida ')) + onde + ' · ' + escapar(resposta.canal.nome) + '</span></div>'
+      + '<div class="mostrar-grupo rep-modo" role="group" aria-label="Qual regra olhar"><span>Repetida</span>'
+      + botaoDoModoDasRepetidas('mes', 'No mesmo mês', resposta.totalMesmoMes,
+        'A mesma proposta recebida mais de uma vez no mesmo mês')
+      + botaoDoModoDasRepetidas('qualquer', 'Em qualquer mês', resposta.totalQualquerMes,
+        'A mesma proposta mais de uma vez no Prisma, em qualquer mês')
       + '</div>'
-      + (total > grupos.length
-        ? '<p class="config-explica">Mostrando as ' + grupos.length + ' mais recentes de ' + total
-          + '. Excluir uma traz a próxima.</p>'
-        : '')
-      + (desenhados || '<p class="config-vazio">Nenhuma proposta repetida '
-        + (doMes ? 'no mesmo mês' : 'em qualquer mês') + '. Tudo certo por aqui.</p>');
-
-    elemento('config-painel').innerHTML = '<div class="config-form">'
-      + tituloDoPainel('Como funciona', 'As duas regras da proposta repetida')
-      + '<p class="config-explica"><strong>No mesmo mês</strong>: a mesma proposta recebida duas vezes '
-      + 'no mesmo mês. É a regra que a Importação já usa para pular — aqui aparecem as que entraram '
-      + 'antes dela, ou pelo cadastro manual.</p>'
-      + '<p class="config-explica"><strong>Em qualquer mês</strong>: a proposta que já está no Prisma, '
-      + 'em qualquer mês e em qualquer status. Na Importação, você decide se elas são puladas ou '
-      + 'mantidas — o Importar espera a escolha.</p>'
-      + '<p class="config-explica"><strong>A mais recente</strong> é a de recepção mais nova; no empate, '
-      + 'a que entrou por último na planilha. Só ela pode ser excluída daqui, uma de cada vez.</p>'
-      + '<p class="config-explica">Excluir é de vez, como o Excluir da fila: o que havia no caso fica '
-      + 'na auditoria, com quem excluiu e quando. Casos já excluídos não contam.</p>'
-      + '</div>';
+      + (grupos.length ? mioloDasRepetidas(grupos, total)
+        : '<p class="config-vazio">Tudo certo por aqui.</p>');
 
     ligarCliques('[data-modo-repetidas]', function (botao) {
       modoDasRepetidas = botao.getAttribute('data-modo-repetidas');
       desenharPropostasRepetidas();
+      document.querySelector('[data-modo-repetidas="' + modoDasRepetidas + '"]').focus();
     });
-    ligarCliques('[data-excluir-repetida]', function (botao) {
-      var id = botao.getAttribute('data-excluir-repetida');
-      var regra = modoDasRepetidas;
-      Formulario.confirmarExclusao(id, function () {
-        botao.disabled = true;
-        Servidor.chamar('excluirPropostaRepetida', id, regra)
+    if (grupos.length) ligarRepetidas();
+  }
+
+  function botaoDoModoDasRepetidas(modo, rotulo, quantas, dica) {
+    return '<button type="button" class="mostrar-quantos" data-modo-repetidas="' + modo + '" title="' + dica + '"'
+      + ' aria-pressed="' + (modoDasRepetidas === modo) + '">' + rotulo + ' · ' + quantas + '</button>';
+  }
+
+  function mioloDasRepetidas(grupos, total) {
+    return (total > grupos.length
+      ? '<p class="config-explica">Aqui estão as ' + grupos.length + ' mais novas de ' + total + '. A busca, os '
+        + 'filtros e os atalhos olham só estas; ao excluir, as próximas aparecem.</p>' : '')
+      + '<div class="rep-filtros">'
+      + '<input type="search" class="filtro" id="rep-busca" placeholder="Procurar proposta ou caso"'
+      + ' aria-label="Procurar proposta ou caso" value="' + escapar(filtroDasRepetidas.busca) + '">'
+      + filtroDeRepetidas('analista', 'Todos os analistas', 'Sem analista', grupos)
+      + filtroDeRepetidas('status', 'Todos os status', 'Sem status', grupos)
+      + '</div>'
+      + '<div class="rep-atalhos"><strong>Marcar as cópias</strong>'
+      + '<button type="button" class="botao pequeno" id="rep-paradas" title="Status inicial, sem tentativa de'
+      + ' contato nem data de contato registrada">Que ninguém trabalhou · <span></span></button>'
+      + '<button type="button" class="botao vazado pequeno" id="rep-todas">Todas · <span></span></button>'
+      + '<button type="button" class="botao vazado pequeno" data-limpar-repetidas>Limpar</button>'
+      + '<span class="rep-nota">A mais antiga de cada proposta fica.</span></div>'
+      + '<div class="rolagem-tabela"><table class="rep-tabela" id="rep-tabela"><thead><tr>'
+      + '<th scope="col">Proposta</th><th scope="col"><span class="so-leitor">Excluir</span></th>'
+      + '<th scope="col">Caso</th><th scope="col">Recebido em</th><th scope="col">Status</th>'
+      + '<th scope="col">Analista</th><th scope="col"><span class="so-leitor">Fica ou sai</span></th></tr></thead>'
+      + grupos.map(function (grupo) {
+        return '<tbody>' + grupo.casos.map(function (caso, i) {
+          return linhaDaRepetida(grupo, caso, i);
+        }).join('') + '</tbody>';
+      }).join('') + '</table></div>'
+      + '<p class="config-vazio" id="rep-vazio" role="status">Nenhuma proposta repetida com esse filtro.</p>'
+      + '<div class="imp-barra rep-barra" id="rep-barra" role="status"><div class="imp-barra-texto">'
+      + '<strong id="rep-quantos"></strong><small id="rep-aviso"></small></div><div class="imp-barra-botoes">'
+      + '<button type="button" class="botao vazado" data-limpar-repetidas>Limpar</button>'
+      + '<button type="button" class="botao perigo" id="rep-excluir"></button></div></div>';
+  }
+
+  /** O seletor de analista ou de status, com o que existe na lista. */
+  function filtroDeRepetidas(campo, todos, semNome, grupos) {
+    var valores = [];
+    grupos.forEach(function (grupo) {
+      grupo.casos.forEach(function (caso) { if (valores.indexOf(caso[campo]) < 0) valores.push(caso[campo]); });
+    });
+    if (valores.indexOf(filtroDasRepetidas[campo]) < 0) filtroDasRepetidas[campo] = '';
+    return '<select class="filtro" id="rep-' + campo + '" aria-label="' + todos + '"><option value="">' + todos
+      + '</option>' + valores.sort(function (um, outro) { return um.localeCompare(outro, 'pt-BR'); })
+        .map(function (valor) {
+          return '<option value="' + escapar(valor) + '"'
+            + (valor === filtroDasRepetidas[campo] ? ' selected' : '') + '>'
+            + escapar(valor === '—' ? semNome : valor) + '</option>';
+        }).join('') + '</select>';
+  }
+
+  function linhaDaRepetida(grupo, caso, i) {
+    // O aviso aparece na cópia que o atalho não marca, e onde o status não conta a história.
+    var comAviso = caso.trabalho && (i > 0 || caso.trabalho === 'registro');
+    return '<tr data-caso="' + escapar(caso.id) + '">'
+      + (i ? '' : '<th scope="rowgroup" class="rep-proposta" rowspan="' + grupo.casos.length + '">'
+        + escapar(grupo.proposta) + '<small>' + grupo.casos.length + ' casos'
+        + (grupo.mes ? ' · ' + escapar(grupo.mes) : '') + '</small></th>')
+      + '<td class="rep-marca"><input type="checkbox" aria-label="Excluir o caso ' + escapar(caso.id)
+      + ' da proposta ' + escapar(grupo.proposta) + '"></td>'
+      + '<td class="rep-dado rep-caso">' + escapar(caso.id) + '</td>'
+      + '<td class="rep-dado rep-data">' + escapar(caso.recebido) + '</td>'
+      + '<td class="rep-status">' + escapar(caso.status) + (comAviso
+        ? ' <span class="rep-chip trabalhado" title="' + (caso.trabalho === 'status'
+          ? 'O status já saiu do inicial' : 'O status é o inicial, mas há contato registrado')
+          + '">já trabalhado</span>' : '') + '</td>'
+      + '<td class="rep-analista">' + escapar(caso.analista) + '</td>'
+      + '<td class="rep-destino"><span class="rep-chip"></span></td></tr>';
+  }
+
+  /** O que a marca, a busca e os filtros mudam, sem redesenhar a tabela. */
+  function atualizarRepetidas() {
+    var marcas = marcasDasRepetidas[modoDasRepetidas];
+    var grupos = gruposDasRepetidas();
+    var aVista = repetidasAVista();
+    var tabela = elemento('rep-tabela');
+    var blocos = tabela.tBodies;
+    for (var b = 0; b < blocos.length; b++) blocos[b].hidden = aVista.indexOf(grupos[b]) < 0;
+    var linhas = tabela.querySelectorAll('[data-caso]');
+    for (var i = 0; i < linhas.length; i++) {
+      var sai = !!marcas[linhas[i].getAttribute('data-caso')];
+      linhas[i].className = sai ? 'sai' : '';
+      linhas[i].querySelector('input').checked = sai;
+      var destino = linhas[i].querySelector('.rep-destino .rep-chip');
+      destino.className = 'rep-chip ' + (sai ? 'sai' : 'fica');
+      destino.textContent = sai ? 'sai' : 'fica';
+    }
+    tabela.parentNode.hidden = !aVista.length;
+    elemento('rep-vazio').hidden = aVista.length > 0;
+    [['rep-paradas', true], ['rep-todas', false]].forEach(function (par) {
+      var quantas = copiasAVista(par[1]).length;
+      elemento(par[0]).disabled = !quantas;
+      elemento(par[0]).querySelector('span').textContent = quantas;
+    });
+
+    var quantos = repetidasMarcadas().length;
+    var escondidos = quantos - repetidasMarcadas(aVista).length;
+    elemento('rep-barra').hidden = !quantos;
+    elemento('rep-quantos').textContent = quantos
+      + (quantos === 1 ? ' caso marcado para excluir' : ' casos marcados para excluir');
+    elemento('rep-aviso').textContent = 'Fica pelo menos um caso em cada proposta.'
+      + (escondidos ? ' O filtro esconde ' + escondidos + ' dos marcados.' : '');
+    elemento('rep-excluir').disabled = excluindoRepetidas;
+    elemento('rep-excluir').textContent = excluindoRepetidas ? 'Excluindo…'
+      : (quantos === 1 ? 'Excluir o marcado' : 'Excluir os ' + quantos + ' marcados');
+  }
+
+  function ligarRepetidas() {
+    elemento('rep-busca').addEventListener('input', function () {
+      filtroDasRepetidas.busca = this.value;
+      atualizarRepetidas();
+    });
+    ['analista', 'status'].forEach(function (campo) {
+      elemento('rep-' + campo).addEventListener('change', function () {
+        filtroDasRepetidas[campo] = this.value;
+        atualizarRepetidas();
+      });
+    });
+    elemento('rep-tabela').addEventListener('change', function (evento) {
+      var linha = evento.target.closest('[data-caso]');
+      if (linha) marcarUmaRepetida(linha.getAttribute('data-caso'), evento.target.checked);
+    });
+    ligarCliques('#rep-paradas', function () { marcarAsCopias(true); });
+    ligarCliques('#rep-todas', function () { marcarAsCopias(false); });
+    ligarCliques('[data-limpar-repetidas]', function () {
+      marcasDasRepetidas[modoDasRepetidas] = {};
+      atualizarRepetidas();
+    });
+    ligarCliques('#rep-excluir', confirmarAExclusaoDasRepetidas);
+    atualizarRepetidas();
+  }
+
+  function confirmarAExclusaoDasRepetidas() {
+    var casos = repetidasMarcadas();
+    var regra = modoDasRepetidas;
+    var um = casos.length === 1;
+    Formulario.confirmarAtencao('Atenção: excluir ' + (um ? 'o caso ' + escapar(casos[0].id) : casos.length + ' casos'),
+      oQueSaiComAsRepetidas(casos), um ? 'Excluir o caso' : 'Excluir os ' + casos.length + ' casos', function () {
+        excluindoRepetidas = true;
+        atualizarRepetidas();
+        Servidor.chamarSemPressa('excluirPropostasRepetidas', casos.map(function (caso) {
+          return { id: caso.id, status: caso.status, trabalho: caso.trabalho };
+        }), regra)
           .entao(function (nova) {
-            dados.repetidas = nova;
-            desenharPropostasRepetidas();
-            avisarSalvo('Caso ' + id + ' excluído. A auditoria guardou o que ele tinha.');
+            excluindoRepetidas = false;
+            receberRepetidas(nova);
+            avisarSalvo(nova.excluidos + (nova.excluidos === 1 ? ' caso excluído' : ' casos excluídos')
+              + '. A auditoria guardou o que havia em cada um.');
           })
           .senao(function (erro) {
-            botao.disabled = false;
-            mostrarErroNoPainel(erro);
-            // A lista pode ter mudado (o erro diz): recarrega para a tela não mentir.
+            avisar(erro.message || String(erro), 'ruim');
+            // A lista pode ter mudado (o erro diz): lê de novo. As marcas de quem está igual ficam.
             if (!respostaAtrasada('propostas')) carregarPropostasRepetidas();
           });
       });
-    });
+  }
+
+  /** O texto da confirmação: os status dos marcados, com os Retidos à parte — são os que têm valor. */
+  function oQueSaiComAsRepetidas(casos) {
+    var um = casos.length === 1;
+    var porStatus = {};
+    casos.forEach(function (caso) { porStatus[caso.status] = (porStatus[caso.status] || 0) + 1; });
+    var status = Object.keys(porStatus).sort(function (a, b) { return porStatus[b] - porStatus[a]; })
+      .map(function (nome) {
+        return '<strong>' + porStatus[nome] + ' ' + escapar(nome === '—' ? 'sem status' : nome) + '</strong>';
+      }).join(', ');
+    var contar = function (qual) { return casos.filter(qual).length; };
+    var retidos = contar(function (caso) { return caso.status.trim().toLowerCase() === 'retido'; });
+    var trabalhados = contar(function (caso) { return caso.trabalho; });
+    return '<p><strong>' + (um ? 'Ele será apagado definitivamente da planilha.'
+        : 'Eles serão apagados definitivamente da planilha.')
+      + '</strong> Não dá para desfazer, nem por um administrador.</p>'
+      + '<p>Status ' + (um ? 'do marcado: ' : 'dos marcados: ') + status + '.'
+      + (retidos ? '' : (um ? ' Não é um Retido.' : ' Nenhum Retido entre eles.'))
+      + (trabalhados ? ' <strong>' + (um ? 'Já foi trabalhado.' : trabalhados + ' já '
+        + (trabalhados === 1 ? 'foi trabalhado.' : 'foram trabalhados.')) + '</strong>' : '') + '</p>'
+      + (retidos ? '<p class="config-aviso forte">' + (retidos === 1 ? 'Um Retido sai' : retidos + ' Retidos saem')
+        + ' daqui, e o valor retido ' + (retidos === 1 ? 'dele' : 'deles')
+        + ' deixa de contar na Produtividade e nos gráficos.</p>' : '')
+      + '<p>O que havia em cada caso fica na auditoria: quem excluiu, quando, e o que estava gravado.</p>';
   }
 
   /* --------------------------------------------------- campos do formulário */
@@ -595,10 +823,10 @@ var TelaConfiguracoes = (function () {
     }
     // O título da seção conta o que está à vista nela, e some quando nada dela
     // está (procurando, ou com os desligados recolhidos).
-    var grupos = lista.querySelectorAll('.config-grupo');
+    var grupos = lista.querySelectorAll('.config-divisao');
     for (var g = 0; g < grupos.length; g++) {
       var vistos = 0;
-      for (var irmao = grupos[g].nextElementSibling; irmao && !irmao.classList.contains('config-grupo');
+      for (var irmao = grupos[g].nextElementSibling; irmao && !irmao.classList.contains('config-divisao');
         irmao = irmao.nextElementSibling) {
         if (irmao.classList.contains('config-item') && !irmao.hidden) vistos++;
       }
@@ -627,7 +855,7 @@ var TelaConfiguracoes = (function () {
       // setas continuam trocando o campo com o vizinho, como antes.
       var anterior = dados.campos[posicao - 1];
       var titulo = !anterior || texto(anterior.secao) !== texto(campo.secao)
-        ? '<li class="config-grupo" data-grupo="' + escapar(campo.secao) + '">'
+        ? '<li class="config-divisao" data-grupo="' + escapar(campo.secao) + '">'
           + '<span class="nome-do-grupo">' + escapar(campo.secao || 'Sem seção') + '</span>'
           + '<span class="quantos-no-grupo"></span></li>'
         : '';
@@ -640,7 +868,7 @@ var TelaConfiguracoes = (function () {
         + '<span class="nome">' + escapar(campo.rotulo)
         + (campo.obrigatorio ? ' <span class="etiqueta-obrigatorio">obrigatório</span>' : '') + '</span>'
         + '<span class="detalhe">'
-        + escapar(campo.tipo)
+        + escapar(nomeDoCodigo(campo.tipo))
         + (campo.ativo ? '' : ' · desligado no formulário')
         + (campo.colunaExiste ? ''
           : ' · <strong class="alerta">coluna ausente na planilha</strong>')
@@ -781,11 +1009,11 @@ var TelaConfiguracoes = (function () {
       + campoSomenteLeitura('Cabeçalho na planilha', campo.cabecalhoNaPlanilha || campo.cabecalho,
         'É o nome da coluna na linha 1 da planilha. Não muda por aqui.'
         + (campo.cabecalhoNaPlanilha && campo.cabecalhoNaPlanilha !== campo.cabecalho
-          ? ' Dentro do Prisma, ela é "' + campo.cabecalho + '" (Etapa 103).' : ''))
+          ? ' Dentro do Prisma, ela é "' + campo.cabecalho + '".' : ''))
       + campoDeTexto('descricao', 'Dica embaixo do campo', campo.descricao, '')
       + campoDeTexto('secao', 'Seção do formulário', campo.secao,
         'Campos com a mesma seção aparecem juntos.')
-      + caixaDeOpcoes('tipo', 'Tipo', opcoes.tipos, campo.tipo, '')
+      + caixaDeOpcoes('tipo', 'Tipo', opcoes.tipos, campo.tipo, '', nomeDoCodigo)
       + campoDeTexto('mascara', 'Máscara', campo.mascara,
         'Ex.: 000.000.000-00. A planilha recebe só os dígitos. Duas máscaras '
         + 'separadas por | aceitam as duas formas — '
@@ -1038,7 +1266,7 @@ var TelaConfiguracoes = (function () {
             avisarSalvo('Campo "' + saiu.rotulo + '" excluído.'
               + (saiu.colunaApagada
                 ? ' A coluna "' + saiu.cabecalho + '" saiu da planilha, com '
-                  + saiu.linhasComValor + ' valor(es).'
+                  + contado(saiu.linhasComValor, 'valor', 'valores') + '.'
                 : ' A coluna "' + saiu.cabecalho + '" continua na planilha.'));
             carregarCampos();
           })
@@ -1092,7 +1320,7 @@ var TelaConfiguracoes = (function () {
         'Serve de rótulo na tela e de cabeçalho na planilha.')
       + campoDeTexto('secao', 'Seção do formulário', 'Geral', '')
       + campoDeTexto('descricao', 'Dica embaixo do campo', '', '')
-      + caixaDeOpcoes('tipo', 'Tipo', dados.opcoes.tipos, 'texto', '')
+      + caixaDeOpcoes('tipo', 'Tipo', dados.opcoes.tipos, 'texto', '', nomeDoCodigo)
       + campoDeTexto('mascara', 'Máscara', '', '')
       + caixaDeSimNao('obrigatorio', 'Obrigatório', false)
       + '<div class="config-acoes">'
@@ -1166,7 +1394,7 @@ var TelaConfiguracoes = (function () {
     }).join('');
 
     elemento('config-lista').innerHTML = '<div class="config-cabeca">'
-      + '<span class="config-titulo">' + dados.usuarios.length + ' pessoas</span>'
+      + '<span class="config-titulo">' + contado(dados.usuarios.length, 'pessoa', 'pessoas') + '</span>'
       + '<button type="button" class="botao pequeno" id="novo-usuario">'
       + 'Cadastrar pessoa</button></div>'
       + '<p class="config-explica">Cadastrar alguém aqui é, literalmente, dar '
@@ -1188,29 +1416,39 @@ var TelaConfiguracoes = (function () {
     } else painelVazio('Escolha uma pessoa, ou cadastre uma nova.');
   }
 
-  /**
-   * O canal em que a pessoa trabalha — e a opção de não ter nenhuma.
-   *
-   * "Todas os canais" é a PRIMEIRA opção, e é o padrão, porque é o caso de
-   * quem administra: quem cuida do sistema não pertence a um canal, atende as
-   * duas e delega para quem for. Deixar esse caso como uma exceção escondida
-   * no fim da lista faria parecer cadastro incompleto.
-   */
-  function caixaDeCanalDaPessoa(escolhida) {
-    var canais = pacoteDoSistema.canais || [];
-    return '<label class="config-campo"><span>Canal</span>'
-      + '<select id="cfg-canal-da-pessoa">'
-      + '<option value=""' + (escolhida ? '' : ' selected') + '>'
-      + '— todos os canais —</option>'
+  /*
+    Os canais em que a pessoa trabalha: um, mais de um (Etapa 106, pedido do PO:
+    "um perfil de acesso que atenda 2 canais") ou nenhum, que é o caso de quem
+    administra — cuida do sistema, atende todos e delega. O que ela ENXERGA é o
+    nível de acesso, logo abaixo.
+  */
+  function caixaDosCanaisDaPessoa(canalId) {
+    var dela = idsDosCanais(canalId);
+    var canais = (pacoteDoSistema.canais || []).slice();
+    // Um canal dela que não está na lista continua marcado, e à vista: sem esta
+    // linha, salvar o cadastro o tiraria sem ninguém ver.
+    dela.forEach(function (id) {
+      if (!acharNaLista(canais, id)) canais.push({ id: id, nome: 'Outro canal (desligado, ou fora do seu acesso)' });
+    });
+    return '<fieldset class="config-grupo" id="cfg-canais-da-pessoa"><legend>Canais em que trabalha</legend>'
       + canais.map(function (canal) {
-        return '<option value="' + escapar(canal.id) + '"'
-          + (texto(canal.id) === texto(escolhida) ? ' selected' : '') + '>'
-          + escapar(canal.nome) + '</option>';
-      }).join('') + '</select>'
-      + '<em>O canal é também a EQUIPE da pessoa: quem está no mesmo canal '
-      + 'é a equipe dela na Produtividade RECC. Quem administra fica em "todos os '
-      + 'canais" — pode cadastrar em qualquer uma e delegar, e não entra em '
-      + 'equipe nenhuma.</em></label>';
+        return caixaDeMarcar('canal-da-pessoa-' + canal.id, canal.nome, dela.indexOf(texto(canal.id)) >= 0, '');
+      }).join('')
+      + '<p class="config-dica">Em cada canal marcado, a pessoa <strong>recebe lote</strong> na Importação e '
+      + 'faz parte da <strong>equipe</strong>. Nenhum marcado = todos os canais (quem administra).</p></fieldset>';
+  }
+
+  /** "1;2" → ['1', '2'], o jeito que o cadastro guarda os canais da pessoa. */
+  function idsDosCanais(canalId) {
+    return texto(canalId).split(';').filter(function (id) { return id !== ''; });
+  }
+
+  /** Os canais marcados no painel, do jeito que o cadastro guarda. */
+  function canaisMarcadosDaPessoa() {
+    var caixas = document.querySelectorAll('#cfg-canais-da-pessoa input:checked');
+    return Array.prototype.map.call(caixas, function (caixa) {
+      return caixa.id.replace('cfg-canal-da-pessoa-', '');
+    }).join(';');
   }
 
   /*
@@ -1256,13 +1494,13 @@ var TelaConfiguracoes = (function () {
       + campoDeTexto('nome', 'Nome', pessoa.nome, '')
       + campoDeTexto('email', 'E-mail Google', pessoa.email,
         'É por ele que a pessoa entra. Tem de ser a conta que ela usa.')
-      + caixaDeCanalDaPessoa(pessoa.canalId)
+      + caixaDosCanaisDaPessoa(pessoa.canalId)
       + caixaDeItens('cargo', 'Cargo', dados.cargos, pessoa.cargoId,
         'O cargo é só descrição — quem decide o acesso é o nível abaixo.')
       + caixaDeItens('nivel', 'Nível de acesso', dados.niveis, pessoa.nivelAcessoId,
-        'Define telas, campos, ações e alcance. Quem forma a EQUIPE é o CANAL, '
-        + 'logo acima — dois níveis diferentes no mesmo canal são a mesma '
-        + 'equipe.')
+        'Define telas, campos, ações e alcance — e quais canais a pessoa ENXERGA. '
+        + 'Quem forma a EQUIPE são os canais em que ela TRABALHA, acima: dois níveis '
+        + 'diferentes no mesmo canal são a mesma equipe.')
       + caixaDeSimNao('ativo', 'Pode entrar', pessoa.ativo !== false)
       + caixaDeDisponibilidade(pessoa.disponibilidade)
       + '<div class="config-acoes">'
@@ -1277,7 +1515,7 @@ var TelaConfiguracoes = (function () {
         id: pessoa.id,
         nome: valorDe('nome'),
         email: valorDe('email'),
-        canalId: valorDe('canal-da-pessoa'),
+        canalId: canaisMarcadosDaPessoa(),
         cargoId: valorDe('cargo'),
         nivelAcessoId: valorDe('nivel'),
         ativo: marcado('ativo'),
@@ -1322,22 +1560,22 @@ var TelaConfiguracoes = (function () {
         ? ' atual' : '') + (nivel.ativo ? '' : ' desligado') + '">'
         + '<button type="button" class="abrir" data-nivel="' + escapar(nivel.id) + '">'
         + '<span class="nome">' + escapar(nivel.nome) + '</span>'
-        + '<span class="detalhe">' + nivel.telas.length + ' telas · '
-        + nivel.acoes.length + ' ações · alcance ' + escapar(nivel.escopo)
-        + ' · produtividade ' + escapar(nivel.escopoNaProdutividade || 'EQUIPE')
-        + ' · ' + nivel.pessoas + ' pessoa(s)'
+        + '<span class="detalhe">' + contado(nivel.telas.length, 'tela', 'telas') + ' · '
+        + contado(nivel.acoes.length, 'ação', 'ações') + ' · alcance: ' + escapar(nomeDoCodigo(nivel.escopo))
+        + ' · produtividade: ' + escapar(nomeDoCodigo(nivel.escopoNaProdutividade || 'EQUIPE'))
+        + ' · ' + contado(nivel.pessoas, 'pessoa', 'pessoas')
         + (nivel.defeito
           ? ' · <strong class="alerta">' + escapar(nivel.defeito) + '</strong>' : '')
         + '</span></button></li>';
     }).join('');
 
     elemento('config-lista').innerHTML = '<div class="config-cabeca">'
-      + '<span class="config-titulo">' + dados.niveis.length + ' níveis</span>'
+      + '<span class="config-titulo">' + contado(dados.niveis.length, 'nível', 'níveis') + '</span>'
       + '<button type="button" class="botao pequeno" id="novo-nivel">'
       + 'Criar nível</button></div>'
       + '<p class="config-explica">O cargo não decide nada. É o nível de acesso '
       + 'que diz quais telas abrem, o que a pessoa pode fazer e até onde ela '
-      + 'enxerga os dados. Quem forma a EQUIPE é o canal da pessoa, em '
+      + 'enxerga os dados. Quem forma a EQUIPE são os canais em que a pessoa trabalha, em '
       + 'Usuários.</p>'
       + '<ul class="config-itens">' + linhas + '</ul>';
 
@@ -1383,7 +1621,7 @@ var TelaConfiguracoes = (function () {
     }).join('');
 
     var acoes = opcoes.acoes.map(function (acao) {
-      return caixaDeMarcar('acao-' + acao.chave, acao.chave,
+      return caixaDeMarcar('acao-' + acao.chave, nomeDoCodigo(acao.chave),
         nivel.acoes.indexOf(acao.chave) >= 0, acao.descricao);
     }).join('');
 
@@ -1418,7 +1656,7 @@ var TelaConfiguracoes = (function () {
           + '<input type="radio" name="escopoProdutividade"'
           + ' value="' + escapar(uma.chave) + '"'
           + (atual === uma.chave ? ' checked' : '') + '>'
-          + '<span><strong>' + escapar(uma.chave) + '</strong>'
+          + '<span><strong>' + escapar(nomeDoCodigo(uma.chave)) + '</strong>'
           + '<em>' + escapar(uma.descricao) + '</em></span></label>';
       }).join('');
 
@@ -1437,14 +1675,14 @@ var TelaConfiguracoes = (function () {
       return '<label class="config-radio">'
         + '<input type="radio" name="escopo" value="' + escapar(escopo.chave) + '"'
         + (nivel.escopo === escopo.chave ? ' checked' : '') + '>'
-        + '<span><strong>' + escapar(escopo.chave) + '</strong>'
+        + '<span><strong>' + escapar(nomeDoCodigo(escopo.chave)) + '</strong>'
         + '<em>' + escapar(escopo.descricao) + '</em></span></label>';
     }).join('');
 
     elemento('config-painel').innerHTML = '<form class="config-form" id="form-nivel">'
       + tituloDoPainel(ehNovo ? 'Nível novo' : nivel.nome,
         ehNovo ? 'Nasce fechado: marque o que ele abre'
-          : nivel.pessoas + ' pessoa(s) neste nível')
+          : contado(nivel.pessoas, 'pessoa', 'pessoas') + ' neste nível')
       + campoDeTexto('nome', 'Nome do nível', nivel.nome, '')
       + caixaDeSimNao('ativo', 'Nível em uso', nivel.ativo)
       + '<fieldset class="config-grupo"><legend>Telas que abrem</legend>'
@@ -1703,8 +1941,8 @@ var TelaConfiguracoes = (function () {
 
   function excluirALista(lista) {
     Formulario.confirmarAtencao('Atenção: excluir a lista "' + escapar(lista.nome) + '"',
-      '<p><strong>A lista e os ' + escapar(String(lista.quantos))
-      + ' item(ns) dela saem da planilha.</strong> Não dá para desfazer.</p>'
+      '<p><strong>A lista sai da planilha, com ' + contado(lista.quantos, 'item', 'itens')
+      + '.</strong> Não dá para desfazer.</p>'
       + '<p>Os casos já gravados não mudam: continuam com o texto que tinham.</p>',
       'Excluir lista', function () {
         Servidor.chamar('excluirLista', lista.chave)
@@ -1856,8 +2094,8 @@ var TelaConfiguracoes = (function () {
       + campoDeTexto('rotulo', 'Rótulo na tela', atual.rotulo, '')
       + campoDeTexto('codigo', 'Código', atual.codigo, 'Só dígitos, se houver.')
       + caixaDeOpcoes('cor', 'Tom', dados.tons, atual.cor,
-        'O tom acompanha o tema: escolher "ruim" fica vermelho no claro e no '
-        + 'escuro, sem ninguém precisar mexer.')
+        'O tom acompanha o tema: escolher "Ruim" fica vermelho no claro e no '
+        + 'escuro, sem ninguém precisar mexer.', nomeDoCodigo)
       + canalDoItem(atual)
       + carimboDoItem(atual)
       + finalDoStatus(atual)
@@ -1923,7 +2161,7 @@ var TelaConfiguracoes = (function () {
     }).join('');
 
     elemento('config-lista').innerHTML = '<div class="config-cabeca">'
-      + '<span class="config-titulo">' + dados.canais.length + ' canais</span>'
+      + '<span class="config-titulo">' + contado(dados.canais.length, 'canal', 'canais') + '</span>'
       + (resumo.podeMexerNaEstrutura
         ? '<button type="button" class="botao pequeno" id="novo-canal">'
           + 'Criar canal</button>' : '')
@@ -1972,7 +2210,7 @@ var TelaConfiguracoes = (function () {
         'Em branco, o sistema sugere BASE_ com o nome do canal. Sem acento e '
         + 'sem espaço.')
       + caixaDeOpcoes('icone', 'Ícone', SeletorDeCanal.nomesDosIcones(),
-        SeletorDeCanal.nomesDosIcones()[0], '')
+        SeletorDeCanal.nomesDosIcones()[0], '', nomeDoCodigo)
       + caixaDeMarcar('aproveitar-aba',
         'Aproveitar a aba que já existe, com os dados dela', false,
         'Marque se a base já está na planilha. O cabeçalho dela não é tocado: '
@@ -2024,9 +2262,8 @@ var TelaConfiguracoes = (function () {
       + (criado.abaAproveitada
         ? '<p class="config-explica">A aba já existia, e ficou como estava. '
           + (criado.colunasRegistradas.length
-            ? escapar(String(criado.colunasRegistradas.length))
-              + ' coluna(s) dela viraram campos do formulário, todas como '
-              + 'texto — troque o tipo de cada uma em Cadastrar Caso.'
+            ? 'Do cabeçalho dela saíram ' + contado(criado.colunasRegistradas.length, 'campo', 'campos')
+              + ' do formulário, como texto — troque o tipo de cada um em Cadastrar Caso.'
             : 'Nenhuma coluna nova precisou ser registrada.')
           + '</p>'
         : '')
@@ -2098,7 +2335,7 @@ var TelaConfiguracoes = (function () {
       + caixaDeOpcoes('icone', 'Ícone', SeletorDeCanal.nomesDosIcones(),
         canal.icone,
         'O desenho que aparece no seletor do Trabalho. Nome desconhecido cai '
-        + 'no losango.')
+        + 'no losango.', nomeDoCodigo)
       + campoDeTexto('ordem', 'Ordem no seletor', canal.ordem, '')
       + caixaDeSimNao('ativo', 'Canal em uso', canal.ativo)
       + editorDoChat(canal)
@@ -2160,7 +2397,7 @@ var TelaConfiguracoes = (function () {
   function editorDoChat(canal) {
     var chat = canal.avisoNoChat;
     if (!chat) return '';
-    return '<fieldset class="config-bloco-chat"><legend>Aviso de retenção no Google Chat</legend>'
+    return '<fieldset class="config-grupo de-campos"><legend>Aviso de retenção no Google Chat</legend>'
       + '<p class="config-explica">Quando um caso passa a <strong>Retido</strong> e é salvo (Trabalhar no '
       + 'caso, Alterar status ou Cadastrar), o Prisma posta no espaço do Chat: quem reteve e o valor, '
       + 'o acumulado da equipe no mês, a meta, quanto falta e as retenções de hoje de cada analista da '
@@ -2173,20 +2410,20 @@ var TelaConfiguracoes = (function () {
       + '<div class="config-acoes"><button type="button" class="botao" id="chat-salvar-metas">'
       + 'Salvar metas</button></div>'
       + '<div class="config-campo"><span>Conversa do Chat (webhook)</span>'
-      + '<div class="chat-conversa" id="chat-estado">' + estadoDaConversa(chat) + '</div>'
+      + '<div id="chat-estado">' + estadoDaConversa(chat) + '</div></div>'
       + '<label class="config-campo"><span>Nome da conversa</span>'
       + '<input type="text" id="cfg-chatNome" maxlength="80" placeholder="Ex.: Retenção RET" value="'
       + escapar(chat.nomeDaConversa || '') + '"></label>'
       + '<label class="config-campo"><span>' + (chat.temWebhook ? 'Trocar o endereço (opcional)' : 'Endereço do webhook')
       + '</span><input type="password" id="cfg-chatWebhook" autocomplete="off" '
-      + 'placeholder="https://chat.googleapis.com/v1/spaces/…"></label>'
+      + 'placeholder="https://chat.googleapis.com/v1/spaces/…">'
       + '<em>Como pegar: no Google Chat, abra o espaço › clique no nome dele › Apps e integrações › '
-      + 'Webhooks › Adicionar webhook › dê um nome (ex.: Prisma) › copie o endereço e cole aqui.</em>'
+      + 'Webhooks › Adicionar webhook › dê um nome (ex.: Prisma) › copie o endereço e cole aqui.</em></label>'
       + '<div class="config-acoes">'
       + '<button type="button" class="botao vazado" id="chat-guardar">Guardar conversa</button>'
       + '<button type="button" class="botao vazado" id="chat-testar">Enviar mensagem de teste</button>'
       + '<button type="button" class="botao vazado perigo" id="chat-apagar">Apagar conversa</button>'
-      + '</div></div></fieldset>';
+      + '</div></fieldset>';
   }
 
   /** Qual conversa está guardada: o nome e o começo do endereço (o código do espaço). */
@@ -2252,7 +2489,7 @@ var TelaConfiguracoes = (function () {
   function editorDaCompetencia(canal) {
     var competencia = canal.competencia;
     if (!competencia) return '';
-    return '<fieldset class="config-bloco-chat config-bloco-competencia"><legend>Em que mês o caso conta (3º dia útil)</legend>'
+    return '<fieldset class="config-grupo de-campos config-bloco-competencia"><legend>Em que mês o caso conta (3º dia útil)</legend>'
       + '<p class="config-explica">O caso recebido num mês e finalizado até o <strong>3º dia útil do mês '
       + 'seguinte</strong> conta no mês em que foi recebido; finalizado depois, conta no mês em que foi '
       + 'finalizado. Vale para a mensagem no Chat e para a Produtividade RECC, só na RET. Dia útil: segunda '
@@ -2345,10 +2582,10 @@ var TelaConfiguracoes = (function () {
     });
     var opcoesDeFiltro = [{ chave: '', rotulo: '— nenhum —' }].concat(canal.camposDeLista || []);
 
-    return '<p class="config-explica"><strong>Trabalho: sub-abas</strong></p>'
+    return '<fieldset class="config-grupo de-campos"><legend>Trabalho: sub-abas</legend>'
       + caixaDeMarcar('subAbasLigadas', 'Dividir o Trabalho deste canal em duas sub-abas', !!gravadas,
         'A aba 1 traz os status escolhidos abaixo, da planilha toda; a aba 2, os demais (os mais recentes, até o teto do painel).')
-      + '<div id="cfg-sub-abas"' + (gravadas ? '' : ' hidden') + '>'
+      + '<div class="config-campos" id="cfg-sub-abas"' + (gravadas ? '' : ' hidden') + '>'
       + campoDeTexto('nomeDaAba1', 'Nome da aba 1', abas[0], '')
       + campoDeTexto('nomeDaAba2', 'Nome da aba 2', abas[1], '')
       + '<div class="config-campo"><span>Status da aba 1, na ordem de prioridade</span>'
@@ -2360,8 +2597,8 @@ var TelaConfiguracoes = (function () {
       + 'Transmitido ou Sem alteração. O nome no cartão é opcional.</em></div>'
       + caixaDaOrdem('ordemDaAba1', 'Ordem da aba 1, dentro de cada status', ordem[0])
       + caixaDaOrdem('ordemDaAba2', 'Ordem da aba 2', ordem[1])
-      + '</div>'
-      + '<p class="config-explica"><strong>Trabalho: filtros</strong></p>'
+      + '</div></fieldset>'
+      + '<fieldset class="config-grupo de-campos"><legend>Trabalho: filtros</legend>'
       + '<div class="config-campo"><span>Filtros do Trabalho, em ordem (até ' + FILTROS_NO_TRABALHO + ')</span>'
       + '<div class="filtros-do-trabalho">'
       + Array.apply(null, Array(FILTROS_NO_TRABALHO)).map(function (nada, i) {
@@ -2373,7 +2610,7 @@ var TelaConfiguracoes = (function () {
           }).join('') + '</select>';
       }).join('') + '</div>'
       + '<em>A busca de texto vem sempre primeiro. Todos em branco: os filtros de sempre (o Status '
-      + 'e os primeiros campos de lista do formulário).</em></div>';
+      + 'e os primeiros campos de lista do formulário).</em></div></fieldset>';
   }
 
   /** Lê da tela o que a pessoa já mexeu nas linhas, antes de redesenhar. */
@@ -2401,6 +2638,13 @@ var TelaConfiguracoes = (function () {
           return '<option value="' + escapar(nome) + '"' + (nome === regra.status ? ' selected' : '') + '>'
             + escapar(nome) + '</option>';
         }).join('') + '</select>'
+        + '<span class="mover">'
+        + '<button type="button" class="seta" data-subir-aba1="' + i + '" aria-label="Subir"'
+        + (i ? '' : ' disabled') + '>↑</button>'
+        + '<button type="button" class="seta" data-descer-aba1="' + i + '" aria-label="Descer"'
+        + (i < statusDaAba1.length - 1 ? '' : ' disabled') + '>↓</button>'
+        + '<button type="button" class="seta perigo" data-tirar-aba1="' + i + '"'
+        + ' aria-label="Tirar da aba 1">×</button></span>'
         + '<input type="text" id="cfg-rotulo-aba1-' + i + '" value="' + escapar(regra.rotulo) + '"'
         + ' placeholder="nome no cartão (opcional)" aria-label="Nome no cartão">'
         + '<select id="cfg-coluna-aba1-' + i + '" aria-label="Fica até a coluna">'
@@ -2410,13 +2654,7 @@ var TelaConfiguracoes = (function () {
         }).join('') + '</select>'
         + '<input type="text" id="cfg-saiCom-aba1-' + i + '" value="' + escapar(regra.saiCom) + '"'
         + ' placeholder="valores, separados por vírgula" aria-label="Valores que tiram da aba 1"'
-        + (regra.coluna ? '' : ' hidden') + '>'
-        + '<button type="button" class="seta" data-subir-aba1="' + i + '" aria-label="Subir"'
-        + (i ? '' : ' disabled') + '>↑</button>'
-        + '<button type="button" class="seta" data-descer-aba1="' + i + '" aria-label="Descer"'
-        + (i < statusDaAba1.length - 1 ? '' : ' disabled') + '>↓</button>'
-        + '<button type="button" class="seta perigo" data-tirar-aba1="' + i + '"'
-        + ' aria-label="Tirar da aba 1">×</button></div>';
+        + (regra.coluna ? '' : ' hidden') + '></div>';
     }).join('') : '<p class="config-dica">Nenhum status ainda.</p>';
 
     function mexer(atributo, fazer) {
@@ -2557,7 +2795,7 @@ var TelaConfiguracoes = (function () {
     var trabalho = nomeDaTela('trabalho', 'Trabalho');
     var produtividade = nomeDaTela('produtividade', 'Produtividade RECC');
 
-    return '<div class="config-abas">'
+    return '<div class="config-abas por-igual">'
       + [['cardsDoTrabalho', 'Cards do ' + trabalho],
          ['cartoesDaProdutividade', 'Cartões da ' + produtividade],
          ['graficosDaProdutividade', 'Gráficos da ' + produtividade]]
@@ -2580,7 +2818,7 @@ var TelaConfiguracoes = (function () {
     if (respostaAtrasada('paineis')) return;
 
     elemento('config-lista').innerHTML = '<div class="config-cabeca">'
-      + '<span class="config-titulo">Gráficos da Produtividade RECC</span></div>'
+      + '<span class="config-titulo">Gráficos da ' + escapar(nomeDaTela('produtividade', 'Produtividade RECC')) + '</span></div>'
       + escolhaDeTela()
       + '<p class="config-explica">Cada gráfico responde a <strong>uma</strong> '
       + 'pergunta. Gráfico que não responde pergunta nenhuma é enfeite, e '
@@ -2606,8 +2844,7 @@ var TelaConfiguracoes = (function () {
   function desenharCardsDeGrafico() {
     var opcoes = dados.opcoesDoGrafico;
     if (!cardsEmEdicao.length) {
-      return '<p class="config-vazio">Nenhum gráfico neste canal. O Painel '
-        + 'Analítico abre dizendo isso, em vez de abrir vazio.</p>';
+      return '<p class="config-vazio">Nenhum gráfico neste canal: a tela abre dizendo isso, em vez de abrir vazia.</p>';
     }
 
     return cardsEmEdicao.map(function (grafico, posicao) {
@@ -2740,11 +2977,12 @@ var TelaConfiguracoes = (function () {
 
   function desenharPaineis() {
     if (respostaAtrasada('paineis')) return;
+    var tela = abaDosPaineis === 'cardsDoTrabalho' ? 'Cards do ' + nomeDaTela('trabalho', 'Trabalho')
+      : 'Cartões da ' + nomeDaTela('produtividade', 'Produtividade RECC');
     elemento('config-lista').innerHTML = '<div class="config-cabeca">'
-      + '<span class="config-titulo">Cards da operação</span></div>'
+      + '<span class="config-titulo">' + escapar(tela) + '</span></div>'
       + escolhaDeTela()
-      + '<p class="config-explica">Escolha os cards do Trabalho. '
-      + 'Até ' + dados.painel.maximo + ' cards por operação. Remover ou '
+      + '<p class="config-explica">Até ' + dados.painel.maximo + ' por canal. Remover ou '
       + 'ocultar um card <strong>mantém os casos</strong> — o card é uma forma '
       + 'de contar, e apagar a conta não apaga o que foi contado. As contagens '
       + 'seguem o acesso de cada pessoa. Alterações só entram em vigor ao '
@@ -2795,14 +3033,17 @@ var TelaConfiguracoes = (function () {
         + (card.naoExiste
           ? '<p class="config-dica aviso-de-carimbo">' + escapar(card.naoExiste) + '</p>' : '')
         + '<div class="card-linha">'
-        + '<label class="config-campo"><span>Cor</span>'
-        + '<div class="tira-de-tons">'
+        // <div>, e não <label>: o rótulo aciona o primeiro controle de dentro dele, e
+        // clicar na palavra "Cor", ou entre duas cores, trocava o card para Neutro.
+        + '<div class="config-campo"><span>Cor</span>'
+        + '<div class="tira-de-tons" role="group" aria-label="Cor do card">'
         + dados.painel.tons.map(function (tom) {
           return '<button type="button" class="tom-escolha tom-' + escapar(tom) + '"'
             + (tom === card.cor ? ' aria-pressed="true"' : ' aria-pressed="false"')
             + ' data-card="' + posicao + '" data-parte="cor" data-tom="'
-            + escapar(tom) + '" title="' + escapar(tom) + '"></button>';
-        }).join('') + '</div></label>'
+            + escapar(tom) + '" title="' + escapar(nomeDoCodigo(tom)) + '" aria-label="' + escapar(nomeDoCodigo(tom))
+            + '"></button>';
+        }).join('') + '</div></div>'
         + '<label class="config-campo"><span>Ordem</span>'
         + '<input type="text" value="' + (posicao + 1) + '" readonly></label>'
         + '</div>'
@@ -3117,15 +3358,14 @@ var TelaConfiguracoes = (function () {
         + '<span class="detalhe">' + escapar(uma.canalNome)
         + (uma.abaExiste
           ? ' · gerada em ' + escapar(uma.geradaEm) + ' · '
-            + uma.linhasGeradas + ' linha(s)'
+            + contado(uma.linhasGeradas, 'linha', 'linhas')
           : ' · nunca gerada')
         + (uma.ativo ? '' : ' · desligada')
         + '</span></button></li>';
     }).join('');
 
     elemento('config-lista').innerHTML = '<div class="config-cabeca">'
-      + '<span class="config-titulo">' + dados.analises.length
-      + ' análise(s)</span>'
+      + '<span class="config-titulo">' + contado(dados.analises.length, 'análise', 'análises') + '</span>'
       + '<button type="button" class="botao pequeno" id="nova-analise">'
       + 'Montar análise</button></div>'
       + '<p class="config-explica">Cada análise vira uma aba <code>'
@@ -3193,7 +3433,7 @@ var TelaConfiguracoes = (function () {
       }).join('')
       + '</div><em>Nenhuma marcada é o mesmo que todas.</em></div>'
       + '<div class="config-campo"><span>Filtros</span>'
-      + '<div id="filtros-da-analise">' + desenharFiltrosDaAnalise(canal, atual.filtros)
+      + '<div class="config-campos" id="filtros-da-analise">' + desenharFiltrosDaAnalise(canal, atual.filtros)
       + '</div><em>Cada filtro corta as linhas. Dois filtros se somam.</em></div>'
       + caixaDeSimNao('an-ativo', 'Ligada', atual.ativo !== false)
       + '<div class="config-acoes">'
@@ -3283,8 +3523,8 @@ var TelaConfiguracoes = (function () {
     avisar('Gerando a aba…', 'neutro');
     Servidor.chamarSemPressa('gerarAnalise', id)
       .entao(function (feito) {
-        avisarSalvo(feito.aba + ': ' + feito.linhas + ' linha(s) e '
-          + feito.colunas + ' coluna(s).'
+        avisarSalvo(feito.aba + ': ' + contado(feito.linhas, 'linha', 'linhas') + ' e '
+          + contado(feito.colunas, 'coluna', 'colunas') + '.'
           + (feito.truncada ? ' A análise passou do teto e foi cortada.' : ''));
         carregarAnalises();
       })
@@ -3391,8 +3631,7 @@ var TelaConfiguracoes = (function () {
     }).join('');
 
     elemento('config-lista').innerHTML = '<div class="config-cabeca">'
-      + '<span class="config-titulo">' + dados.sinalizadores.length
-      + ' sinalizador(es)</span>'
+      + '<span class="config-titulo">' + contado(dados.sinalizadores.length, 'sinalizador', 'sinalizadores') + '</span>'
       + '<button type="button" class="botao pequeno" id="novo-sinalizador">'
       + 'Novo sinalizador</button></div>'
       + '<p class="config-explica">Cada sinalizador é um <strong>prazo</strong> '
@@ -3567,7 +3806,7 @@ var TelaConfiguracoes = (function () {
   function desenharOsValoresDaParada(canal, coluna, marcados) {
     var caixa = elemento('cfg-sn-cond-valores');
     if (!caixa) return;
-    if (!coluna) { caixa.innerHTML = ''; return; }
+    if (!coluna) { caixa.innerHTML = '<p class="config-dica">Escolha a coluna acima para marcar os valores.</p>'; return; }
 
     var opcoes = (canal.colunasComLista || {})[coluna] || [];
     if (!opcoes.length) {
@@ -3651,7 +3890,7 @@ var TelaConfiguracoes = (function () {
         + '<span class="nome">' + escapar(aba.aba) + '</span>'
         + '<span class="detalhe">'
         + (!aba.existe ? 'A aba não existe na planilha.'
-          : aba.linhas + ' linhas'
+          : contado(aba.linhas, 'linha', 'linhas')
             + (aba.faltando.length
               ? ' · <strong class="alerta">faltam: '
                 + escapar(aba.faltando.join(', ')) + '</strong>' : '')
@@ -3753,7 +3992,7 @@ var TelaConfiguracoes = (function () {
       + 'Rodar diagnóstico</button>'
       + '<button type="button" class="botao vazado" id="medir-velocidade">'
       + 'Medir a velocidade</button></div>'
-      + '<p class="config-explica"><strong>Medir a velocidade</strong> (Etapa 85) '
+      + '<p class="config-explica"><strong>Medir a velocidade</strong> '
       + 'cronometra cada aba na planilha de verdade: uma ida pequena, ler a aba '
       + 'inteira, as fórmulas, a formatação condicional e as planilhas de fora. '
       + 'Também <strong>só lê</strong>. Rode no horário de uso normal.</p>'
@@ -3787,7 +4026,7 @@ var TelaConfiguracoes = (function () {
     return '<div class="laudo-resumo ' + (raio.resumo.msPorIda >= 500 ? 'falha' : 'ok') + '">'
       + '<strong>Cada ida à planilha: ' + tempo(raio.resumo.msPorIda) + '</strong>'
       + '<span>' + raio.resumo.abas + ' abas · ' + mil(raio.resumo.celulasUsadas) + ' células com dado · '
-      + mil(raio.resumo.celulasDaGrade) + ' na grade · ' + mil(raio.resumo.formulas) + ' fórmula(s) · '
+      + mil(raio.resumo.celulasDaGrade) + ' na grade · ' + contado(raio.resumo.formulas, 'fórmula', 'fórmulas') + ' · '
       + 'medido em ' + tempo(raio.resumo.msNoTotal) + ' · ' + escapar(raio.quando) + '</span></div>'
       + deFora
       + '<div class="rolagem-tabela"><table class="raio-x-da-velocidade">'
@@ -3829,7 +4068,7 @@ var TelaConfiguracoes = (function () {
       return falhas.length + ' falha' + (falhas.length > 1 ? 's' : '');
     }
     if (atencoes.length) {
-      return atencoes.length + ' atenção' + (atencoes.length > 1 ? 'ões' : '');
+      return contado(atencoes.length, 'atenção', 'atenções');
     }
     return bloco.itens.length + ' conferidos';
   }
@@ -3866,9 +4105,9 @@ var TelaConfiguracoes = (function () {
 
     return '<div class="laudo-resumo ' + (laudo.aprovado ? 'ok' : 'falha') + '">'
       + '<strong>' + (laudo.aprovado ? 'Aprovado' : 'Reprovado') + '</strong>'
-      + '<span>' + laudo.resumo.total + ' verificações · '
-      + laudo.resumo.falhas + ' falha(s) · '
-      + laudo.resumo.atencoes + ' atenção(ões) · '
+      + '<span>' + contado(laudo.resumo.total, 'verificação', 'verificações') + ' · '
+      + contado(laudo.resumo.falhas, 'falha', 'falhas') + ' · '
+      + contado(laudo.resumo.atencoes, 'atenção', 'atenções') + ' · '
       + escapar(laudo.quando) + '</span></div>'
       + '<div class="laudo-blocos">' + blocos + '</div>';
   }
@@ -3966,8 +4205,8 @@ var TelaConfiguracoes = (function () {
               : '')
             + (laudo.abas && laudo.abas.length
               ? '<ul class="config-itens">' + laudo.abas.map(function (uma) {
-                return '<li>' + escapar(uma.aba) + ': ' + uma.linhas
-                  + ' linha(s)' + (uma.completa ? '' : ' — faltam colunas')
+                return '<li>' + escapar(uma.aba) + ': ' + contado(uma.linhas, 'linha', 'linhas')
+                  + (uma.completa ? '' : ' — faltam colunas')
                   + '</li>';
               }).join('') + '</ul>'
               : '');
@@ -4019,12 +4258,12 @@ var TelaConfiguracoes = (function () {
       + ' meses</strong> é copiado para a aba AUDITORIA de outra planilha, '
       + 'conferido lá, e só então apagado daqui. Os ' + arquivo.meses
       + ' últimos meses ficam.</p>'
-      + '<p class="config-explica">Hoje: <strong>' + arquivo.linhasNaAuditoria
-      + '</strong> linha(s) na auditoria. Arquivar agora levaria as de antes de '
+      + '<p class="config-explica">Hoje: <strong>'
+      + contado(arquivo.linhasNaAuditoria, 'linha', 'linhas') + '</strong> na auditoria. Arquivar agora levaria as de antes de '
       + '<strong>' + escapar(arquivo.arquivariaAte) + '</strong>. '
       + (arquivo.ultimoEm
         ? 'Último arquivamento: ' + escapar(arquivo.ultimoEm) + ', '
-          + arquivo.ultimoQuantas + ' linha(s).'
+          + contado(arquivo.ultimoQuantas, 'linha', 'linhas') + '.'
         : 'Nenhum arquivamento feito ainda.') + '</p>'
       + '<form class="config-form" id="form-arquivo-da-auditoria">'
       + campoDeTexto('arquivoId', 'Id da planilha de arquivo', arquivo.planilhaId,
@@ -4075,7 +4314,7 @@ var TelaConfiguracoes = (function () {
               .entao(function (resultado) {
                 dados.arquivoDaAuditoria = resultado.configuracao;
                 avisarSalvo(resultado.arquivadas
-                  ? resultado.arquivadas + ' linha(s) arquivada(s).'
+                  ? contado(resultado.arquivadas, 'linha arquivada', 'linhas arquivadas') + '.'
                   : 'Nada a arquivar: nenhuma linha de antes de '
                     + resultado.ate + '.');
                 carregarEstrutura();
@@ -4106,7 +4345,7 @@ var TelaConfiguracoes = (function () {
       + '<p class="config-explica">Arquivar agora levaria os encerrados de antes de <strong>'
       + escapar(base.arquivariaAte) + '</strong>. '
       + (base.ultimoEm ? 'Último arquivamento: ' + escapar(base.ultimoEm) + ', '
-        + base.ultimoQuantos + ' caso(s).' : 'Nenhum arquivamento feito ainda.') + '</p>'
+        + contado(base.ultimoQuantos, 'caso', 'casos') + '.' : 'Nenhum arquivamento feito ainda.') + '</p>'
       + '<form class="config-form" id="form-historico-da-base">'
       + campoDeTexto('historicoId', 'Id da planilha de histórico', base.planilhaId,
         'No endereço da planilha, entre /d/ e /edit. Outra planilha, e não esta.')
@@ -4118,8 +4357,8 @@ var TelaConfiguracoes = (function () {
       + '<details class="config-explica"><summary>Para arquivar sozinho, todo mês</summary>'
       + '<p>No editor do Apps Script, em Acionadores, crie um acionador <strong>por tempo, '
       + 'mensal</strong>, para a função <code>arquivarBaseAgendada</code>. Ela leva até 5.000 '
-      + 'casos por canal a cada vez.</p></details>'
-      + '<h4>Planilha das análises</h4>'
+      + 'casos por canal a cada vez.</p></details></div>'
+      + '<div class="config-legado"><h4>Planilha das análises</h4>'
       + '<p class="config-explica">As abas ANALISE_* passam a morar em outra planilha: cada '
       + 'uma sai daqui quando for gerada de novo. <strong>Tabela dinâmica ou relatório '
       + 'apontado para elas precisa ser reapontado</strong> para a planilha nova. Em branco, '
@@ -4169,7 +4408,7 @@ var TelaConfiguracoes = (function () {
               .entao(function (resultado) {
                 dados.arquivoDaBase = resultado.configuracao;
                 avisarSalvo(resultado.arquivados
-                  ? resultado.arquivados + ' caso(s) arquivado(s).'
+                  ? contado(resultado.arquivados, 'caso arquivado', 'casos arquivados') + '.'
                     + (resultado.faltam ? ' Faltam ' + resultado.faltam + ': arquive de novo.' : '')
                   : 'Nada a arquivar: nenhum caso encerrado de antes de ' + resultado.ate + '.');
                 carregarEstrutura();
@@ -4314,13 +4553,14 @@ var TelaConfiguracoes = (function () {
       + (dica ? '<em>' + escapar(dica) + '</em>' : '') + '</label>';
   }
 
-  function caixaDeOpcoes(nome, rotulo, opcoes, escolhida, dica) {
+  /** `escrever`: como mostrar cada opção, quando ela é um código do sistema (nomeDoCodigo). */
+  function caixaDeOpcoes(nome, rotulo, opcoes, escolhida, dica, escrever) {
     return '<label class="config-campo"><span>' + escapar(rotulo) + '</span>'
       + '<select id="cfg-' + nome + '">'
       + opcoes.map(function (opcao) {
         return '<option value="' + escapar(opcao) + '"'
           + (texto(opcao) === texto(escolhida) ? ' selected' : '') + '>'
-          + (opcao ? escapar(opcao) : '— nenhuma —') + '</option>';
+          + (opcao ? escapar(escrever ? escrever(opcao) : opcao) : '— nenhuma —') + '</option>';
       }).join('') + '</select>'
       + (dica ? '<em>' + escapar(dica) + '</em>' : '') + '</label>';
   }
@@ -4374,6 +4614,20 @@ var TelaConfiguracoes = (function () {
   }
 
   /* ------------------------------------------------------------ utilidades */
+
+  /** "1 pessoa", "2 pessoas", "1.204 linhas": o número com a palavra certa, sem "(s)". */
+  function contado(quantos, um, varios) {
+    var numero = Number(quantos || 0);
+    return numero.toLocaleString('pt-BR') + ' ' + (numero === 1 ? um : varios);
+  }
+
+  /** O que o servidor guarda em código, escrito para ler: "criar" → "Criar", "textoLongo" → "Texto longo". */
+  var NOMES_DOS_CODIGOS = { proprios: 'Próprios', atencao: 'Atenção', textolongo: 'Texto longo', numero: 'Número',
+    email: 'E-mail', seletormultiplo: 'Seletor múltiplo', datahora: 'Data e hora', simounao: 'Sim ou não' };
+  function nomeDoCodigo(codigo) {
+    var escrito = texto(codigo).toLowerCase();
+    return NOMES_DOS_CODIGOS[escrito] || escrito.charAt(0).toUpperCase() + escrito.slice(1);
+  }
 
   function valorDe(nome) {
     var campo = elemento('cfg-' + nome);

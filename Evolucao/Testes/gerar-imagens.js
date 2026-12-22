@@ -79,6 +79,11 @@ const FOTOS = [
   { arquivo: 'tela-produtividade-mesa', tela: 'produtividade', canal: 'Mesa', inteira: true,
     clique: '[data-aba-da-mesa="atendidos"]' },
 
+  // Os Painéis e o caso aberto moram a um clique da tela. Até a Etapa 106 estas duas
+  // eram tiradas à mão: a dos Painéis ficou três meses mostrando o menu antigo.
+  { arquivo: 'tela-configuracoes-paineis', tela: 'configuracoes', clique: '[data-secao="paineis"]' },
+  { arquivo: 'tela-caso-em-modal', tela: 'trabalho', clique: '[data-trabalhar]' },
+
   // O aviso dos casos perto de vencer, aberto pelo "Ver os casos" da faixa.
   // Nas outras fotos ele fica fechado.
   { arquivo: 'tela-aviso-de-prazo', tela: 'trabalho', comOAviso: true }
@@ -110,12 +115,19 @@ async function gerar() {
   }
   fs.mkdirSync(DESTINO, { recursive: true });
 
-  const navegador = await chromium.launch(NAVEGADOR ? { executablePath: NAVEGADOR } : {});
+  // Em português, como o Chrome da operação: sem isto, os campos de data saem "11/16/2026".
+  const navegador = await chromium.launch(Object.assign(NAVEGADOR ? { executablePath: NAVEGADOR } : {}, {
+    args: ['--lang=pt-BR'], env: Object.assign({}, process.env, { LANG: 'pt_BR.UTF-8', LANGUAGE: 'pt_BR' }) }));
   const endereco = 'file://' + path.join(PREVIA, 'sistema.html');
   const feitas = [];
 
-  for (const foto of FOTOS) {
-    const pagina = await navegador.newPage({ viewport: foto.janela || TELA_CHEIA });
+  // Três por vez: cada foto abre a prévia do zero, então uma não espera a outra.
+  const fila = FOTOS.slice();
+  const tirar = async () => {
+    for (let foto = fila.shift(); foto; foto = fila.shift()) await umaFoto(foto);
+  };
+  const umaFoto = async (foto) => {
+    const pagina = await navegador.newPage({ viewport: foto.janela || TELA_CHEIA, locale: 'pt-BR' });
     await pagina.goto(endereco + '#' + foto.tela);
     await esperarATelaMontar(pagina);
     // O aviso de prazo mora na faixa (Etapa 90): a foto dele clica no "Ver os casos".
@@ -153,7 +165,7 @@ async function gerar() {
         throw new Error('a foto "' + foto.arquivo + '" pede o clique em ' + foto.clique
           + ', e ele não está na tela');
       }
-      await pagina.click(foto.clique);
+      await pagina.locator(foto.clique).first().click();
       await esperarATelaMontar(pagina);
     }
 
@@ -164,7 +176,8 @@ async function gerar() {
       bytes: fs.statSync(caminho).size
     });
     await pagina.close();
-  }
+  };
+  await Promise.all([tirar(), tirar(), tirar()]);
 
   // A tela de quem não está cadastrado mora noutro arquivo: ela é servida
   // antes de o sistema existir, e é justamente esse o ponto dela.

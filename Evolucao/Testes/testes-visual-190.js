@@ -152,7 +152,7 @@ function rodarTestesDoVisual190() {
   const config = ler('Configuracoes.html');
   teste('V7: a lista de campos ganha o título da seção onde ela muda — sem mudar a ordem nem as setas', () => {
     contem(config, "texto(anterior.secao) !== texto(campo.secao)");
-    contem(config, "'<li class=\"config-grupo\" data-grupo=\"'");
+    contem(config, "'<li class=\"config-divisao\" data-grupo=\"'");
     contem(config, 'data-subir="\' + posicao');
     contem(config, 'function iconeDoTipo(tipo)');
     contem(config, '<span class="etiqueta-obrigatorio">obrigatório</span>');

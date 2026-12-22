@@ -319,7 +319,7 @@ function rodarTestesDeConfiguracoes() {
     [["campoDeTexto('nome'", 'Nome'],
      ["campoDeTexto('email'", 'E-mail'],
      ["caixaDeItens('cargo'", 'Cargo'],
-     ['caixaDeCanalDaPessoa(', 'Canal'],
+     ['caixaDosCanaisDaPessoa(', 'Canal'],
      ["caixaDeItens('nivel'", 'Nível de acesso']
     ].forEach((par) => {
       contem(tela, par[0], 'falta o campo "' + par[1] + '" no formulário');

@@ -745,10 +745,11 @@ const RECC_ESQUEMA = {
       { cabecalho: 'Id', tipo: 'identificador', protegido: true },
       { cabecalho: 'Nome', tipo: 'texto', protegido: true },
       { cabecalho: 'Email', tipo: 'texto', protegido: true },
-      // O canal em que a pessoa trabalha. VAZIO É VÁLIDO, e é o caso do
-      // administrador: quem administra não pertence a um canal, atende as
-      // duas e delega para quem for. Exigir canal dele obrigaria a inventar
-      // uma resposta para uma pergunta que não se aplica.
+      // O canal em que a pessoa trabalha, ou os canais: "1;2" (Etapa 106, ver
+      // `canaisDaPessoa_`). VAZIO É VÁLIDO, e é o caso do administrador: quem
+      // administra não pertence a um canal, atende todos e delega para quem
+      // for. Exigir canal dele obrigaria a inventar uma resposta para uma
+      // pergunta que não se aplica.
       //
       // Saíram daqui "Canal que atende" e "Matricula", a pedido do PO: o
       // primeiro era texto livre que duplicava o que o NÍVEL já diz, e o
@@ -2110,6 +2111,25 @@ function estaDisponivelParaReceber_(usuario) {
   if (!situacao) return true;
   return normalizarParaComparar_(situacao)
     === normalizarParaComparar_(RECC_DISPONIBILIDADE_QUE_RECEBE);
+}
+
+/**
+ * Os canais em que a pessoa trabalha (Etapa 106, pedido do PO: "um perfil de
+ * acesso que atenda 2 canais"). A coluna CanalId do cadastro guarda um Id, ou
+ * vários separados por ponto e vírgula: "1;2". Em cada um ela recebe lote na
+ * Importação e faz parte da equipe. Vazio é quem administra: não é de canal
+ * nenhum, e não recebe lote.
+ *
+ * O que a pessoa ENXERGA é outra coisa, e é do nível de acesso dela.
+ */
+function canaisDaPessoa_(usuario) {
+  var texto = converterParaIdentificador_((usuario || {}).CanalId);
+  return texto ? texto.split(';') : [];
+}
+
+/** A pessoa trabalha neste canal? */
+function trabalhaNoCanal_(usuario, idDoCanal) {
+  return canaisDaPessoa_(usuario).indexOf(converterParaIdentificador_(idDoCanal)) >= 0;
 }
 
 /** Só os dígitos. É assim que identificador é comparado e gravado. */
@@ -3602,6 +3622,85 @@ function apagarRegistroDeVez_(nomeDaAba, id) {
   } finally {
     trava.releaseLock();
   }
+}
+
+/**
+ * VÁRIOS registros de uma vez (Etapa 106), com a regra do de cima: saem da
+ * planilha, sem volta.
+ *
+ * Em RODADAS de até RECC_PEDACOS_APAGADOS_POR_RODADA pedaços contínuos — cada
+ * pedaço é uma exclusão na planilha. A trava é solta entre uma rodada e outra:
+ * quem está salvando um caso não espera pelo lote inteiro. Em cada rodada, com a
+ * trava na mão, as linhas são achadas de novo pelo Id, `antesDeApagar` recebe os
+ * registros (é onde a auditoria grava o que havia neles; se ela falhar, nada
+ * sai) e as linhas saem de baixo para cima.
+ *
+ * O Id que não está mais na aba é pulado: alguém o excluiu antes. O Id repetido
+ * em duas linhas recusa a rodada, como na gravação — não há como saber qual das
+ * duas é o registro. Devolve quantos saíram.
+ */
+const RECC_PEDACOS_APAGADOS_POR_RODADA = 50;
+
+function apagarVariosDeVez_(nomeDaAba, ids, antesDeApagar) {
+  exigirQuePossaEscreverNaAbaDeFora_(nomeDaAba);
+  var apagados = 0;
+  var faltam = ids.length;
+  while (faltam > 0) {
+    var trava = LockService.getScriptLock();
+    if (!esperarATrava_(trava, 25000)) {
+      throw new Error('A planilha está ocupada com outra gravação. '
+        + (apagados ? apagados + ' de ' + ids.length + ' já saíram; os outros continuam lá. ' : '')
+        + 'Tente de novo.');
+    }
+    try {
+      esquecerEstruturaLida_(nomeDaAba);
+      var estrutura = estruturaDaAba_(nomeDaAba, true);
+      var linhas = linhasDosRegistros_(estrutura, ids);
+      // As rodadas vão de baixo para cima, como a exclusão dentro delas.
+      var corridas = corridasDeLinhas_(linhas).reverse().slice(0, RECC_PEDACOS_APAGADOS_POR_RODADA);
+      if (!corridas.length) break;
+
+      // Lidos ANTES de apagar: depois não há de onde ler.
+      var destaRodada = linhas.filter(function (linha) {
+        return linha >= corridas[corridas.length - 1].inicio;
+      });
+      antesDeApagar(lerLinhasEspecificas_(nomeDaAba, destaRodada));
+
+      garantirLinhasNaGrade_(estrutura.aba, quantidadeDeRegistros_(estrutura) + 2);
+      corridas.forEach(function (corrida) {
+        estrutura.aba.deleteRows(corrida.inicio, corrida.fim - corrida.inicio + 1);
+      });
+      esquecerEstruturaLida_(nomeDaAba);
+      apagados += destaRodada.length;
+      faltam = linhas.length - destaRodada.length;
+    } finally {
+      trava.releaseLock();
+    }
+  }
+  return apagados;
+}
+
+/** As linhas destes Ids, lidas da coluna Id agora. O Id em duas linhas é recusado. */
+function linhasDosRegistros_(estrutura, ids) {
+  var iId = exigirPosicaoDaColuna_(estrutura, 'Id');
+  var total = quantidadeDeRegistros_(estrutura);
+  if (total <= 0) return [];
+  var linhaDoId = {};
+  ids.forEach(function (id) { linhaDoId[converterParaIdentificador_(id)] = 0; });
+  estrutura.aba.getRange(2, iId + 1, total, 1).getValues().forEach(function (valor, i) {
+    var id = converterParaIdentificador_(valor[0]);
+    if (!id || linhaDoId[id] === undefined) return;
+    if (linhaDoId[id]) {
+      throw new Error('O Id ' + id + ' aparece em mais de uma linha da aba "' + estrutura.nomeDaAba
+        + '" (linhas ' + linhaDoId[id] + ' e ' + (i + 2) + '). Nada foi apagado. Na planilha, apague o Id '
+        + 'da linha que é a cópia e rode normalizarBase() no editor do Apps Script: ela dá um Id '
+        + 'novo a quem ficou sem.');
+    }
+    linhaDoId[id] = i + 2;
+  });
+  return Object.keys(linhaDoId).map(function (id) { return linhaDoId[id]; })
+    .filter(function (linha) { return linha > 0; })
+    .sort(function (uma, outra) { return uma - outra; });
 }
 
 // ============================================================================

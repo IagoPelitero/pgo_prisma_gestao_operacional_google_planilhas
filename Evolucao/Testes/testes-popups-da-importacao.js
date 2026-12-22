@@ -17,13 +17,17 @@ const { secao, teste, igual, verdadeiro, contem, lerPeca } = require('./ferramen
  */
 function avisosPara(laudo, chat) {
   const tela = lerPeca('Importacao');
-  const inicio = tela.indexOf('  function avisosDaConferencia() {');
-  verdadeiro(inicio >= 0, 'a tela tem avisosDaConferencia');
-  const fim = tela.indexOf('\n  }\n', inicio) + 4;
-  const corpo = tela.substring(inicio, fim);
+  // Os grupos de repetidas (Etapa 106) escrevem o próprio texto.
+  const corpo = ['avisosDaConferencia', 'gruposDeRepetidas', 'dadosDasRepetidas', 'oQueRepete', 'quantosRepetem',
+    'quantosSao', 'semNegrito', 'oQueVaiAcontecer'].map((nome) => {
+    const inicio = tela.indexOf('  function ' + nome + '(');
+    verdadeiro(inicio >= 0, 'a tela tem ' + nome);
+    const umaLinha = tela.substring(inicio, tela.indexOf('\n', inicio));
+    return /\}$/.test(umaLinha) ? umaLinha : tela.substring(inicio, tela.indexOf('\n  }\n', inicio) + 4);
+  }).join('\n');
   // eslint-disable-next-line no-new-func
   return new Function('laudo', 'oQue', 'escapar', 'algumCarimboEscolhido',
-    corpo + '\nreturn avisosDaConferencia();')(
+    'var resultado = null;\n' + corpo + '\nreturn avisosDaConferencia();')(
     laudo,
     (plural) => (chat ? (plural ? 'atendimentos' : 'atendimento') : (plural ? 'casos' : 'caso')),
     (texto) => String(texto).replace(/</g, '&lt;'),
@@ -40,12 +44,27 @@ function rodarTestesDosPopupsDaImportacao() {
     igual(avisosPara({ vaoEntrar: 10, linhasNaFonte: 10, motivosParaPular: {}, dePara: [] }).length, 0);
   });
 
-  teste('as repetidas, separadas pelo motivo — já no PGO e na própria planilha', () => {
-    const avisos = avisosPara({ vaoEntrar: 5, linhasNaFonte: 9, dePara: [],
-      motivosParaPular: { repetida: 4, jaNoPgo: 3, repetidaNoArquivo: 1, pelaProposta: true, mes: 'outubro de 2026' } });
-    igual(avisos.length, 2);
-    contem(avisos[0], '3 proposta(s)</strong> vão ficar de fora porque já estão no Prisma em outubro de 2026');
-    contem(avisos[1], '1 proposta(s)</strong> vão ficar de fora porque se repetem na própria planilha');
+  teste('as repetidas, um aviso para cada grupo — com o que vai acontecer com ele', () => {
+    const avisos = avisosPara({ vaoEntrar: 5, linhasNaFonte: 9, dePara: [], motivosParaPular: { repetida: 4 },
+      repetidas: { mes: 'outubro de 2026', coluna: '', distintas: 6, grupos: [
+        { grupo: 'noMes', quantos: 3, escolha: 'pular', lista: [] },
+        { grupo: 'outroMes', quantos: 2, escolha: '', obrigatoria: true, lista: [] },
+        { grupo: 'naPlanilha', quantos: 1, escolha: 'pular', lista: [] }] } });
+    igual(avisos.length, 3);
+    contem(avisos[0], '<strong>3 propostas</strong> já estão no Prisma neste mês (outubro de 2026): ficam de fora.');
+    contem(avisos[1], '<strong>2 propostas</strong> já estão no Prisma em outro mês. Escolha, no passo 2, o que fazer');
+    contem(avisos[2], '<strong>1 proposta</strong> aparece mais de uma vez nesta planilha: entra só a primeira.');
+  });
+
+  teste('uma repetida só: o aviso fala no singular, qualquer que seja a escolha', () => {
+    const avisoDe = (grupo, escolha) => avisosPara({ vaoEntrar: 5, linhasNaFonte: 9, dePara: [], motivosParaPular: {},
+      repetidas: { mes: 'outubro de 2026', coluna: '', distintas: 1,
+        grupos: [{ grupo, quantos: 1, escolha, lista: [] }] } })[0];
+    igual(avisoDe('noMes', 'pular'), '<strong>1 proposta</strong> já está no Prisma neste mês (outubro de 2026): '
+      + 'fica de fora. Dá para mudar no passo 2.');
+    contem(avisoDe('outroMes', 'manter'), 'já está no Prisma em outro mês: entra mesmo assim.');
+    contem(avisoDe('outroMes', ''), 'já está no Prisma em outro mês. Escolha, no passo 2, o que fazer');
+    contem(avisoDe('naPlanilha', 'manter'), 'aparece mais de uma vez nesta planilha: entram todas.');
   });
 
   teste('nada vai entrar, passou do limite e linhas em branco', () => {

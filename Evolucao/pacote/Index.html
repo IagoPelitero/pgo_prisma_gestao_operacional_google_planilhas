@@ -393,7 +393,7 @@ button { font: inherit; color: inherit; }
   flex: none; display: inline-flex; align-items: center; justify-content: center;
   width: 36px; height: 36px; padding: 0;
   border: 1px solid var(--linha); border-radius: 50%;
-  background: var(--superficie); color: var(--texto-suave); cursor: pointer;
+  background: var(--superficie); color: var(--suave); cursor: pointer;
   transition: color .15s, border-color .15s, background .15s;
 }
 .recarregar:hover { color: var(--destaque); border-color: var(--destaque); }
@@ -638,12 +638,57 @@ button { font: inherit; color: inherit; }
 .imp-pessoa.marcada { border-color: var(--destaque); background: var(--destaque-tenue); font-weight: 600; }
 .imp-pessoa input { accent-color: var(--destaque); margin: 0; }
 
+.imp-pessoa small { font-weight: 400; color: var(--suave); font-size: 12px; }
+.imp-leva {
+  min-width: 14px; padding: 1px 8px; border-radius: 99px; text-align: center;
+  background: var(--destaque); color: var(--destaque-sobre); font-size: 12px; font-weight: 700;
+}
+.imp-comecar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 12px; font-size: 13.5px; }
+#imp-divisao > small { display: block; margin-top: 10px; color: var(--suave); font-size: 12.5px; line-height: 1.5; }
+
+.imp-repetidas { border: 1px solid var(--linha); border-radius: var(--raio); margin: 4px 0 18px; overflow: hidden; }
+.imp-repetidas > header {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 16px;
+  background: var(--superficie-2); border-bottom: 1px solid var(--linha); font-size: 14.5px; font-weight: 700;
+}
+.imp-repetidas > header small { font-weight: 400; color: var(--suave); font-size: 13px; }
+.imp-repetida {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: center;
+  padding: 14px 16px; font-size: 14px;
+}
+.imp-repetida + .imp-repetida { border-top: 1px solid var(--linha); }
+.imp-quantos {
+  display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 5px; margin-right: 8px;
+  box-sizing: border-box; border-radius: 99px; background: var(--superficie-2); font-size: 13px;
+}
+.imp-repetida .mostrar-quantos { font-size: 13px; white-space: nowrap; }
+
+.imp-repetida.falta { background: var(--atencao-tenue); box-shadow: inset 4px 0 0 var(--atencao); }
+.imp-repetida.falta .imp-quantos { background: var(--atencao); color: var(--destaque-sobre); }
+.imp-falta {
+  display: inline-block; margin-left: 4px; padding: 1px 9px; border-radius: 99px;
+  background: var(--atencao); color: var(--destaque-sobre); font-size: 11.5px; font-weight: 700;
+}
+.imp-lista { display: block; margin-top: 5px; color: var(--suave); font-size: 12.5px; line-height: 1.6; }
+.imp-lista span span + span::before, small.imp-lista > span + span::before { content: '|'; margin: 0 8px; color: var(--tenue); }
+.imp-lista summary { cursor: pointer; list-style: none; }
+.imp-lista summary::-webkit-details-marker { display: none; }
+.imp-lista summary:hover u { color: var(--destaque); }
+.imp-ver { margin-left: 10px; }
+.imp-fechar, .imp-lista[open] .imp-previa, .imp-lista[open] .imp-ver { display: none; }
+.imp-lista[open] .imp-fechar { display: inline; }
+.imp-todas {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 2px 18px;
+  max-height: 210px; overflow-y: auto; margin-top: 4px;
+}
+
 .imp-barra {
   position: sticky; bottom: 0; z-index: 4;
   display: flex; align-items: center; gap: 14px; padding: 14px 20px;
   background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio);
   box-shadow: 0 -10px 24px -18px rgba(12, 27, 51, .45);
 }
+.imp-barra.mudou { border-color: var(--atencao); }
 .imp-barra-texto { font-size: 14px; min-width: 0; }
 .imp-barra-texto small { display: block; color: var(--suave); font-size: 12.5px; }
 .imp-barra-botoes { margin-left: auto; display: flex; gap: 10px; flex: none; }
@@ -655,6 +700,7 @@ button { font: inherit; color: inherit; }
   .imp-quadros { grid-template-columns: minmax(0, 1fr); }
   .imp-escolha, .imp-lado-a-lado { flex-wrap: wrap; }
   .imp-escolha select, .imp-escolha .procurar-coluna { max-width: none; flex-basis: 100%; }
+  .imp-repetida { grid-template-columns: minmax(0, 1fr); }
   .imp-barra { flex-wrap: wrap; }
   .imp-barra-botoes { margin-left: 0; width: 100%; }
   .imp-barra-botoes .botao { flex: 1; }
@@ -830,7 +876,7 @@ table.fila.prazos-lista td.direita, table.fila.prazos-lista th.direita { text-al
   background: var(--atencao-tenue); border-bottom: 1px solid var(--linha);
 }
 
-.rolagem-tabela { overflow-x: auto; }
+.rolagem-tabela { overflow-x: auto; position: relative; }
 
 .raio-x-da-velocidade { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
 .raio-x-da-velocidade th, .raio-x-da-velocidade td {
@@ -1320,6 +1366,8 @@ table.fila tr.importar-igual { color: var(--tenue); }
 }
 .config-painel { position: sticky; top: 16px; max-height: calc(100vh - 120px); overflow-y: auto; }
 
+.config-painel:empty { visibility: hidden; }
+
 .config-cabeca {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
   margin-bottom: 4px;
@@ -1407,13 +1455,15 @@ table.fila tr.importar-igual { color: var(--tenue); }
 .config-item.laudo, .config-itens.laudo .config-item { display: block; padding: 9px 4px; }
 
 .config-item .mover { display: flex; gap: 2px; flex: none; }
-.config-item .seta {
-  width: 24px; height: 24px; cursor: pointer;
-  background: none; border: 1px solid var(--linha);
+
+.seta {
+  width: 26px; height: 26px; flex: none; cursor: pointer; padding: 0;
+  background: var(--superficie); border: 1px solid var(--linha);
   border-radius: 4px; color: var(--suave); line-height: 1;
 }
-.config-item .seta:hover:not(:disabled) { background: var(--superficie-2); color: var(--texto); }
-.config-item .seta:disabled { opacity: .3; cursor: default; }
+.seta:hover:not(:disabled) { color: var(--texto); border-color: var(--linha-forte); }
+.seta.perigo:hover:not(:disabled) { color: var(--ruim); border-color: var(--ruim); }
+.seta:disabled { opacity: .3; cursor: default; }
 
 .editor-da-fila { display: grid; gap: 10px; }
 .fila-grupo {
@@ -1448,17 +1498,9 @@ table.fila tr.importar-igual { color: var(--tenue); }
   border-radius: 999px; padding: 1px 7px;
 }
 .fila-item-acoes { display: flex; align-items: center; gap: 3px; flex: none; }
-.editor-da-fila select.fila-juntar { width: auto; max-width: 140px; padding: 3px 6px; font-size: 12.5px; }
+.editor-da-fila select.fila-juntar { width: auto; max-width: 140px; min-height: 26px; padding: 3px 6px; font-size: 12.5px; }
 .editor-da-fila select.fila-acrescentar { font-size: 13px; }
 .fila-vazio { margin: 0; font-size: 12.5px; color: var(--tenue); }
-.editor-da-fila .seta {
-  width: 26px; height: 26px; flex: none; cursor: pointer;
-  background: var(--superficie); border: 1px solid var(--linha);
-  border-radius: 4px; color: var(--suave); line-height: 1;
-}
-.editor-da-fila .seta:hover:not(:disabled) { color: var(--texto); border-color: var(--linha-forte); }
-.editor-da-fila .seta.perigo:hover:not(:disabled) { color: var(--ruim); border-color: var(--ruim); }
-.editor-da-fila .seta:disabled { opacity: .3; cursor: default; }
 .editor-da-fila > .botao-secundario { justify-self: start; }
 
 .config-painel-cabeca { margin-bottom: 14px; }
@@ -1468,7 +1510,10 @@ table.fila tr.importar-igual { color: var(--tenue); }
 .config-form { display: grid; gap: 12px; }
 .config-form.larga { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 
-.config-campo { display: grid; gap: 4px; }
+.config-campo { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.config-campo > .botao-texto { justify-self: start; }
+
+.config-campos { display: grid; gap: 12px; min-width: 0; }
 .config-campo > span { font-size: 12.5px; font-weight: 600; color: var(--suave); }
 
 .config-campo input:not([type="checkbox"]), .config-campo select {
@@ -1478,6 +1523,9 @@ table.fila tr.importar-igual { color: var(--tenue); }
 }
 .config-campo input:not([type="checkbox"]):focus,
 .config-campo select:focus { border-color: var(--destaque); }
+
+.config-campo select { min-height: 39px; }
+.config .config-cabeca select { min-height: 36px; }
 .config-campo em {
   font-style: normal; font-size: 11.5px; color: var(--tenue); line-height: 1.4;
 }
@@ -1491,21 +1539,24 @@ table.fila tr.importar-igual { color: var(--tenue); }
 }
 .config-chave input { margin-top: 2px; flex: none; accent-color: var(--destaque); }
 .config-chave em {
-  display: block; font-style: normal; font-size: 11.5px; color: var(--tenue);
+  display: block; font-style: normal; font-size: 11.5px; font-weight: 400; line-height: 1.4; color: var(--tenue);
 }
 
 .config-radio { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; font-size: 13.5px; }
-.config-radio input { margin-top: 3px; flex: none; accent-color: var(--destaque); }
-.config-radio em { display: block; font-style: normal; font-size: 11.5px; color: var(--tenue); }
+.config-radio input { width: 16px; height: 16px; margin: 2px 0 0; flex: none; accent-color: var(--destaque); }
+.config-radio em { display: block; font-style: normal; font-size: 11.5px; line-height: 1.4; color: var(--tenue); }
 
 .config-grupo {
   border: 1px solid var(--linha); border-radius: var(--raio-pequeno);
-  padding: 10px 12px; margin: 0;
+  padding: 10px 12px; margin: 0; min-width: 0;
   display: grid; gap: 7px;
 }
 
+.config-grupo.de-campos { gap: 12px; padding-bottom: 14px; }
+.config-grupo .config-explica { margin: 0; }
+
 .config-dica {
-  margin: 0; font-size: var(--fonte-pequena); color: var(--texto-suave);
+  margin: 0; font-size: 12.5px; color: var(--suave);
   line-height: 1.45;
 }
 .config-grupo legend {
@@ -1518,6 +1569,9 @@ table.fila tr.importar-igual { color: var(--tenue); }
   padding-top: 12px; border-top: 1px solid var(--linha);
   grid-column: 1 / -1;
 }
+
+.config-acoes + .config-explica { margin-top: 10px; }
+.config-explica small { font-size: 11.5px; }
 
 .config-vazio { color: var(--tenue); font-size: 13.5px; margin: 0; }
 .config-erro {
@@ -1719,27 +1773,18 @@ body.com-casca.menu-encolhido .dialogo { padding-left: calc(var(--lateral-encolh
   .modal-abas { padding-inline: 18px; }
 }
 
-.config-bloco-chat {
-  border: 1px solid var(--linha); border-radius: var(--raio); background: var(--superficie-2);
-  padding: 10px 14px 14px; margin: 16px 0; min-width: 0;
-}
-.config-bloco-chat legend { padding: 0 6px; font-weight: 700; font-size: 14px; color: var(--texto); }
-.config-bloco-chat .config-acoes { flex-wrap: wrap; }
-
 .config-bloco-competencia textarea {
   border: 1px solid var(--linha); border-radius: var(--raio-pequeno);
   background: var(--superficie); color: var(--texto);
   padding: 8px 10px; font: inherit; font-size: 13.5px; width: 100%; min-height: 64px; resize: vertical;
 }
 .config-bloco-competencia textarea:focus { border-color: var(--destaque); }
-.competencia-nacionais { margin: 2px 0 10px; font-size: 13px; color: var(--suave); }
+.competencia-nacionais { font-size: 12.5px; color: var(--suave); }
 .competencia-nacionais summary { cursor: pointer; color: var(--texto); font-weight: 600; }
 .competencia-nacionais ul { margin: 6px 0 0; padding-left: 18px; columns: 2 220px; }
-.chat-conversa { margin: 2px 0 6px; }
-.chat-conversa .config-explica { margin: 0 0 4px; }
 .chat-endereco {
-  display: block; margin: 4px 0 8px; padding: 6px 8px; border-radius: var(--raio-pequeno);
-  background: var(--superficie); border: 1px solid var(--linha); font-size: 12px; overflow-wrap: anywhere;
+  display: block; margin-top: 4px; padding: 6px 8px; border-radius: var(--raio-pequeno);
+  background: var(--superficie-2); border: 1px solid var(--linha); font-size: 12px; overflow-wrap: anywhere;
 }
 
 .formulario.no-modal { background: none; border: 0; padding: 0; box-shadow: none; }
@@ -1890,7 +1935,7 @@ body.com-casca.menu-encolhido .dialogo { padding-left: calc(var(--lateral-encolh
 .filtro-etiqueta button { background: none; border: 0; cursor: pointer; font: inherit; color: inherit; padding: 0 6px; opacity: .75; }
 
 .config-canais-cartao {
-  display: grid; gap: 10px; grid-template-columns: repeat(2, 1fr);
+  display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   margin-bottom: 16px;
 }
 .canal-cartao {
@@ -1923,11 +1968,16 @@ body.com-casca.menu-encolhido .dialogo { padding-left: calc(var(--lateral-encolh
 .config-aba:hover { color: var(--texto); }
 .config-aba.atual { color: var(--destaque); border-bottom-color: var(--destaque); }
 
+.config-abas.por-igual { flex-wrap: nowrap; }
+.config-abas.por-igual .config-aba { flex: 1 1 0; min-width: 0; padding-inline: 4px; font-size: 13px; line-height: 1.3; }
+
+#lista-da-aba-1 { display: grid; gap: 8px; }
 .linha-da-aba-1 {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px;
+  display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 6px;
+  padding: 10px; border: 1px solid var(--linha); border-radius: var(--raio-pequeno); background: var(--superficie-2);
 }
-.linha-da-aba-1 select, .linha-da-aba-1 input[type="text"] { flex: 1 1 140px; min-width: 0; }
-.ordem-da-aba-1 { min-width: 2.2em; font-weight: 700; color: var(--suave); }
+.linha-da-aba-1 > :nth-child(n+4) { grid-column: 2 / -1; }
+.ordem-da-aba-1 { font-size: 12.5px; font-weight: 700; color: var(--suave); }
 .filtros-do-trabalho { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; }
 
 .abas-do-trabalho { margin-bottom: 4px; }
@@ -1950,9 +2000,9 @@ body.com-casca.menu-encolhido .dialogo { padding-left: calc(var(--lateral-encolh
 }
 .card-linha.rodape .botao-texto { margin-left: auto; }
 
-.tira-de-tons { display: flex; gap: 6px; flex-wrap: wrap; }
+.tira-de-tons { display: grid; gap: 6px; grid-template-columns: repeat(6, minmax(0, 34px)); }
 .tom-escolha {
-  width: 34px; height: 34px; cursor: pointer; border-radius: var(--raio-pequeno);
+  aspect-ratio: 1; padding: 0; cursor: pointer; border-radius: var(--raio-pequeno);
   border: 2px solid transparent; background: var(--tom, var(--tenue));
 }
 .tom-escolha[aria-pressed="true"] {
@@ -2150,36 +2200,40 @@ table.fila.legado td { color: var(--suave); }
 .numeros-da-meta strong { display: block; font-size: 18px; }
 .numeros-da-meta small { display: block; font-size: 11.5px; color: var(--suave); margin-top: 2px; }
 
-.imp-ja-no-prisma {
-  margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--atencao);
-  border-radius: var(--raio); background: var(--superficie-2);
+.rep-modo { margin: 6px 0 12px; font-size: 13px; }
+.rep-modo .mostrar-quantos { font-size: 13px; white-space: nowrap; }
+.rep-filtros { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 10px; }
+.rep-filtros .filtro { flex: 0 1 190px; min-width: 0; max-width: none; }
+.rep-filtros .filtro[type="search"] { flex: 1 1 230px; max-width: 340px; }
+.rep-atalhos {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 12px;
+  border-radius: var(--raio-pequeno); background: var(--superficie-2); font-size: 13px;
 }
-.imp-ja-no-prisma .config-dica { margin: 0 0 10px; }
-.imp-escolha { display: flex; flex-wrap: wrap; gap: 10px 22px; }
-.imp-escolha label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
-
-.repetidas-modo { display: flex; flex-wrap: wrap; row-gap: 6px; margin: 4px 0 14px; font-size: 13px; }
-.repetidas-modo .mostrar-quantos { font-size: 13px; white-space: nowrap; }
-
-.tabela-repetida { width: 100%; border-collapse: collapse; font-size: 13px; }
-.tabela-repetida th, .tabela-repetida td {
-  text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--linha);
+.rep-nota { color: var(--suave); }
+.rep-tabela { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+.rep-tabela thead th {
+  padding: 6px 10px; border-bottom: 1px solid var(--linha-forte);
+  font-size: 11.5px; color: var(--suave); white-space: nowrap;
 }
-.tabela-repetida thead th { font-size: 11.5px; color: var(--suave); white-space: nowrap; }
-.tabela-repetida tbody th { font-family: var(--fonte-dado); white-space: nowrap; }
-.tabela-repetida td:nth-child(2) { font-family: var(--fonte-dado); white-space: nowrap; }
-.repetida-grupo {
-  border: 1px solid var(--linha); border-radius: var(--raio); padding: 12px 14px;
-  margin: 0 0 14px; background: var(--superficie); min-width: 0;
+.rep-tabela tbody { border-bottom: 1px solid var(--linha-forte); }
+.rep-tabela td { padding: 7px 10px; }
+.rep-tabela tr + tr td { border-top: 1px dashed var(--linha); }
+.rep-tabela tr.sai { background: var(--ruim-tenue); }
+.rep-proposta { padding: 7px 10px; vertical-align: top; white-space: nowrap; background: var(--superficie); }
+.rep-proposta small {
+  display: block; margin-top: 2px; font-size: 11.5px; font-weight: 400; color: var(--suave); white-space: normal;
 }
-.repetida-grupo h4 { margin: 0 0 8px; font-size: 15px; }
-.repetida-grupo h4 small { font-weight: 400; color: var(--suave); margin-left: 6px; }
-.repetida-recente {
-  display: table; margin: 4px 0 0; padding: 1px 8px; border-radius: 999px; font-family: var(--fonte);
-  font-size: 11.5px; font-weight: 700; background: var(--atencao-tenue); color: var(--texto); white-space: nowrap;
+.rep-dado { font-family: var(--fonte-dado); white-space: nowrap; }
+.rep-marca input { display: block; width: 17px; height: 17px; margin: 0; accent-color: var(--ruim); cursor: pointer; }
+.rep-chip {
+  display: inline-block; padding: 1px 9px; border-radius: 99px;
+  font-size: 11.5px; font-weight: 700; white-space: nowrap;
 }
-.repetida-grupo tr.mais-recente th, .repetida-grupo tr.mais-recente td { background: var(--atencao-tenue); }
-.repetida-grupo .config-acoes { margin-top: 10px; }
+.rep-chip.fica { background: var(--bom-tenue); color: var(--bom); }
+.rep-chip.sai { background: var(--ruim); color: var(--superficie); }
+.rep-chip.trabalhado { background: var(--atencao-tenue); color: var(--atencao); }
+.rep-analista { min-width: 118px; }
+.rep-barra { margin-top: 12px; }
 
 .retidos-por-contato .linha-total td { font-weight: 700; border-top: 2px solid var(--linha); }
 .retidos-por-contato .porcentagem-retida { color: var(--bom); font-weight: 600; }
@@ -2306,7 +2360,7 @@ table.fila.legado td { color: var(--suave); }
 
 .config-cabeca.numa-linha { flex-wrap: nowrap; margin-bottom: 0; padding-bottom: 12px; }
 .config-cabeca.numa-linha .config-canais { flex: none; }
-.config-cabeca.numa-linha .config-busca { flex: 1 1 200px; width: auto; min-width: 0; margin: 0; }
+.config-cabeca.numa-linha .config-busca { flex: 1 1 200px; width: auto; height: 36px; min-width: 0; margin: 0; }
 .config-cabeca.numa-linha .botao.pequeno { margin-left: 0; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .config-cabeca.numa-linha .botao.pequeno svg { width: 15px; height: 15px; }
 
@@ -2316,15 +2370,15 @@ table.fila.legado td { color: var(--suave); }
   .config-cabeca.numa-linha .botao.pequeno { margin-left: auto; }
 }
 
-.config-grupo {
+.config-divisao {
   list-style: none; display: flex; align-items: baseline; gap: 2px;
   margin: 0 -18px; padding: 7px 18px; background: var(--superficie-2);
   border-top: 1px solid var(--linha); border-bottom: 1px solid var(--linha);
   font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--suave);
 }
-.config-grupo .nome-do-grupo { color: var(--suave); }
-.config-grupo .quantos-no-grupo { text-transform: none; letter-spacing: 0; font-weight: 600; }
-.config-grupo + .config-item { border-top: 0; }
+.config-divisao .nome-do-grupo { color: var(--suave); }
+.config-divisao .quantos-no-grupo { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.config-divisao + .config-item { border-top: 0; }
 .config-item .abrir.com-icone { display: flex; align-items: center; gap: 12px; }
 .config-item .abrir.com-icone .textos { display: grid; gap: 1px; min-width: 0; }
 .icone-do-tipo {
@@ -2336,25 +2390,45 @@ table.fila.legado td { color: var(--suave); }
   padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
   background: var(--ruim-tenue); color: var(--ruim);
 }
-.config-item.atual { box-shadow: inset 3px 0 0 var(--destaque); border-radius: 0; }
+
+.config-item.atual { box-shadow: inset 3px 0 0 var(--destaque); border-radius: 0; margin-inline: -7px; padding-inline: 7px; }
 
 @media (min-width: 1500px) { .config { grid-template-columns: 260px minmax(0, 1fr) 440px; } }
+
+.config.so-lista { grid-template-columns: 260px minmax(0, 1fr); }
+.config.so-lista .config-painel { display: none; }
+
+@media (max-width: 1279px) {
+  .config { grid-template-columns: minmax(0, 1fr) 340px; }
+  .config.so-lista { grid-template-columns: minmax(0, 1fr); }
+  .config-secoes {
+    grid-column: 1 / -1;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 4px 6px;
+  }
+  .config-secoes > .config-alerta { grid-column: 1 / -1; margin: 0; }
+}
+
+@media (max-width: 1040px) {
+  .config { grid-template-columns: minmax(0, 1fr) 300px; }
+  .rep-tabela td, .rep-tabela thead th, .rep-proposta { padding-inline: 6px; }
+}
 .config-painel { top: calc(var(--altura-da-barra-superior, 76px) + 16px); max-height: calc(100vh - var(--altura-da-barra-superior, 76px) - 32px); }
 
-.config-painel .config-chave { align-items: center; font-weight: 600; }
-.config-painel .config-chave input[type="checkbox"] {
+.config .config-chave { align-items: center; font-weight: 600; }
+.config .botao-secundario { font-weight: 600; }
+.config .config-chave input[type="checkbox"] {
   -webkit-appearance: none; appearance: none; margin: 0; flex: none; cursor: pointer;
   width: 38px; height: 22px; border-radius: 999px; position: relative;
   background: var(--linha-forte); transition: background .15s;
 }
-.config-painel .config-chave input[type="checkbox"]::after {
+.config .config-chave input[type="checkbox"]::after {
   content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
   border-radius: 50%; background: var(--destaque-sobre); box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s;
 }
-.config-painel .config-chave input[type="checkbox"]:checked { background: var(--destaque); }
-.config-painel .config-chave input[type="checkbox"]:checked::after { transform: translateX(16px); }
-.config-painel .config-chave input[type="checkbox"]:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
-.config-painel .config-chave input[type="checkbox"]:disabled { opacity: .5; cursor: default; }
+.config .config-chave input[type="checkbox"]:checked { background: var(--destaque); }
+.config .config-chave input[type="checkbox"]:checked::after { transform: translateX(16px); }
+.config .config-chave input[type="checkbox"]:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
+.config .config-chave input[type="checkbox"]:disabled { opacity: .5; cursor: default; }
 
 .config-previa { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--linha); }
 .config-previa-titulo { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); }
@@ -2717,9 +2791,9 @@ table.fila.cadastro tr.aberta td:first-child { box-shadow: inset 3px 0 0 var(--d
     position: fixed; left: 0; top: 0; z-index: 40;
     transform: translateX(-100%);
     transition: transform var(--transicao);
-    box-shadow: 0 0 40px rgba(0, 0, 0, .3);
   }
-  .aplicacao.menu-aberto .lateral { transform: translateX(0); }
+
+  .aplicacao.menu-aberto .lateral { transform: translateX(0); box-shadow: 0 0 40px rgba(0, 0, 0, .3); }
   .aplicacao.encolhida .lateral { flex-basis: var(--lateral-largura); width: var(--lateral-largura); }
   .aplicacao.encolhida .lateral-item .rotulo,
   .aplicacao.encolhida .lateral-marca .escrito { display: block; }
@@ -2737,13 +2811,6 @@ table.fila.cadastro tr.aberta td:first-child { box-shadow: inset 3px 0 0 var(--d
   .miolo { padding: 16px; }
   .cabecalho-da-tela h2 { font-size: 21px; }
 
-  .config { grid-template-columns: minmax(0, 1fr) 300px; }
-  .config-secoes {
-    grid-column: 1 / -1;
-    flex-direction: row; flex-wrap: wrap; gap: 6px;
-  }
-  .config-secao { flex: 1 1 170px; }
-  .config-alerta { flex-basis: 100%; margin-top: 0; }
   .config-painel { position: static; max-height: none; }
   .config-canais-cartao { grid-template-columns: 1fr; }
   .card-linha { grid-template-columns: 1fr; }
@@ -2751,11 +2818,36 @@ table.fila.cadastro tr.aberta td:first-child { box-shadow: inset 3px 0 0 var(--d
 
 @media (max-width: 680px) {
   .config { grid-template-columns: minmax(0, 1fr); }
+
+  .config-secoes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .config-secao { gap: 8px; padding: 8px; }
+
+  .rep-modo > span { flex-basis: 100%; }
+  .rep-filtros .filtro { flex: 1 1 130px; }
+  .rep-barra .botao { flex: 1 1 auto; padding: 10px 12px; font-size: 14px; }
+  .rep-tabela, .rep-tabela tbody { display: block; }
+  .rep-tabela thead { display: none; }
+  .rep-tabela tr {
+    display: grid; grid-template-columns: 36px auto minmax(0, 1fr) auto; align-items: center;
+    grid-template-areas: "proposta proposta proposta proposta" "marca caso data destino"
+      "marca status status status" "marca analista analista analista";
+  }
+  .rep-tabela td, .rep-tabela tr + tr td { padding: 3px 8px 3px 0; border: 0; }
+  .rep-tabela tr + tr { border-top: 1px dashed var(--linha); }
+  .rep-proposta { grid-area: proposta; padding: 10px 0 6px; }
+  .rep-tabela .rep-marca { grid-area: marca; align-self: start; padding: 8px 0 0 8px; }
+  .rep-caso { grid-area: caso; } .rep-data { grid-area: data; }
+  .rep-destino { grid-area: destino; } .rep-status { grid-area: status; } .rep-analista { grid-area: analista; }
   .dialogo-caixa.larga { max-height: 92vh; }
   .modal-cabeca, .modal-corpo, .modal-pe { padding-inline: 18px; }
   .modal-pares { grid-template-columns: 1fr; }
   .modal-pe { justify-content: stretch; }
   .modal-pe .botao { flex: 1 1 auto; justify-content: center; }
+}
+
+@media (max-width: 380px) {
+  .config-secao .quantos { display: none; }
+  .config-abas.por-igual .config-aba { padding-inline: 2px; font-size: 12px; }
 }
 
 @media (max-width: 560px) {
@@ -8230,7 +8322,13 @@ var TelaImportacao = (function () {
   var agendarDias = '';
   var agendarPara = '';
 
-  var decisaoJaNoPrisma = '';
+  var escolhasDasRepetidas = {};
+
+  var conferenciaVencida = false;
+
+  var ordemDaDivisao = 'menos';
+
+  var listasAbertas = {};
 
   var oQueImportar = 'casos';
   var canalAceitaChat = false;
@@ -8379,9 +8477,9 @@ var TelaImportacao = (function () {
       + tituloDoPasso(2, 'Confira antes de gravar')
       + '<p class="imp-sub">O sistema leu a primeira linha e ligou cada coluna da sua planilha a '
       + 'uma coluna do canal. Ajuste o que estiver errado.</p>'
-      + desenharContagem()
+      + '<div id="imp-contagem">' + desenharContagem() + '</div>'
       + desenharDePara()
-      + desenharAmostra()
+      + '<div id="imp-amostra">' + desenharAmostra() + '</div>'
       + '</section>'
       + '<section class="imp-cartao">'
       + tituloDoPasso(3, ehChat() ? 'O lote' : 'Opções do lote')
@@ -8392,21 +8490,60 @@ var TelaImportacao = (function () {
   }
 
   function desenharBarra() {
-    return '<div class="imp-barra">'
-      + '<div class="imp-barra-texto"><strong>' + laudo.vaoEntrar + ' ' + oQue(laudo.vaoEntrar !== 1)
+    return '<div class="imp-barra' + (porQueConferirDeNovo() ? ' mudou' : '') + '" id="imp-barra">'
+      + mioloDaBarra() + '</div>';
+  }
+
+  function mioloDaBarra() {
+    var deNovo = porQueConferirDeNovo();
+    var titulo = deNovo ? deNovo.titulo : laudo.vaoEntrar + ' ' + oQue(laudo.vaoEntrar !== 1)
       + ' ' + (laudo.vaoEntrar === 1 ? 'vai' : 'vão') + ' entrar' + (opcoes.canal
-        ? ' em ' + escapar(opcoes.canal.nome) : '') + '</strong>'
-      + '<small id="imp-resumo-do-lote">' + escapar(resumoDoLote()) + '</small></div>'
+        ? ' em ' + escapar(opcoes.canal.nome) : '');
+    return '<div class="imp-barra-texto"><strong>' + titulo + '</strong>'
+      + '<small id="imp-resumo-do-lote">' + (deNovo ? deNovo.texto : escapar(resumoDoLote())) + '</small></div>'
       + '<div class="imp-barra-botoes">'
       + '<button type="button" class="botao vazado" id="recomecar-da-barra">Recomeçar</button>'
-      + '<button type="button" class="botao" id="importar-agora"'
-      + (laudo.vaoEntrar && !faltaOCanalDeOrigem() && !faltaDecidirOJaNoPrisma() ? '' : ' disabled') + '>'
-      + 'Importar ' + laudo.vaoEntrar + ' ' + oQue(false) + '(s)</button></div></div>';
+      + (deNovo
+        ? '<button type="button" class="botao" id="conferir-de-novo">Conferir de novo</button>'
+        : '<button type="button" class="botao" id="importar-agora"'
+          + (laudo.vaoEntrar && !oQueFaltaEscolher().length ? '' : ' disabled') + '>'
+          + 'Importar ' + laudo.vaoEntrar + ' ' + oQue(false) + '(s)</button>')
+      + '</div>';
+  }
+
+  function porQueConferirDeNovo() {
+    if (conferenciaVencida) {
+      return { titulo: 'O Prisma mudou depois da conferência',
+        texto: 'Entraram casos com propostas desta planilha. Confira de novo para escolher o que fazer com elas.' };
+    }
+    var mudou = ligacoesMudaram() ? 'As colunas mudaram'
+      : (!ehChat() && (colunaQueIdentifica || '') !== (laudo.colunaQueIdentifica || '')
+        ? 'A regra de repetição mudou' : '');
+    if (!mudou) return null;
+    return { titulo: mudou + ' depois da conferência',
+      texto: 'Confira de novo para os números' + (ehChat() ? '' : ', e a escolha das repetidas,')
+        + ' valerem para o que vai entrar.' };
+  }
+
+  function ligacoesMudaram() {
+    return !!deParaEscolhido && deParaEscolhido.some(function (par, i) {
+      return (par.paraAColuna || '') !== (laudo.dePara[i].paraAColuna || '');
+    });
+  }
+
+  function oQueFaltaEscolher() {
+    if (ehChat()) return [];
+    return (faltaOCanalDeOrigem() ? ['o ' + opcoes.canalDeOrigem.rotulo.toLowerCase()] : [])
+      .concat(gruposDeRepetidas().filter(function (grupo) { return !grupo.escolha; }).map(function (grupo) {
+        return quantosRepetem(grupo) + ' que ' + semNegrito(oQueRepete(grupo));
+      }));
   }
 
   function resumoDoLote() {
     if (ehChat()) return nomeDoLote ? 'Lote "' + nomeDoLote + '"' : 'Dê um nome ao lote antes de importar.';
-    var marcados = Object.keys(analistasMarcados).filter(function (nome) { return analistasMarcados[nome]; });
+    var falta = oQueFaltaEscolher();
+    if (falta.length) return 'Falta escolher: ' + falta.join(' e ');
+    var marcados = quemRecebe().map(function (pessoa) { return pessoa.nome; });
     var partes = [marcados.length ? 'Divididos entre ' + marcados.join(', ')
       : 'Sem divisão: fica o analista que vier na planilha'];
     if ((opcoes.statusDoCanal || []).length) {
@@ -8414,19 +8551,16 @@ var TelaImportacao = (function () {
     }
     var dias = Number(agendarDias);
     if (agendarDias !== '' && dias >= 1 && agendarPara) partes.push('muda sozinho em ' + diaDaqui(dias));
-    if (opcoes.canalDeOrigem) {
-      partes.push(canalDeOrigem ? opcoes.canalDeOrigem.rotulo.toLowerCase() + ' ' + canalDeOrigem
-        : 'escolha o ' + opcoes.canalDeOrigem.rotulo.toLowerCase());
-    }
-    if (faltaDecidirOJaNoPrisma()) {
-      partes.push('escolha o que fazer com as ' + laudo.jaNoPrisma.quantos + ' proposta(s) que já estão no Prisma');
-    }
+    if (opcoes.canalDeOrigem) partes.push(opcoes.canalDeOrigem.rotulo.toLowerCase() + ' ' + canalDeOrigem);
     return partes.join(' · ');
   }
 
-  function atualizarResumoDoLote() {
-    var caixa = elemento('imp-resumo-do-lote');
-    if (caixa) caixa.textContent = resumoDoLote();
+  function atualizarBarra() {
+    var barra = elemento('imp-barra');
+    if (!barra || !laudo) return;
+    barra.className = 'imp-barra' + (porQueConferirDeNovo() ? ' mudou' : '');
+    barra.innerHTML = mioloDaBarra();
+    ligarBarra();
   }
 
   function desenharContagem() {
@@ -8435,9 +8569,7 @@ var TelaImportacao = (function () {
       + '<div class="imp-numero bom"><span>Vão entrar</span><strong>' + laudo.vaoEntrar + '</strong></div>'
       + (laudo.vaoSerPuladas
         ? '<div class="imp-numero atencao" title="' + laudo.motivosParaPular.vazia + ' em branco, '
-          + laudo.motivosParaPular.repetida + ' repetidas'
-          + (laudo.motivosParaPular.noPrismaPuladas ? ', ' + laudo.motivosParaPular.noPrismaPuladas
-            + ' já no Prisma' : '') + '"><span>Ficam de fora</span><strong>'
+          + laudo.motivosParaPular.repetida + ' repetidas"><span>Ficam de fora</span><strong>'
           + laudo.vaoSerPuladas + '</strong></div>' : '')
       + (laudo.premios || []).map(function (premio) {
         return '<div class="imp-numero" title="Soma da coluna &quot;' + escapar(premio.coluna)
@@ -8446,8 +8578,7 @@ var TelaImportacao = (function () {
           + '</strong></div>';
       }).join('')
       + '</div>'
-      + porQueRepetem(laudo.motivosParaPular, 'vão ficar de fora')
-      + desenharJaNoPrisma()
+      + desenharRepetidas(laudo.repetidas)
       + (laudo.passaDoLimite
         ? '<p class="aviso-janela">São ' + laudo.linhasNaFonte + ' linhas, e o '
           + 'limite é ' + laudo.limite + '. Divida em levas: se o mapeamento '
@@ -8529,7 +8660,8 @@ var TelaImportacao = (function () {
       });
     });
 
-    return '<details class="imp-amostra"' + (algumCarimboEscolhido(deParaEscolhido || laudo.dePara)
+    return '<details class="imp-amostra" data-lista="amostra"' + (listasAbertas.amostra
+      || algumCarimboEscolhido(deParaEscolhido || laudo.dePara)
       ? ' open' : '') + '><summary>Ver as ' + laudo.amostra.length
       + ' primeiras linhas como vão ficar</summary>'
       + '<div class="rolagem-tabela"><table class="fila"><thead><tr>'
@@ -8601,7 +8733,7 @@ var TelaImportacao = (function () {
               + (colunaQueIdentifica === coluna ? ' selected' : '') + '>'
               + escapar(coluna) + '</option>';
           })).join('')
-        + '</select>', 'O que já está no Prisma é pulado, e o resumo acima diz quantos.')
+        + '</select>', 'As repetidas aparecem no passo 2, com a escolha de cada grupo.')
       + desenharAnalistas()
       + escolhaDoStatusDoLote()
       + escolhaDaDataDeRecepcao()
@@ -8713,38 +8845,121 @@ var TelaImportacao = (function () {
     return !ehChat() && !!(opcoes && opcoes.canalDeOrigem) && !canalDeOrigem;
   }
 
-  function faltaDecidirOJaNoPrisma() {
-    return !ehChat() && !!(laudo && laudo.jaNoPrisma && laudo.jaNoPrisma.quantos) && !decisaoJaNoPrisma;
+  function gruposDeRepetidas() {
+    return (laudo && laudo.repetidas && laudo.repetidas.grupos) || [];
   }
 
-  function atualizarBotaoDeImportar() {
-    var botao = elemento('importar-agora');
-    if (botao && laudo) botao.disabled = !laudo.vaoEntrar || faltaOCanalDeOrigem() || faltaDecidirOJaNoPrisma();
+  function desenharRepetidas(dados) {
+    if (!dados || !dados.grupos.length) return '';
+    return '<section class="imp-repetidas" aria-labelledby="titulo-das-repetidas">'
+      + '<header><span id="titulo-das-repetidas">' + quantosSao(dados.distintas, dados)
+      + (dados.distintas === 1 ? ' repetid' + (dados.coluna ? 'o' : 'a') : ' repetid' + (dados.coluna ? 'os' : 'as'))
+      + '</span>' + (resultado ? '' : '<small>Escolha o que fazer com cada grupo. Os números de cima mudam '
+        + 'na hora.</small>') + '</header>'
+      + dados.grupos.map(function (grupo) {
+        var falta = !resultado && !grupo.escolha;
+        return '<div class="imp-repetida' + (falta ? ' falta' : '') + '"><div>'
+          + '<b class="imp-quantos">' + grupo.quantos + '</b>' + oQueRepete(grupo)
+          + (falta ? ' <span class="imp-falta">falta escolher</span>' : '')
+          + listaDoGrupo(grupo) + '</div>'
+          + (resultado ? '<span class="imp-etiqueta ' + (grupo.escolha === 'pular' ? 'fora' : 'ok') + '">'
+            + oQueAconteceu(grupo) + '</span>' : escolhaDoGrupo(grupo)) + '</div>';
+      }).join('') + '</section>';
   }
 
-  function desenharJaNoPrisma() {
-    var dados = laudo && laudo.jaNoPrisma;
-    if (!dados || !dados.quantos) return '';
-    var mostrados = (dados.lista || []).map(function (uma) {
-      return '<strong>' + escapar(uma.proposta) + '</strong> (' + escapar(uma.mes)
-        + (uma.status ? ' · ' + escapar(uma.status) : '') + ')';
+  function quantosSao(quantos, dados) {
+    return quantos + (dados.coluna ? (quantos === 1 ? ' caso' : ' casos')
+      : (quantos === 1 ? ' proposta' : ' propostas'));
+  }
+
+  function quantosRepetem(grupo) {
+    var pelaColuna = grupo.grupo === 'pelaColuna' || grupo.grupo === 'naPlanilha';
+    return quantosSao(grupo.quantos, { coluna: pelaColuna && dadosDasRepetidas().coluna });
+  }
+
+  function dadosDasRepetidas() { return (resultado || laudo).repetidas; }
+
+  function oQueRepete(grupo) {
+    var dados = dadosDasRepetidas();
+    var um = grupo.quantos === 1;
+    if (grupo.grupo === 'naPlanilha') {
+      return (resultado ? (um ? 'aparecia' : 'apareciam') : (um ? 'aparece' : 'aparecem'))
+        + ' <strong>mais de uma vez nesta planilha</strong>'
+        + (dados.coluna ? ', com o mesmo valor em ' + escapar(dados.coluna) : '');
+    }
+    return (resultado ? (um ? 'já estava' : 'já estavam') : (um ? 'já está' : 'já estão')) + ' no Prisma '
+      + (grupo.grupo === 'noMes' ? '<strong>neste mês</strong> (' + escapar(dados.mes) + ')'
+        : (grupo.grupo === 'outroMes' ? '<strong>em outro mês</strong>'
+          : 'com o mesmo valor em <strong>' + escapar(dados.coluna) + '</strong>'));
+  }
+
+  function semNegrito(html) { return html.replace(/<\/?strong>/g, ''); }
+
+  function escolhaDoGrupo(grupo) {
+    var naPlanilha = grupo.grupo === 'naPlanilha';
+    return '<div class="mostrar-grupo" role="group" aria-label="O que fazer: ' + quantosRepetem(grupo) + ' que '
+      + semNegrito(oQueRepete(grupo)) + '">'
+      + [['pular', naPlanilha ? 'Só a primeira' : 'Pular'],
+        ['manter', naPlanilha ? 'Manter todas' : 'Manter os dois']].map(function (opcao) {
+        return '<button type="button" class="mostrar-quantos" data-repetida="' + grupo.grupo + '" data-escolha="'
+          + opcao[0] + '" aria-pressed="' + (grupo.escolha === opcao[0]) + '">' + opcao[1] + '</button>';
+      }).join('') + '</div>';
+  }
+
+  function oQueVaiAcontecer(grupo) {
+    var um = grupo.quantos === 1;
+    if (grupo.grupo === 'naPlanilha') return grupo.escolha === 'pular' ? 'entra só a primeira' : 'entram todas';
+    if (grupo.escolha === 'pular') return um ? 'fica de fora' : 'ficam de fora';
+    return um ? 'entra mesmo assim' : 'entram mesmo assim';
+  }
+
+  function oQueAconteceu(grupo) {
+    var um = grupo.quantos === 1;
+    if (grupo.grupo === 'naPlanilha') return grupo.escolha === 'pular' ? 'Entrou só a primeira' : 'Entraram todas';
+    if (grupo.escolha === 'pular') return um ? 'Ficou de fora' : 'Ficaram de fora';
+    return um ? 'Entrou mesmo assim' : 'Entraram mesmo assim';
+  }
+
+  function listaDoGrupo(grupo) {
+    var itens = grupo.lista.map(function (um) {
+      return '<span>' + escapar(um.nome) + (um.linhas ? ' (' + quaisLinhas(um.linhas) + ')'
+        : (um.detalhe ? ' · ' + escapar(um.detalhe) : '')) + '</span>';
     });
-    return '<div class="imp-ja-no-prisma" role="group" aria-labelledby="titulo-ja-no-prisma">'
-      + '<p class="config-dica" id="titulo-ja-no-prisma"><strong>' + dados.quantos
-      + ' proposta(s) desta planilha já estão no Prisma' + (dados.comARegraDoMes ? ' em outro mês' : '')
-      + '</strong>: ' + mostrados.join(', ')
-      + (dados.quantos > mostrados.length ? ' e mais ' + (dados.quantos - mostrados.length) : '')
-      + '. O que fazer com elas?</p>'
-      + '<div class="imp-escolha">'
-      + '<label><input type="radio" name="ja-no-prisma" value="pular"'
-      + (decisaoJaNoPrisma === 'pular' ? ' checked' : '') + '> Pular as ' + dados.quantos + '</label>'
-      + '<label><input type="radio" name="ja-no-prisma" value="manter"'
-      + (decisaoJaNoPrisma === 'manter' ? ' checked' : '') + '> Manter as ' + dados.quantos
-      + ' (importar mesmo assim)</label></div></div>';
+    if (itens.length < 3) return '<small class="imp-lista">' + itens.join('') + '</small>';
+    return '<details class="imp-lista" data-lista="' + grupo.grupo + '"'
+      + (listasAbertas[grupo.grupo] ? ' open' : '') + '><summary>'
+      + '<span class="imp-previa">' + itens.slice(0, 2).join('') + '</span>'
+      + '<u class="imp-ver">ver ' + (grupo.quantos === grupo.lista.length ? 'as ' + grupo.quantos
+        : 'as primeiras ' + grupo.lista.length) + '</u><u class="imp-fechar">fechar a lista</u></summary>'
+      + '<div class="imp-todas">' + itens.join('') + '</div>'
+      + (grupo.quantos > grupo.lista.length ? '<div>e mais ' + (grupo.quantos - grupo.lista.length) + '</div>' : '')
+      + '</details>';
+  }
+
+  function quaisLinhas(linhas) {
+    if (linhas.length > 6) return 'linhas ' + linhas.slice(0, 5).join(', ') + ' e mais ' + (linhas.length - 5);
+    return 'linhas ' + linhas.slice(0, -1).join(', ') + ' e ' + linhas[linhas.length - 1];
+  }
+
+  function escolherRepetida(botao) {
+    var qual = botao.getAttribute('data-repetida');
+    var escolha = botao.getAttribute('data-escolha');
+    escolhasDasRepetidas[qual] = escolha;
+    var grupos = gruposDeRepetidas();
+    grupos.forEach(function (grupo) { if (grupo.grupo === qual) grupo.escolha = escolha; });
+    Object.assign(laudo, laudo.repetidas.contas[grupos.map(function (grupo) {
+      return grupo.escolha === 'pular' ? 'p' : 'm';
+    }).join('')]);
+    redesenharPedaco('imp-contagem', desenharContagem());
+    redesenharPedaco('imp-amostra', desenharAmostra());
+    ligarRepetidas();
+    redesenharDivisao();
+    atualizarBarra();
+    focarEm('[data-repetida="' + qual + '"][data-escolha="' + escolha + '"]');
   }
 
   function quemEstaFora() {
-    return (opcoes && opcoes.foraDaDivisao) || [];
+    return (laudo && laudo.foraDaDivisao) || (opcoes && opcoes.foraDaDivisao) || [];
   }
 
   function desenharQuemEstaFora() {
@@ -8758,8 +8973,45 @@ var TelaImportacao = (function () {
       + '. Continuam com acesso ao sistema; só não recebem lote.';
   }
 
+  var ORDENS_DA_DIVISAO = [['az', 'A → Z'], ['za', 'Z → A'], ['menos', 'Quem recebeu menos no mês']];
+
+  function analistasNaOrdem() {
+    var gente = ((laudo && laudo.analistas) || opcoes.analistas).slice();
+    if (ordemDaDivisao === 'za') return gente.reverse();
+    return ordemDaDivisao === 'menos'
+      ? gente.sort(function (um, outro) { return (um.noMes || 0) - (outro.noMes || 0); }) : gente;
+  }
+
+  function quemRecebe() {
+    var marcados = analistasNaOrdem().filter(function (pessoa) { return analistasMarcados[pessoa.nome]; });
+    var total = (laudo && laudo.paraDividir) || 0;
+    return marcados.map(function (pessoa, i) {
+      return { nome: pessoa.nome,
+        casos: Math.floor(total / marcados.length) + (i < total % marcados.length ? 1 : 0) };
+    });
+  }
+
+  function fraseDaDivisao(recebem) {
+    var total = (laudo && laudo.paraDividir) || 0;
+    var comDono = laudo ? laudo.vaoEntrar - total : 0;
+    var jaTrazem = comDono ? ' ' + (comDono === 1 ? '1 caso já traz o analista na planilha e fica com ele.'
+      : comDono + ' casos já trazem o analista na planilha e ficam com ele.') : '';
+    if (!recebem.length) return 'Ninguém marcado: fica o analista que vier na planilha.';
+    if (!total) return 'Nenhum caso para dividir.' + jaTrazem;
+    var sobra = total % recebem.length;
+    var levam = recebem.slice(0, sobra).map(function (pessoa) { return escapar(pessoa.nome); });
+    return total + (total === 1 ? ' caso' : ' casos') + ' em rodízio, em partes iguais.'
+      + (sobra ? ' A sobra (' + sobra + (sobra === 1 ? ' caso' : ' casos') + ') fica com quem começa: <strong>'
+        + levam.join(', ') + '</strong>.' : '') + jaTrazem;
+  }
+
+  function redesenharDivisao() {
+    redesenharPedaco('imp-divisao', mioloDaDivisao());
+    ligarDivisao();
+  }
+
   function desenharAnalistas() {
-    if (!opcoes.analistas.length) {
+    if (!analistasNaOrdem().length) {
 
       return quadro('Dividir entre', '', quemEstaFora().length
         ? 'Todo mundo deste canal está fora da divisão hoje ('
@@ -8770,38 +9022,36 @@ var TelaImportacao = (function () {
           + 'Em Configurações › Usuários, escolha o CANAL de cada analista.', true);
     }
 
-    return quadro('Dividir entre', '<div class="imp-pessoas">'
-      + opcoes.analistas.map(function (pessoa) {
+    return quadro('Dividir entre', '<div id="imp-divisao">' + mioloDaDivisao() + '</div>', '', true);
+  }
+
+  function mioloDaDivisao() {
+    var recebem = quemRecebe();
+    var leva = {};
+    recebem.forEach(function (pessoa) { leva[pessoa.nome] = pessoa.casos; });
+    return '<div class="imp-comecar"><span>Começar por</span>'
+      + '<div class="mostrar-grupo" role="group" aria-label="Por quem a divisão começa">'
+      + ORDENS_DA_DIVISAO.map(function (ordem) {
+        return '<button type="button" class="mostrar-quantos" data-ordem="' + ordem[0] + '" aria-pressed="'
+          + (ordemDaDivisao === ordem[0]) + '">' + ordem[1] + '</button>';
+      }).join('') + '</div></div>'
+      + '<div class="imp-pessoas">'
+      + analistasNaOrdem().map(function (pessoa) {
         var marcado = !!analistasMarcados[pessoa.nome];
         return '<label class="imp-pessoa' + (marcado ? ' marcada' : '') + '">'
           + '<input type="checkbox" data-analista="' + escapar(pessoa.nome) + '"'
           + (marcado ? ' checked' : '') + '>'
-          + '<span>' + escapar(pessoa.nome) + '</span></label>';
-      }).join('') + '</div>',
-      'Em rodízio, em partes iguais. Ninguém marcado: fica o analista que vier na planilha.'
-        + desenharQuemEstaFora(), true);
+          + '<span>' + escapar(pessoa.nome) + '</span>'
+          + (marcado ? '<b class="imp-leva" title="Casos deste lote">' + leva[pessoa.nome] + '</b>' : '')
+          + (pessoa.noMes === undefined ? '' : '<small>' + pessoa.noMes + ' no mês</small>') + '</label>';
+      }).join('') + '</div>'
+      + '<small>' + fraseDaDivisao(recebem) + ' "No mês" são os casos importados neste mês que estão com cada um.'
+      + desenharQuemEstaFora() + '</small>';
   }
 
   function emReais(valor) {
     var numero = Number(valor) || 0;
     return 'R$ ' + numero.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  }
-
-  function porQueRepetem(motivos, verbo) {
-    if (!motivos || !motivos.repetida) return '';
-    var oQue = motivos.pelaProposta ? 'proposta(s)' : 'caso(s)';
-    var lista = function (itens, total) {
-      return itens.length ? ': <strong>' + escapar(itens.join(', ')) + '</strong>'
-        + (total > itens.length ? ' e mais ' + (total - itens.length) : '') : '';
-    };
-    return (motivos.jaNoPgo
-      ? '<p class="config-dica aviso-de-carimbo">' + motivos.jaNoPgo + ' ' + oQue + ' ' + verbo
-        + ' porque <strong>já estão no Prisma</strong>' + (motivos.mes ? ' em ' + escapar(motivos.mes) : '')
-        + lista(motivos.listaNoPgo || [], motivos.jaNoPgo) + '.</p>' : '')
-      + (motivos.repetidaNoArquivo
-        ? '<p class="config-dica aviso-de-carimbo">' + motivos.repetidaNoArquivo + ' ' + oQue + ' '
-          + verbo + ' porque <strong>se repetem na própria planilha</strong> (entra só a primeira)'
-          + lista(motivos.listaNoArquivo || [], motivos.repetidaNoArquivo) + '.</p>' : '');
   }
 
   function desenharResultado() {
@@ -8820,18 +9070,13 @@ var TelaImportacao = (function () {
         return '<div class="indicador tom-neutro"><span class="rotulo">' + escapar(premio.rotulo)
           + ' importado</span><strong class="numero">' + emReais(premio.total) + '</strong></div>';
       }).join('')
-      + (resultado.pulados.noPrismaPuladas
-        ? '<div class="indicador tom-atencao"><span class="rotulo">Já estavam no Prisma, puladas'
-          + '</span><strong class="numero">' + resultado.pulados.noPrismaPuladas
-          + '</strong></div>'
-        : '')
       + (resultado.pulados.vazia
         ? '<div class="indicador tom-neutro"><span class="rotulo">Linhas em branco'
           + '</span><strong class="numero">' + resultado.pulados.vazia
           + '</strong></div>'
         : '')
       + '</div>'
-      + porQueRepetem(resultado.pulados, 'ficaram de fora')
+      + desenharRepetidas(resultado.repetidas)
       + '<p class="imp-sub">Lote <strong>' + escapar(resultado.origem) + '</strong>, em '
       + escapar(resultado.canal) + '.'
       + (resultado.primeiroId
@@ -8840,9 +9085,10 @@ var TelaImportacao = (function () {
         : '')
       + '</p>'
       + fraseDoAgendamento(resultado.agendamento)
-      + (resultado.analistas.length
-        ? '<p class="imp-sub">Divididos entre: '
-          + escapar(resultado.analistas.join(', ')) + '.</p>'
+      + ((resultado.divisao || []).length
+        ? '<p class="imp-sub">Divididos entre: ' + resultado.divisao.map(function (pessoa) {
+          return escapar(pessoa.nome) + ' (' + pessoa.casos + ')';
+        }).join(', ') + '.</p>'
         : '')
       + (ehChat()
         ? '<p class="imp-sub">A Produtividade da Mesa já soma estes atendimentos, na aba "Atendidos".</p>'
@@ -8863,7 +9109,8 @@ var TelaImportacao = (function () {
       statusDoLote = null;
       dataDeRecepcao = 'planilha';
       canalDeOrigem = '';
-      decisaoJaNoPrisma = '';
+      escolhasDasRepetidas = {};
+      ordemDaDivisao = 'menos';
       agendarDias = '';
       agendarPara = '';
       desenharSeletor();
@@ -8886,21 +9133,12 @@ var TelaImportacao = (function () {
       desenhar();
     });
 
-    cliques('#conferir-importacao', function () { decisaoJaNoPrisma = ''; conferir(); });
+    cliques('#conferir-importacao', function () { escolhasDasRepetidas = {}; listasAbertas = {}; conferir(); });
 
-    mudancas('[name="ja-no-prisma"]', function (caixa) {
-      decisaoJaNoPrisma = caixa.value;
-      conferir();
-    });
-    cliques('#importar-agora', importar);
-
-    cliques('#recomecar-do-laudo, #recomecar-da-barra, #importar-outro-lote', function () {
-      laudo = null;
-      resultado = null;
-      deParaEscolhido = null;
-      decisaoJaNoPrisma = '';
-      desenhar();
-    });
+    cliques('#recomecar-do-laudo, #importar-outro-lote', recomecar);
+    ligarBarra();
+    ligarRepetidas();
+    ligarDivisao();
 
     mudancas('[data-depara]', escolherColuna);
 
@@ -8921,23 +9159,17 @@ var TelaImportacao = (function () {
       });
     }
 
-    mudancas('[data-analista]', function (caixa) {
-      analistasMarcados[caixa.getAttribute('data-analista')] = caixa.checked;
-
-      caixa.parentNode.className = 'imp-pessoa' + (caixa.checked ? ' marcada' : '');
-      guardarOQueEstaNaTela();
-      atualizarResumoDoLote();
-    });
     var nome = elemento('nome-do-lote');
-    if (nome) nome.addEventListener('input', function () { nomeDoLote = this.value; atualizarResumoDoLote(); });
+    if (nome) nome.addEventListener('input', function () { nomeDoLote = this.value; atualizarBarra(); });
 
     mudancas('#coluna-que-identifica', function (caixa) {
       colunaQueIdentifica = caixa.value;
+      escolhasDasRepetidas = {};
+      atualizarBarra();
     });
     mudancas('#canal-de-origem-do-lote', function (caixa) {
       canalDeOrigem = caixa.value;
-      atualizarResumoDoLote();
-      atualizarBotaoDeImportar();
+      atualizarBarra();
     });
 
     mudancas('#status-do-lote', function () {
@@ -8955,6 +9187,61 @@ var TelaImportacao = (function () {
     });
   }
 
+  function ligarBarra() {
+    cliques('#importar-agora', importar);
+    cliques('#conferir-de-novo', conferir);
+    cliques('#recomecar-da-barra', recomecar);
+  }
+
+  function ligarRepetidas() {
+    cliques('[data-repetida]', escolherRepetida);
+    var listas = document.querySelectorAll('#importacao [data-lista]');
+    for (var i = 0; i < listas.length; i++) {
+      listas[i].addEventListener('toggle', function () {
+        listasAbertas[this.getAttribute('data-lista')] = this.open;
+      });
+    }
+  }
+
+  function ligarDivisao() {
+    cliques('[data-ordem]', function (botao) {
+      ordemDaDivisao = botao.getAttribute('data-ordem');
+      redesenharDivisao();
+      atualizarBarra();
+      focarEm('[data-ordem="' + ordemDaDivisao + '"]');
+    });
+    mudancas('[data-analista]', function (caixa) {
+      var nome = caixa.getAttribute('data-analista');
+      analistasMarcados[nome] = caixa.checked;
+      redesenharDivisao();
+      atualizarBarra();
+      var caixas = document.querySelectorAll('#importacao [data-analista]');
+      for (var i = 0; i < caixas.length; i++) {
+        if (caixas[i].getAttribute('data-analista') === nome) caixas[i].focus();
+      }
+    });
+  }
+
+  function recomecar() {
+    if (resultado) ordemDaDivisao = 'menos';
+    laudo = null;
+    resultado = null;
+    deParaEscolhido = null;
+    escolhasDasRepetidas = {};
+    conferenciaVencida = false;
+    desenhar();
+  }
+
+  function redesenharPedaco(id, html) {
+    var pedaco = elemento(id);
+    if (pedaco) pedaco.innerHTML = html;
+  }
+
+  function focarEm(seletor) {
+    var alvo = document.querySelector('#importacao ' + seletor);
+    if (alvo) alvo.focus();
+  }
+
   function escolherColuna(caixa) {
     if (!deParaEscolhido) {
       deParaEscolhido = laudo.dePara.map(function (par) {
@@ -8967,6 +9254,7 @@ var TelaImportacao = (function () {
     par.lembrado = false;
     var etiqueta = document.querySelector('#importacao [data-etiqueta-da-coluna="' + indice + '"]');
     if (etiqueta) etiqueta.innerHTML = etiquetaDaColuna(par);
+    atualizarBarra();
   }
 
   function desenharSeletor() {
@@ -9029,7 +9317,8 @@ var TelaImportacao = (function () {
   function conferir() {
     guardarOQueEstaNaTela();
 
-    var botao = elemento('conferir-importacao');
+    var botao = elemento('conferir-importacao') || elemento('conferir-de-novo');
+    var comoEstava = botao ? botao.textContent : '';
     if (botao) { botao.disabled = true; botao.textContent = 'Conferindo…'; }
 
     var conferencia = ehChat()
@@ -9041,20 +9330,21 @@ var TelaImportacao = (function () {
         statusDoLote: statusQueVale(),
         agendamento: agendamentoDoLote(),
         dataDeRecepcao: opcoes.dataDeRecepcao ? dataDeRecepcao : '',
-        jaNoPrisma: decisaoJaNoPrisma
+        repetidas: escolhasDasRepetidas
       });
     conferencia
       .entao(function (resposta) {
         laudo = resposta;
         envioDoLote = Servidor.novoEnvio();
         deParaEscolhido = null;
+        conferenciaVencida = false;
         desenhar();
         avisarDaConferencia();
       })
       .senao(function (erro) {
         if (botao) {
           botao.disabled = false;
-          botao.textContent = 'Conferir antes de importar';
+          botao.textContent = comoEstava;
         }
         avisarDoErro('Não deu para conferir', erro);
       });
@@ -9063,7 +9353,6 @@ var TelaImportacao = (function () {
   function avisosDaConferencia() {
     var avisos = [];
     var motivos = laudo.motivosParaPular || {};
-    var deQue = motivos.pelaProposta ? 'proposta(s)' : oQue(false) + '(s)';
 
     if (!laudo.vaoEntrar) {
       avisos.push('<strong>Nenhum ' + oQue(false) + ' vai entrar.</strong> Confira o de-para e '
@@ -9073,18 +9362,11 @@ var TelaImportacao = (function () {
       avisos.push('São <strong>' + laudo.linhasNaFonte + ' linhas</strong>, e o limite é '
         + laudo.limite + '. Divida em levas.');
     }
-    if (motivos.jaNoPgo) {
-      avisos.push('<strong>' + motivos.jaNoPgo + ' ' + deQue + '</strong> vão ficar de fora porque '
-        + 'já estão no Prisma' + (motivos.mes ? ' em ' + escapar(motivos.mes) : '') + '.');
-    }
-    if (laudo.jaNoPrisma && laudo.jaNoPrisma.quantos && !decisaoJaNoPrisma) {
-      avisos.push('<strong>' + laudo.jaNoPrisma.quantos + ' proposta(s)</strong> desta planilha já estão no '
-        + 'Prisma. Escolha, no passo 2, se elas são puladas ou mantidas — o Importar espera a escolha.');
-    }
-    if (motivos.repetidaNoArquivo) {
-      avisos.push('<strong>' + motivos.repetidaNoArquivo + ' ' + deQue + '</strong> vão ficar de fora '
-        + 'porque se repetem na própria planilha (entra só a primeira).');
-    }
+    gruposDeRepetidas().forEach(function (grupo) {
+      avisos.push('<strong>' + quantosRepetem(grupo) + '</strong> ' + semNegrito(oQueRepete(grupo))
+        + (grupo.escolha ? ': ' + oQueVaiAcontecer(grupo) + '. Dá para mudar no passo 2.'
+          : '. Escolha, no passo 2, o que fazer: o Importar espera a escolha.'));
+    });
     if (motivos.vazia) {
       avisos.push('<strong>' + motivos.vazia + ' linha(s) em branco</strong> vão ser puladas.');
     }
@@ -9144,9 +9426,7 @@ var TelaImportacao = (function () {
       return;
     }
 
-    var escolhidos = Object.keys(analistasMarcados).filter(function (nome) {
-      return analistasMarcados[nome];
-    });
+    var escolhidos = quemRecebe().map(function (pessoa) { return pessoa.nome; });
 
     Formulario.avisar({
       tom: 'destaque',
@@ -9158,6 +9438,12 @@ var TelaImportacao = (function () {
       botao: 'Importar ' + laudo.vaoEntrar + ' ' + oQue(false) + '(s)',
       aoConfirmar: function () { gravar(escolhidos); }
     });
+  }
+
+  function escolhasQueValem() {
+    var valem = {};
+    gruposDeRepetidas().forEach(function (grupo) { valem[grupo.grupo] = grupo.escolha; });
+    return valem;
   }
 
   function gravar(escolhidos) {
@@ -9182,7 +9468,8 @@ var TelaImportacao = (function () {
         agendamento: agendamentoDoLote(),
         dataDeRecepcao: opcoes.dataDeRecepcao ? dataDeRecepcao : '',
         canalDeOrigem: opcoes.canalDeOrigem ? canalDeOrigem : '',
-        jaNoPrisma: decisaoJaNoPrisma
+        repetidas: escolhasQueValem(),
+        ordemDaDivisao: ordemDaDivisao
       });
     gravacao
       .entao(function (resposta) {
@@ -9195,6 +9482,8 @@ var TelaImportacao = (function () {
           botao.disabled = false;
           botao.textContent = 'Importar ' + laudo.vaoEntrar + ' ' + oQue(false) + '(s)';
         }
+
+        if (/confira de novo/i.test(erro && erro.message)) { conferenciaVencida = true; atualizarBarra(); }
         avisarDoErro('Não deu para importar', erro);
       });
   }
@@ -10632,6 +10921,8 @@ var TelaConfiguracoes = (function () {
     dados = {};
     atualizarDescricao();
 
+    elemento('config').classList.toggle('so-lista', secaoAtual === 'propostas');
+
     if (secaoAtual === 'campos') return carregarCampos();
     if (secaoAtual === 'usuarios') return carregarUsuarios();
     if (secaoAtual === 'niveis') return carregarNiveis();
@@ -10641,117 +10932,321 @@ var TelaConfiguracoes = (function () {
     if (secaoAtual === 'analises') return carregarAnalises();
     if (secaoAtual === 'sinalizadores') return carregarSinalizadores();
     if (secaoAtual === 'identidade') return desenharIdentidade();
-    if (secaoAtual === 'propostas') return carregarPropostasRepetidas();
+    if (secaoAtual === 'propostas') {
+      marcasDasRepetidas = { mes: {}, qualquer: {} };
+      filtroDasRepetidas = { busca: '', analista: '', status: '' };
+      return carregarPropostasRepetidas();
+    }
     if (secaoAtual === 'estrutura') return carregarEstrutura();
   }
 
   var modoDasRepetidas = 'mes';
+  var marcasDasRepetidas = { mes: {}, qualquer: {} };
+  var filtroDasRepetidas = { busca: '', analista: '', status: '' };
+  var excluindoRepetidas = false;
 
   function carregarPropostasRepetidas() {
+    excluindoRepetidas = false;
     aguarde('Procurando propostas repetidas na RET…');
     Servidor.chamar('propostasRepetidas')
-      .entao(function (resposta) {
-        dados.repetidas = resposta;
-        desenharPropostasRepetidas();
-      })
+      .entao(receberRepetidas)
       .senao(falhou);
   }
 
-  function desenharPropostasRepetidas() {
+  function receberRepetidas(resposta) {
     if (respostaAtrasada('propostas')) return;
+    dados.repetidas = resposta;
+    acertarAsMarcas();
+    desenharPropostasRepetidas();
+  }
+
+  function acertarAsMarcas() {
+    [['mes', dados.repetidas.mesmoMes], ['qualquer', dados.repetidas.qualquerMes]].forEach(function (par) {
+      var antes = marcasDasRepetidas[par[0]];
+      var marcas = {};
+      par[1].forEach(function (grupo) {
+        var marcados = grupo.casos.filter(function (caso) {
+          var visto = antes[caso.id];
+          return visto && visto.status === caso.status && visto.trabalho === caso.trabalho;
+        });
+        if (marcados.length === grupo.casos.length) marcados.shift();
+        marcados.forEach(function (caso) { marcas[caso.id] = caso; });
+      });
+      marcasDasRepetidas[par[0]] = marcas;
+    });
+  }
+
+  function gruposDasRepetidas() {
+    return modoDasRepetidas === 'mes' ? dados.repetidas.mesmoMes : dados.repetidas.qualquerMes;
+  }
+
+  function repetidaNoFiltro(caso) {
+    return (!filtroDasRepetidas.analista || caso.analista === filtroDasRepetidas.analista)
+      && (!filtroDasRepetidas.status || caso.status === filtroDasRepetidas.status);
+  }
+
+  function repetidasAVista() {
+    var procurado = filtroDasRepetidas.busca.trim();
+    return gruposDasRepetidas().filter(function (grupo) {
+      return grupo.casos.some(repetidaNoFiltro)
+        && [grupo.proposta, grupo.proposta.replace(/-/g, '')]
+          .concat(grupo.casos.map(function (caso) { return caso.id; }))
+          .some(function (numero) { return numero.indexOf(procurado) >= 0; });
+    });
+  }
+
+  function copiasAVista(soAsParadas) {
+    var copias = [];
+    repetidasAVista().forEach(function (grupo) {
+      grupo.casos.slice(1).forEach(function (caso) {
+        if (repetidaNoFiltro(caso) && !(soAsParadas && caso.trabalho)) copias.push(caso);
+      });
+    });
+    return copias;
+  }
+
+  function repetidasMarcadas(grupos) {
+    var marcas = marcasDasRepetidas[modoDasRepetidas];
+    var marcados = [];
+    (grupos || gruposDasRepetidas()).forEach(function (grupo) {
+      grupo.casos.forEach(function (caso) { if (marcas[caso.id]) marcados.push(caso); });
+    });
+    return marcados;
+  }
+
+  function marcarAsCopias(soAsParadas) {
+    var marcas = marcasDasRepetidas[modoDasRepetidas];
+    repetidasAVista().forEach(function (grupo) { delete marcas[grupo.casos[0].id]; });
+    copiasAVista(false).forEach(function (caso) { delete marcas[caso.id]; });
+    copiasAVista(soAsParadas).forEach(function (caso) { marcas[caso.id] = caso; });
+    atualizarRepetidas();
+  }
+
+  function marcarUmaRepetida(id, sai) {
+    var marcas = marcasDasRepetidas[modoDasRepetidas];
+    var grupo = gruposDasRepetidas().filter(function (um) {
+      return um.casos.some(function (caso) { return caso.id === id; });
+    })[0];
+    var sobraOutro = grupo.casos.some(function (caso) { return caso.id !== id && !marcas[caso.id]; });
+    if (!sai) delete marcas[id];
+    else if (sobraOutro) marcas[id] = acharNaLista(grupo.casos, id);
+    else avisar('A proposta ' + grupo.proposta + ' precisa ficar com um caso. Para excluir este, desmarque '
+      + 'antes outro caso dela.', 'atencao');
+    atualizarRepetidas();
+  }
+
+  function desenharPropostasRepetidas() {
     var resposta = dados.repetidas;
     if (!resposta.canal) {
       elemento('config-lista').innerHTML = '<p class="config-aviso forte">Nenhum canal com proposta '
         + 'e competência foi encontrado — o analisador olha a RET. Confira, em Canais de trabalho, '
         + 'se a RET está visível e tem a coluna da proposta.</p>';
-      elemento('config-painel').innerHTML = '';
       return;
     }
     var doMes = modoDasRepetidas === 'mes';
-    var grupos = doMes ? resposta.mesmoMes : resposta.qualquerMes;
+    var grupos = gruposDasRepetidas();
     var total = doMes ? resposta.totalMesmoMes : resposta.totalQualquerMes;
+    var onde = doMes ? 'no mesmo mês' : 'em qualquer mês';
 
-    var botaoDoModo = function (modo, rotulo, quantos) {
-      return '<button type="button" class="mostrar-quantos" data-modo-repetidas="' + modo + '"'
-        + ' aria-pressed="' + (modoDasRepetidas === modo ? 'true' : 'false') + '">'
-        + escapar(rotulo) + ' · ' + quantos + '</button>';
-    };
-
-    var desenhados = grupos.map(function (grupo) {
-      var linhas = grupo.casos.map(function (caso) {
-        return '<tr' + (caso.maisRecente ? ' class="mais-recente"' : '') + '>'
-          + '<th scope="row">' + escapar(caso.id)
-          + (caso.maisRecente ? '<span class="repetida-recente">a mais recente</span>' : '') + '</th>'
-          + '<td>' + escapar(caso.recebido) + '</td>'
-          + '<td>' + escapar(caso.status) + '</td>'
-          + '<td>' + escapar(caso.analista) + '</td></tr>';
-      }).join('');
-      return '<section class="repetida-grupo" aria-label="Proposta ' + escapar(grupo.proposta) + '">'
-        + '<h4>Proposta ' + escapar(grupo.proposta)
-        + '<small>' + grupo.casos.length + ' casos' + (grupo.mes ? ' · ' + escapar(grupo.mes) : '')
-        + '</small></h4>'
-        + '<div class="rolagem-tabela"><table class="tabela-repetida">'
-        + '<thead><tr><th scope="col">Caso</th><th scope="col">Recebido em</th>'
-        + '<th scope="col">Status</th><th scope="col">Analista</th></tr></thead>'
-        + '<tbody>' + linhas + '</tbody></table></div>'
-        + '<div class="config-acoes"><button type="button" class="botao perigo pequeno"'
-        + ' data-excluir-repetida="' + escapar(grupo.maisRecente) + '">'
-        + 'Excluir a mais recente (caso ' + escapar(grupo.maisRecente) + ')</button></div>'
-        + '</section>';
-    }).join('');
-
-    elemento('config-lista').innerHTML = '<div class="config-cabeca">'
-      + '<span class="config-titulo">' + total + ' proposta(s) repetida(s) '
-      + (doMes ? 'no mesmo mês' : 'em qualquer mês') + ' · ' + escapar(resposta.canal.nome) + '</span></div>'
-      + '<div class="mostrar-grupo repetidas-modo" role="group" aria-label="Qual regra olhar">'
-      + '<span>Repetida</span>'
-      + botaoDoModo('mes', 'No mesmo mês', resposta.totalMesmoMes)
-      + botaoDoModo('qualquer', 'Em qualquer mês', resposta.totalQualquerMes)
+    elemento('config-lista').innerHTML = '<div class="config-cabeca"><span class="config-titulo">'
+      + (total === 1 ? '1 proposta repetida ' : (total || 'Nenhuma') + (total ? ' propostas repetidas '
+        : ' proposta repetida ')) + onde + ' · ' + escapar(resposta.canal.nome) + '</span></div>'
+      + '<div class="mostrar-grupo rep-modo" role="group" aria-label="Qual regra olhar"><span>Repetida</span>'
+      + botaoDoModoDasRepetidas('mes', 'No mesmo mês', resposta.totalMesmoMes,
+        'A mesma proposta recebida mais de uma vez no mesmo mês')
+      + botaoDoModoDasRepetidas('qualquer', 'Em qualquer mês', resposta.totalQualquerMes,
+        'A mesma proposta mais de uma vez no Prisma, em qualquer mês')
       + '</div>'
-      + (total > grupos.length
-        ? '<p class="config-explica">Mostrando as ' + grupos.length + ' mais recentes de ' + total
-          + '. Excluir uma traz a próxima.</p>'
-        : '')
-      + (desenhados || '<p class="config-vazio">Nenhuma proposta repetida '
-        + (doMes ? 'no mesmo mês' : 'em qualquer mês') + '. Tudo certo por aqui.</p>');
-
-    elemento('config-painel').innerHTML = '<div class="config-form">'
-      + tituloDoPainel('Como funciona', 'As duas regras da proposta repetida')
-      + '<p class="config-explica"><strong>No mesmo mês</strong>: a mesma proposta recebida duas vezes '
-      + 'no mesmo mês. É a regra que a Importação já usa para pular — aqui aparecem as que entraram '
-      + 'antes dela, ou pelo cadastro manual.</p>'
-      + '<p class="config-explica"><strong>Em qualquer mês</strong>: a proposta que já está no Prisma, '
-      + 'em qualquer mês e em qualquer status. Na Importação, você decide se elas são puladas ou '
-      + 'mantidas — o Importar espera a escolha.</p>'
-      + '<p class="config-explica"><strong>A mais recente</strong> é a de recepção mais nova; no empate, '
-      + 'a que entrou por último na planilha. Só ela pode ser excluída daqui, uma de cada vez.</p>'
-      + '<p class="config-explica">Excluir é de vez, como o Excluir da fila: o que havia no caso fica '
-      + 'na auditoria, com quem excluiu e quando. Casos já excluídos não contam.</p>'
-      + '</div>';
+      + (grupos.length ? mioloDasRepetidas(grupos, total)
+        : '<p class="config-vazio">Tudo certo por aqui.</p>');
 
     ligarCliques('[data-modo-repetidas]', function (botao) {
       modoDasRepetidas = botao.getAttribute('data-modo-repetidas');
       desenharPropostasRepetidas();
+      document.querySelector('[data-modo-repetidas="' + modoDasRepetidas + '"]').focus();
     });
-    ligarCliques('[data-excluir-repetida]', function (botao) {
-      var id = botao.getAttribute('data-excluir-repetida');
-      var regra = modoDasRepetidas;
-      Formulario.confirmarExclusao(id, function () {
-        botao.disabled = true;
-        Servidor.chamar('excluirPropostaRepetida', id, regra)
+    if (grupos.length) ligarRepetidas();
+  }
+
+  function botaoDoModoDasRepetidas(modo, rotulo, quantas, dica) {
+    return '<button type="button" class="mostrar-quantos" data-modo-repetidas="' + modo + '" title="' + dica + '"'
+      + ' aria-pressed="' + (modoDasRepetidas === modo) + '">' + rotulo + ' · ' + quantas + '</button>';
+  }
+
+  function mioloDasRepetidas(grupos, total) {
+    return (total > grupos.length
+      ? '<p class="config-explica">Aqui estão as ' + grupos.length + ' mais novas de ' + total + '. A busca, os '
+        + 'filtros e os atalhos olham só estas; ao excluir, as próximas aparecem.</p>' : '')
+      + '<div class="rep-filtros">'
+      + '<input type="search" class="filtro" id="rep-busca" placeholder="Procurar proposta ou caso"'
+      + ' aria-label="Procurar proposta ou caso" value="' + escapar(filtroDasRepetidas.busca) + '">'
+      + filtroDeRepetidas('analista', 'Todos os analistas', 'Sem analista', grupos)
+      + filtroDeRepetidas('status', 'Todos os status', 'Sem status', grupos)
+      + '</div>'
+      + '<div class="rep-atalhos"><strong>Marcar as cópias</strong>'
+      + '<button type="button" class="botao pequeno" id="rep-paradas" title="Status inicial, sem tentativa de'
+      + ' contato nem data de contato registrada">Que ninguém trabalhou · <span></span></button>'
+      + '<button type="button" class="botao vazado pequeno" id="rep-todas">Todas · <span></span></button>'
+      + '<button type="button" class="botao vazado pequeno" data-limpar-repetidas>Limpar</button>'
+      + '<span class="rep-nota">A mais antiga de cada proposta fica.</span></div>'
+      + '<div class="rolagem-tabela"><table class="rep-tabela" id="rep-tabela"><thead><tr>'
+      + '<th scope="col">Proposta</th><th scope="col"><span class="so-leitor">Excluir</span></th>'
+      + '<th scope="col">Caso</th><th scope="col">Recebido em</th><th scope="col">Status</th>'
+      + '<th scope="col">Analista</th><th scope="col"><span class="so-leitor">Fica ou sai</span></th></tr></thead>'
+      + grupos.map(function (grupo) {
+        return '<tbody>' + grupo.casos.map(function (caso, i) {
+          return linhaDaRepetida(grupo, caso, i);
+        }).join('') + '</tbody>';
+      }).join('') + '</table></div>'
+      + '<p class="config-vazio" id="rep-vazio" role="status">Nenhuma proposta repetida com esse filtro.</p>'
+      + '<div class="imp-barra rep-barra" id="rep-barra" role="status"><div class="imp-barra-texto">'
+      + '<strong id="rep-quantos"></strong><small id="rep-aviso"></small></div><div class="imp-barra-botoes">'
+      + '<button type="button" class="botao vazado" data-limpar-repetidas>Limpar</button>'
+      + '<button type="button" class="botao perigo" id="rep-excluir"></button></div></div>';
+  }
+
+  function filtroDeRepetidas(campo, todos, semNome, grupos) {
+    var valores = [];
+    grupos.forEach(function (grupo) {
+      grupo.casos.forEach(function (caso) { if (valores.indexOf(caso[campo]) < 0) valores.push(caso[campo]); });
+    });
+    if (valores.indexOf(filtroDasRepetidas[campo]) < 0) filtroDasRepetidas[campo] = '';
+    return '<select class="filtro" id="rep-' + campo + '" aria-label="' + todos + '"><option value="">' + todos
+      + '</option>' + valores.sort(function (um, outro) { return um.localeCompare(outro, 'pt-BR'); })
+        .map(function (valor) {
+          return '<option value="' + escapar(valor) + '"'
+            + (valor === filtroDasRepetidas[campo] ? ' selected' : '') + '>'
+            + escapar(valor === '—' ? semNome : valor) + '</option>';
+        }).join('') + '</select>';
+  }
+
+  function linhaDaRepetida(grupo, caso, i) {
+
+    var comAviso = caso.trabalho && (i > 0 || caso.trabalho === 'registro');
+    return '<tr data-caso="' + escapar(caso.id) + '">'
+      + (i ? '' : '<th scope="rowgroup" class="rep-proposta" rowspan="' + grupo.casos.length + '">'
+        + escapar(grupo.proposta) + '<small>' + grupo.casos.length + ' casos'
+        + (grupo.mes ? ' · ' + escapar(grupo.mes) : '') + '</small></th>')
+      + '<td class="rep-marca"><input type="checkbox" aria-label="Excluir o caso ' + escapar(caso.id)
+      + ' da proposta ' + escapar(grupo.proposta) + '"></td>'
+      + '<td class="rep-dado rep-caso">' + escapar(caso.id) + '</td>'
+      + '<td class="rep-dado rep-data">' + escapar(caso.recebido) + '</td>'
+      + '<td class="rep-status">' + escapar(caso.status) + (comAviso
+        ? ' <span class="rep-chip trabalhado" title="' + (caso.trabalho === 'status'
+          ? 'O status já saiu do inicial' : 'O status é o inicial, mas há contato registrado')
+          + '">já trabalhado</span>' : '') + '</td>'
+      + '<td class="rep-analista">' + escapar(caso.analista) + '</td>'
+      + '<td class="rep-destino"><span class="rep-chip"></span></td></tr>';
+  }
+
+  function atualizarRepetidas() {
+    var marcas = marcasDasRepetidas[modoDasRepetidas];
+    var grupos = gruposDasRepetidas();
+    var aVista = repetidasAVista();
+    var tabela = elemento('rep-tabela');
+    var blocos = tabela.tBodies;
+    for (var b = 0; b < blocos.length; b++) blocos[b].hidden = aVista.indexOf(grupos[b]) < 0;
+    var linhas = tabela.querySelectorAll('[data-caso]');
+    for (var i = 0; i < linhas.length; i++) {
+      var sai = !!marcas[linhas[i].getAttribute('data-caso')];
+      linhas[i].className = sai ? 'sai' : '';
+      linhas[i].querySelector('input').checked = sai;
+      var destino = linhas[i].querySelector('.rep-destino .rep-chip');
+      destino.className = 'rep-chip ' + (sai ? 'sai' : 'fica');
+      destino.textContent = sai ? 'sai' : 'fica';
+    }
+    tabela.parentNode.hidden = !aVista.length;
+    elemento('rep-vazio').hidden = aVista.length > 0;
+    [['rep-paradas', true], ['rep-todas', false]].forEach(function (par) {
+      var quantas = copiasAVista(par[1]).length;
+      elemento(par[0]).disabled = !quantas;
+      elemento(par[0]).querySelector('span').textContent = quantas;
+    });
+
+    var quantos = repetidasMarcadas().length;
+    var escondidos = quantos - repetidasMarcadas(aVista).length;
+    elemento('rep-barra').hidden = !quantos;
+    elemento('rep-quantos').textContent = quantos
+      + (quantos === 1 ? ' caso marcado para excluir' : ' casos marcados para excluir');
+    elemento('rep-aviso').textContent = 'Fica pelo menos um caso em cada proposta.'
+      + (escondidos ? ' O filtro esconde ' + escondidos + ' dos marcados.' : '');
+    elemento('rep-excluir').disabled = excluindoRepetidas;
+    elemento('rep-excluir').textContent = excluindoRepetidas ? 'Excluindo…'
+      : (quantos === 1 ? 'Excluir o marcado' : 'Excluir os ' + quantos + ' marcados');
+  }
+
+  function ligarRepetidas() {
+    elemento('rep-busca').addEventListener('input', function () {
+      filtroDasRepetidas.busca = this.value;
+      atualizarRepetidas();
+    });
+    ['analista', 'status'].forEach(function (campo) {
+      elemento('rep-' + campo).addEventListener('change', function () {
+        filtroDasRepetidas[campo] = this.value;
+        atualizarRepetidas();
+      });
+    });
+    elemento('rep-tabela').addEventListener('change', function (evento) {
+      var linha = evento.target.closest('[data-caso]');
+      if (linha) marcarUmaRepetida(linha.getAttribute('data-caso'), evento.target.checked);
+    });
+    ligarCliques('#rep-paradas', function () { marcarAsCopias(true); });
+    ligarCliques('#rep-todas', function () { marcarAsCopias(false); });
+    ligarCliques('[data-limpar-repetidas]', function () {
+      marcasDasRepetidas[modoDasRepetidas] = {};
+      atualizarRepetidas();
+    });
+    ligarCliques('#rep-excluir', confirmarAExclusaoDasRepetidas);
+    atualizarRepetidas();
+  }
+
+  function confirmarAExclusaoDasRepetidas() {
+    var casos = repetidasMarcadas();
+    var regra = modoDasRepetidas;
+    var um = casos.length === 1;
+    Formulario.confirmarAtencao('Atenção: excluir ' + (um ? 'o caso ' + escapar(casos[0].id) : casos.length + ' casos'),
+      oQueSaiComAsRepetidas(casos), um ? 'Excluir o caso' : 'Excluir os ' + casos.length + ' casos', function () {
+        excluindoRepetidas = true;
+        atualizarRepetidas();
+        Servidor.chamarSemPressa('excluirPropostasRepetidas', casos.map(function (caso) {
+          return { id: caso.id, status: caso.status, trabalho: caso.trabalho };
+        }), regra)
           .entao(function (nova) {
-            dados.repetidas = nova;
-            desenharPropostasRepetidas();
-            avisarSalvo('Caso ' + id + ' excluído. A auditoria guardou o que ele tinha.');
+            excluindoRepetidas = false;
+            receberRepetidas(nova);
+            avisarSalvo(nova.excluidos + (nova.excluidos === 1 ? ' caso excluído' : ' casos excluídos')
+              + '. A auditoria guardou o que havia em cada um.');
           })
           .senao(function (erro) {
-            botao.disabled = false;
-            mostrarErroNoPainel(erro);
+            avisar(erro.message || String(erro), 'ruim');
 
             if (!respostaAtrasada('propostas')) carregarPropostasRepetidas();
           });
       });
-    });
+  }
+
+  function oQueSaiComAsRepetidas(casos) {
+    var um = casos.length === 1;
+    var porStatus = {};
+    casos.forEach(function (caso) { porStatus[caso.status] = (porStatus[caso.status] || 0) + 1; });
+    var status = Object.keys(porStatus).sort(function (a, b) { return porStatus[b] - porStatus[a]; })
+      .map(function (nome) {
+        return '<strong>' + porStatus[nome] + ' ' + escapar(nome === '—' ? 'sem status' : nome) + '</strong>';
+      }).join(', ');
+    var contar = function (qual) { return casos.filter(qual).length; };
+    var retidos = contar(function (caso) { return caso.status.trim().toLowerCase() === 'retido'; });
+    var trabalhados = contar(function (caso) { return caso.trabalho; });
+    return '<p><strong>' + (um ? 'Ele será apagado definitivamente da planilha.'
+        : 'Eles serão apagados definitivamente da planilha.')
+      + '</strong> Não dá para desfazer, nem por um administrador.</p>'
+      + '<p>Status ' + (um ? 'do marcado: ' : 'dos marcados: ') + status + '.'
+      + (retidos ? '' : (um ? ' Não é um Retido.' : ' Nenhum Retido entre eles.'))
+      + (trabalhados ? ' <strong>' + (um ? 'Já foi trabalhado.' : trabalhados + ' já '
+        + (trabalhados === 1 ? 'foi trabalhado.' : 'foram trabalhados.')) + '</strong>' : '') + '</p>'
+      + (retidos ? '<p class="config-aviso forte">' + (retidos === 1 ? 'Um Retido sai' : retidos + ' Retidos saem')
+        + ' daqui, e o valor retido ' + (retidos === 1 ? 'dele' : 'deles')
+        + ' deixa de contar na Produtividade e nos gráficos.</p>' : '')
+      + '<p>O que havia em cada caso fica na auditoria: quem excluiu, quando, e o que estava gravado.</p>';
   }
 
   function carregarCampos() {
@@ -10801,10 +11296,10 @@ var TelaConfiguracoes = (function () {
       contagem.textContent = termo ? achados + ' de ' + itens.length + ' campos · ' : '';
     }
 
-    var grupos = lista.querySelectorAll('.config-grupo');
+    var grupos = lista.querySelectorAll('.config-divisao');
     for (var g = 0; g < grupos.length; g++) {
       var vistos = 0;
-      for (var irmao = grupos[g].nextElementSibling; irmao && !irmao.classList.contains('config-grupo');
+      for (var irmao = grupos[g].nextElementSibling; irmao && !irmao.classList.contains('config-divisao');
         irmao = irmao.nextElementSibling) {
         if (irmao.classList.contains('config-item') && !irmao.hidden) vistos++;
       }
@@ -10830,7 +11325,7 @@ var TelaConfiguracoes = (function () {
 
       var anterior = dados.campos[posicao - 1];
       var titulo = !anterior || texto(anterior.secao) !== texto(campo.secao)
-        ? '<li class="config-grupo" data-grupo="' + escapar(campo.secao) + '">'
+        ? '<li class="config-divisao" data-grupo="' + escapar(campo.secao) + '">'
           + '<span class="nome-do-grupo">' + escapar(campo.secao || 'Sem seção') + '</span>'
           + '<span class="quantos-no-grupo"></span></li>'
         : '';
@@ -10843,7 +11338,7 @@ var TelaConfiguracoes = (function () {
         + '<span class="nome">' + escapar(campo.rotulo)
         + (campo.obrigatorio ? ' <span class="etiqueta-obrigatorio">obrigatório</span>' : '') + '</span>'
         + '<span class="detalhe">'
-        + escapar(campo.tipo)
+        + escapar(nomeDoCodigo(campo.tipo))
         + (campo.ativo ? '' : ' · desligado no formulário')
         + (campo.colunaExiste ? ''
           : ' · <strong class="alerta">coluna ausente na planilha</strong>')
@@ -10979,11 +11474,11 @@ var TelaConfiguracoes = (function () {
       + campoSomenteLeitura('Cabeçalho na planilha', campo.cabecalhoNaPlanilha || campo.cabecalho,
         'É o nome da coluna na linha 1 da planilha. Não muda por aqui.'
         + (campo.cabecalhoNaPlanilha && campo.cabecalhoNaPlanilha !== campo.cabecalho
-          ? ' Dentro do Prisma, ela é "' + campo.cabecalho + '" (Etapa 103).' : ''))
+          ? ' Dentro do Prisma, ela é "' + campo.cabecalho + '".' : ''))
       + campoDeTexto('descricao', 'Dica embaixo do campo', campo.descricao, '')
       + campoDeTexto('secao', 'Seção do formulário', campo.secao,
         'Campos com a mesma seção aparecem juntos.')
-      + caixaDeOpcoes('tipo', 'Tipo', opcoes.tipos, campo.tipo, '')
+      + caixaDeOpcoes('tipo', 'Tipo', opcoes.tipos, campo.tipo, '', nomeDoCodigo)
       + campoDeTexto('mascara', 'Máscara', campo.mascara,
         'Ex.: 000.000.000-00. A planilha recebe só os dígitos. Duas máscaras '
         + 'separadas por | aceitam as duas formas — '
@@ -11188,7 +11683,7 @@ var TelaConfiguracoes = (function () {
             avisarSalvo('Campo "' + saiu.rotulo + '" excluído.'
               + (saiu.colunaApagada
                 ? ' A coluna "' + saiu.cabecalho + '" saiu da planilha, com '
-                  + saiu.linhasComValor + ' valor(es).'
+                  + contado(saiu.linhasComValor, 'valor', 'valores') + '.'
                 : ' A coluna "' + saiu.cabecalho + '" continua na planilha.'));
             carregarCampos();
           })
@@ -11238,7 +11733,7 @@ var TelaConfiguracoes = (function () {
         'Serve de rótulo na tela e de cabeçalho na planilha.')
       + campoDeTexto('secao', 'Seção do formulário', 'Geral', '')
       + campoDeTexto('descricao', 'Dica embaixo do campo', '', '')
-      + caixaDeOpcoes('tipo', 'Tipo', dados.opcoes.tipos, 'texto', '')
+      + caixaDeOpcoes('tipo', 'Tipo', dados.opcoes.tipos, 'texto', '', nomeDoCodigo)
       + campoDeTexto('mascara', 'Máscara', '', '')
       + caixaDeSimNao('obrigatorio', 'Obrigatório', false)
       + '<div class="config-acoes">'
@@ -11309,7 +11804,7 @@ var TelaConfiguracoes = (function () {
     }).join('');
 
     elemento('config-lista').innerHTML = '<div class="config-cabeca">'
-      + '<span class="config-titulo">' + dados.usuarios.length + ' pessoas</span>'
+      + '<span class="config-titulo">' + contado(dados.usuarios.length, 'pessoa', 'pessoas') + '</span>'
       + '<button type="button" class="botao pequeno" id="novo-usuario">'
       + 'Cadastrar pessoa</button></div>'
       + '<p class="config-explica">Cadastrar alguém aqui é, literalmente, dar '
@@ -11331,21 +11826,30 @@ var TelaConfiguracoes = (function () {
     } else painelVazio('Escolha uma pessoa, ou cadastre uma nova.');
   }
 
-  function caixaDeCanalDaPessoa(escolhida) {
-    var canais = pacoteDoSistema.canais || [];
-    return '<label class="config-campo"><span>Canal</span>'
-      + '<select id="cfg-canal-da-pessoa">'
-      + '<option value=""' + (escolhida ? '' : ' selected') + '>'
-      + '— todos os canais —</option>'
+  function caixaDosCanaisDaPessoa(canalId) {
+    var dela = idsDosCanais(canalId);
+    var canais = (pacoteDoSistema.canais || []).slice();
+
+    dela.forEach(function (id) {
+      if (!acharNaLista(canais, id)) canais.push({ id: id, nome: 'Outro canal (desligado, ou fora do seu acesso)' });
+    });
+    return '<fieldset class="config-grupo" id="cfg-canais-da-pessoa"><legend>Canais em que trabalha</legend>'
       + canais.map(function (canal) {
-        return '<option value="' + escapar(canal.id) + '"'
-          + (texto(canal.id) === texto(escolhida) ? ' selected' : '') + '>'
-          + escapar(canal.nome) + '</option>';
-      }).join('') + '</select>'
-      + '<em>O canal é também a EQUIPE da pessoa: quem está no mesmo canal '
-      + 'é a equipe dela na Produtividade RECC. Quem administra fica em "todos os '
-      + 'canais" — pode cadastrar em qualquer uma e delegar, e não entra em '
-      + 'equipe nenhuma.</em></label>';
+        return caixaDeMarcar('canal-da-pessoa-' + canal.id, canal.nome, dela.indexOf(texto(canal.id)) >= 0, '');
+      }).join('')
+      + '<p class="config-dica">Em cada canal marcado, a pessoa <strong>recebe lote</strong> na Importação e '
+      + 'faz parte da <strong>equipe</strong>. Nenhum marcado = todos os canais (quem administra).</p></fieldset>';
+  }
+
+  function idsDosCanais(canalId) {
+    return texto(canalId).split(';').filter(function (id) { return id !== ''; });
+  }
+
+  function canaisMarcadosDaPessoa() {
+    var caixas = document.querySelectorAll('#cfg-canais-da-pessoa input:checked');
+    return Array.prototype.map.call(caixas, function (caixa) {
+      return caixa.id.replace('cfg-canal-da-pessoa-', '');
+    }).join(';');
   }
 
   function caixaDeDisponibilidade(escolhida) {
@@ -11380,13 +11884,13 @@ var TelaConfiguracoes = (function () {
       + campoDeTexto('nome', 'Nome', pessoa.nome, '')
       + campoDeTexto('email', 'E-mail Google', pessoa.email,
         'É por ele que a pessoa entra. Tem de ser a conta que ela usa.')
-      + caixaDeCanalDaPessoa(pessoa.canalId)
+      + caixaDosCanaisDaPessoa(pessoa.canalId)
       + caixaDeItens('cargo', 'Cargo', dados.cargos, pessoa.cargoId,
         'O cargo é só descrição — quem decide o acesso é o nível abaixo.')
       + caixaDeItens('nivel', 'Nível de acesso', dados.niveis, pessoa.nivelAcessoId,
-        'Define telas, campos, ações e alcance. Quem forma a EQUIPE é o CANAL, '
-        + 'logo acima — dois níveis diferentes no mesmo canal são a mesma '
-        + 'equipe.')
+        'Define telas, campos, ações e alcance — e quais canais a pessoa ENXERGA. '
+        + 'Quem forma a EQUIPE são os canais em que ela TRABALHA, acima: dois níveis '
+        + 'diferentes no mesmo canal são a mesma equipe.')
       + caixaDeSimNao('ativo', 'Pode entrar', pessoa.ativo !== false)
       + caixaDeDisponibilidade(pessoa.disponibilidade)
       + '<div class="config-acoes">'
@@ -11401,7 +11905,7 @@ var TelaConfiguracoes = (function () {
         id: pessoa.id,
         nome: valorDe('nome'),
         email: valorDe('email'),
-        canalId: valorDe('canal-da-pessoa'),
+        canalId: canaisMarcadosDaPessoa(),
         cargoId: valorDe('cargo'),
         nivelAcessoId: valorDe('nivel'),
         ativo: marcado('ativo'),
@@ -11444,22 +11948,22 @@ var TelaConfiguracoes = (function () {
         ? ' atual' : '') + (nivel.ativo ? '' : ' desligado') + '">'
         + '<button type="button" class="abrir" data-nivel="' + escapar(nivel.id) + '">'
         + '<span class="nome">' + escapar(nivel.nome) + '</span>'
-        + '<span class="detalhe">' + nivel.telas.length + ' telas · '
-        + nivel.acoes.length + ' ações · alcance ' + escapar(nivel.escopo)
-        + ' · produtividade ' + escapar(nivel.escopoNaProdutividade || 'EQUIPE')
-        + ' · ' + nivel.pessoas + ' pessoa(s)'
+        + '<span class="detalhe">' + contado(nivel.telas.length, 'tela', 'telas') + ' · '
+        + contado(nivel.acoes.length, 'ação', 'ações') + ' · alcance: ' + escapar(nomeDoCodigo(nivel.escopo))
+        + ' · produtividade: ' + escapar(nomeDoCodigo(nivel.escopoNaProdutividade || 'EQUIPE'))
+        + ' · ' + contado(nivel.pessoas, 'pessoa', 'pessoas')
         + (nivel.defeito
           ? ' · <strong class="alerta">' + escapar(nivel.defeito) + '</strong>' : '')
         + '</span></button></li>';
     }).join('');
 
     elemento('config-lista').innerHTML = '<div class="config-cabeca">'
-      + '<span class="config-titulo">' + dados.niveis.length + ' níveis</span>'
+      + '<span class="config-titulo">' + contado(dados.niveis.length, 'nível', 'níveis') + '</span>'
       + '<button type="button" class="botao pequeno" id="novo-nivel">'
       + 'Criar nível</button></div>'
       + '<p class="config-explica">O cargo não decide nada. É o nível de acesso '
       + 'que diz quais telas abrem, o que a pessoa pode fazer e até onde ela '
-      + 'enxerga os dados. Quem forma a EQUIPE é o canal da pessoa, em '
+      + 'enxerga os dados. Quem forma a EQUIPE são os canais em que a pessoa trabalha, em '
       + 'Usuários.</p>'
       + '<ul class="config-itens">' + linhas + '</ul>';
 
@@ -11493,7 +11997,7 @@ var TelaConfiguracoes = (function () {
     }).join('');
 
     var acoes = opcoes.acoes.map(function (acao) {
-      return caixaDeMarcar('acao-' + acao.chave, acao.chave,
+      return caixaDeMarcar('acao-' + acao.chave, nomeDoCodigo(acao.chave),
         nivel.acoes.indexOf(acao.chave) >= 0, acao.descricao);
     }).join('');
 
@@ -11513,7 +12017,7 @@ var TelaConfiguracoes = (function () {
           + '<input type="radio" name="escopoProdutividade"'
           + ' value="' + escapar(uma.chave) + '"'
           + (atual === uma.chave ? ' checked' : '') + '>'
-          + '<span><strong>' + escapar(uma.chave) + '</strong>'
+          + '<span><strong>' + escapar(nomeDoCodigo(uma.chave)) + '</strong>'
           + '<em>' + escapar(uma.descricao) + '</em></span></label>';
       }).join('');
 
@@ -11532,14 +12036,14 @@ var TelaConfiguracoes = (function () {
       return '<label class="config-radio">'
         + '<input type="radio" name="escopo" value="' + escapar(escopo.chave) + '"'
         + (nivel.escopo === escopo.chave ? ' checked' : '') + '>'
-        + '<span><strong>' + escapar(escopo.chave) + '</strong>'
+        + '<span><strong>' + escapar(nomeDoCodigo(escopo.chave)) + '</strong>'
         + '<em>' + escapar(escopo.descricao) + '</em></span></label>';
     }).join('');
 
     elemento('config-painel').innerHTML = '<form class="config-form" id="form-nivel">'
       + tituloDoPainel(ehNovo ? 'Nível novo' : nivel.nome,
         ehNovo ? 'Nasce fechado: marque o que ele abre'
-          : nivel.pessoas + ' pessoa(s) neste nível')
+          : contado(nivel.pessoas, 'pessoa', 'pessoas') + ' neste nível')
       + campoDeTexto('nome', 'Nome do nível', nivel.nome, '')
       + caixaDeSimNao('ativo', 'Nível em uso', nivel.ativo)
       + '<fieldset class="config-grupo"><legend>Telas que abrem</legend>'
@@ -11779,8 +12283,8 @@ var TelaConfiguracoes = (function () {
 
   function excluirALista(lista) {
     Formulario.confirmarAtencao('Atenção: excluir a lista "' + escapar(lista.nome) + '"',
-      '<p><strong>A lista e os ' + escapar(String(lista.quantos))
-      + ' item(ns) dela saem da planilha.</strong> Não dá para desfazer.</p>'
+      '<p><strong>A lista sai da planilha, com ' + contado(lista.quantos, 'item', 'itens')
+      + '.</strong> Não dá para desfazer.</p>'
       + '<p>Os casos já gravados não mudam: continuam com o texto que tinham.</p>',
       'Excluir lista', function () {
         Servidor.chamar('excluirLista', lista.chave)
@@ -11897,8 +12401,8 @@ var TelaConfiguracoes = (function () {
       + campoDeTexto('rotulo', 'Rótulo na tela', atual.rotulo, '')
       + campoDeTexto('codigo', 'Código', atual.codigo, 'Só dígitos, se houver.')
       + caixaDeOpcoes('cor', 'Tom', dados.tons, atual.cor,
-        'O tom acompanha o tema: escolher "ruim" fica vermelho no claro e no '
-        + 'escuro, sem ninguém precisar mexer.')
+        'O tom acompanha o tema: escolher "Ruim" fica vermelho no claro e no '
+        + 'escuro, sem ninguém precisar mexer.', nomeDoCodigo)
       + canalDoItem(atual)
       + carimboDoItem(atual)
       + finalDoStatus(atual)
@@ -11961,7 +12465,7 @@ var TelaConfiguracoes = (function () {
     }).join('');
 
     elemento('config-lista').innerHTML = '<div class="config-cabeca">'
-      + '<span class="config-titulo">' + dados.canais.length + ' canais</span>'
+      + '<span class="config-titulo">' + contado(dados.canais.length, 'canal', 'canais') + '</span>'
       + (resumo.podeMexerNaEstrutura
         ? '<button type="button" class="botao pequeno" id="novo-canal">'
           + 'Criar canal</button>' : '')
@@ -12001,7 +12505,7 @@ var TelaConfiguracoes = (function () {
         'Em branco, o sistema sugere BASE_ com o nome do canal. Sem acento e '
         + 'sem espaço.')
       + caixaDeOpcoes('icone', 'Ícone', SeletorDeCanal.nomesDosIcones(),
-        SeletorDeCanal.nomesDosIcones()[0], '')
+        SeletorDeCanal.nomesDosIcones()[0], '', nomeDoCodigo)
       + caixaDeMarcar('aproveitar-aba',
         'Aproveitar a aba que já existe, com os dados dela', false,
         'Marque se a base já está na planilha. O cabeçalho dela não é tocado: '
@@ -12046,9 +12550,8 @@ var TelaConfiguracoes = (function () {
       + (criado.abaAproveitada
         ? '<p class="config-explica">A aba já existia, e ficou como estava. '
           + (criado.colunasRegistradas.length
-            ? escapar(String(criado.colunasRegistradas.length))
-              + ' coluna(s) dela viraram campos do formulário, todas como '
-              + 'texto — troque o tipo de cada uma em Cadastrar Caso.'
+            ? 'Do cabeçalho dela saíram ' + contado(criado.colunasRegistradas.length, 'campo', 'campos')
+              + ' do formulário, como texto — troque o tipo de cada um em Cadastrar Caso.'
             : 'Nenhuma coluna nova precisou ser registrada.')
           + '</p>'
         : '')
@@ -12120,7 +12623,7 @@ var TelaConfiguracoes = (function () {
       + caixaDeOpcoes('icone', 'Ícone', SeletorDeCanal.nomesDosIcones(),
         canal.icone,
         'O desenho que aparece no seletor do Trabalho. Nome desconhecido cai '
-        + 'no losango.')
+        + 'no losango.', nomeDoCodigo)
       + campoDeTexto('ordem', 'Ordem no seletor', canal.ordem, '')
       + caixaDeSimNao('ativo', 'Canal em uso', canal.ativo)
       + editorDoChat(canal)
@@ -12172,7 +12675,7 @@ var TelaConfiguracoes = (function () {
   function editorDoChat(canal) {
     var chat = canal.avisoNoChat;
     if (!chat) return '';
-    return '<fieldset class="config-bloco-chat"><legend>Aviso de retenção no Google Chat</legend>'
+    return '<fieldset class="config-grupo de-campos"><legend>Aviso de retenção no Google Chat</legend>'
       + '<p class="config-explica">Quando um caso passa a <strong>Retido</strong> e é salvo (Trabalhar no '
       + 'caso, Alterar status ou Cadastrar), o Prisma posta no espaço do Chat: quem reteve e o valor, '
       + 'o acumulado da equipe no mês, a meta, quanto falta e as retenções de hoje de cada analista da '
@@ -12185,20 +12688,20 @@ var TelaConfiguracoes = (function () {
       + '<div class="config-acoes"><button type="button" class="botao" id="chat-salvar-metas">'
       + 'Salvar metas</button></div>'
       + '<div class="config-campo"><span>Conversa do Chat (webhook)</span>'
-      + '<div class="chat-conversa" id="chat-estado">' + estadoDaConversa(chat) + '</div>'
+      + '<div id="chat-estado">' + estadoDaConversa(chat) + '</div></div>'
       + '<label class="config-campo"><span>Nome da conversa</span>'
       + '<input type="text" id="cfg-chatNome" maxlength="80" placeholder="Ex.: Retenção RET" value="'
       + escapar(chat.nomeDaConversa || '') + '"></label>'
       + '<label class="config-campo"><span>' + (chat.temWebhook ? 'Trocar o endereço (opcional)' : 'Endereço do webhook')
       + '</span><input type="password" id="cfg-chatWebhook" autocomplete="off" '
-      + 'placeholder="https://chat.googleapis.com/v1/spaces/…"></label>'
+      + 'placeholder="https://chat.googleapis.com/v1/spaces/…">'
       + '<em>Como pegar: no Google Chat, abra o espaço › clique no nome dele › Apps e integrações › '
-      + 'Webhooks › Adicionar webhook › dê um nome (ex.: Prisma) › copie o endereço e cole aqui.</em>'
+      + 'Webhooks › Adicionar webhook › dê um nome (ex.: Prisma) › copie o endereço e cole aqui.</em></label>'
       + '<div class="config-acoes">'
       + '<button type="button" class="botao vazado" id="chat-guardar">Guardar conversa</button>'
       + '<button type="button" class="botao vazado" id="chat-testar">Enviar mensagem de teste</button>'
       + '<button type="button" class="botao vazado perigo" id="chat-apagar">Apagar conversa</button>'
-      + '</div></div></fieldset>';
+      + '</div></fieldset>';
   }
 
   function estadoDaConversa(chat) {
@@ -12255,7 +12758,7 @@ var TelaConfiguracoes = (function () {
   function editorDaCompetencia(canal) {
     var competencia = canal.competencia;
     if (!competencia) return '';
-    return '<fieldset class="config-bloco-chat config-bloco-competencia"><legend>Em que mês o caso conta (3º dia útil)</legend>'
+    return '<fieldset class="config-grupo de-campos config-bloco-competencia"><legend>Em que mês o caso conta (3º dia útil)</legend>'
       + '<p class="config-explica">O caso recebido num mês e finalizado até o <strong>3º dia útil do mês '
       + 'seguinte</strong> conta no mês em que foi recebido; finalizado depois, conta no mês em que foi '
       + 'finalizado. Vale para a mensagem no Chat e para a Produtividade RECC, só na RET. Dia útil: segunda '
@@ -12335,10 +12838,10 @@ var TelaConfiguracoes = (function () {
     });
     var opcoesDeFiltro = [{ chave: '', rotulo: '— nenhum —' }].concat(canal.camposDeLista || []);
 
-    return '<p class="config-explica"><strong>Trabalho: sub-abas</strong></p>'
+    return '<fieldset class="config-grupo de-campos"><legend>Trabalho: sub-abas</legend>'
       + caixaDeMarcar('subAbasLigadas', 'Dividir o Trabalho deste canal em duas sub-abas', !!gravadas,
         'A aba 1 traz os status escolhidos abaixo, da planilha toda; a aba 2, os demais (os mais recentes, até o teto do painel).')
-      + '<div id="cfg-sub-abas"' + (gravadas ? '' : ' hidden') + '>'
+      + '<div class="config-campos" id="cfg-sub-abas"' + (gravadas ? '' : ' hidden') + '>'
       + campoDeTexto('nomeDaAba1', 'Nome da aba 1', abas[0], '')
       + campoDeTexto('nomeDaAba2', 'Nome da aba 2', abas[1], '')
       + '<div class="config-campo"><span>Status da aba 1, na ordem de prioridade</span>'
@@ -12350,8 +12853,8 @@ var TelaConfiguracoes = (function () {
       + 'Transmitido ou Sem alteração. O nome no cartão é opcional.</em></div>'
       + caixaDaOrdem('ordemDaAba1', 'Ordem da aba 1, dentro de cada status', ordem[0])
       + caixaDaOrdem('ordemDaAba2', 'Ordem da aba 2', ordem[1])
-      + '</div>'
-      + '<p class="config-explica"><strong>Trabalho: filtros</strong></p>'
+      + '</div></fieldset>'
+      + '<fieldset class="config-grupo de-campos"><legend>Trabalho: filtros</legend>'
       + '<div class="config-campo"><span>Filtros do Trabalho, em ordem (até ' + FILTROS_NO_TRABALHO + ')</span>'
       + '<div class="filtros-do-trabalho">'
       + Array.apply(null, Array(FILTROS_NO_TRABALHO)).map(function (nada, i) {
@@ -12363,7 +12866,7 @@ var TelaConfiguracoes = (function () {
           }).join('') + '</select>';
       }).join('') + '</div>'
       + '<em>A busca de texto vem sempre primeiro. Todos em branco: os filtros de sempre (o Status '
-      + 'e os primeiros campos de lista do formulário).</em></div>';
+      + 'e os primeiros campos de lista do formulário).</em></div></fieldset>';
   }
 
   function lerStatusDaTela() {
@@ -12390,6 +12893,13 @@ var TelaConfiguracoes = (function () {
           return '<option value="' + escapar(nome) + '"' + (nome === regra.status ? ' selected' : '') + '>'
             + escapar(nome) + '</option>';
         }).join('') + '</select>'
+        + '<span class="mover">'
+        + '<button type="button" class="seta" data-subir-aba1="' + i + '" aria-label="Subir"'
+        + (i ? '' : ' disabled') + '>↑</button>'
+        + '<button type="button" class="seta" data-descer-aba1="' + i + '" aria-label="Descer"'
+        + (i < statusDaAba1.length - 1 ? '' : ' disabled') + '>↓</button>'
+        + '<button type="button" class="seta perigo" data-tirar-aba1="' + i + '"'
+        + ' aria-label="Tirar da aba 1">×</button></span>'
         + '<input type="text" id="cfg-rotulo-aba1-' + i + '" value="' + escapar(regra.rotulo) + '"'
         + ' placeholder="nome no cartão (opcional)" aria-label="Nome no cartão">'
         + '<select id="cfg-coluna-aba1-' + i + '" aria-label="Fica até a coluna">'
@@ -12399,13 +12909,7 @@ var TelaConfiguracoes = (function () {
         }).join('') + '</select>'
         + '<input type="text" id="cfg-saiCom-aba1-' + i + '" value="' + escapar(regra.saiCom) + '"'
         + ' placeholder="valores, separados por vírgula" aria-label="Valores que tiram da aba 1"'
-        + (regra.coluna ? '' : ' hidden') + '>'
-        + '<button type="button" class="seta" data-subir-aba1="' + i + '" aria-label="Subir"'
-        + (i ? '' : ' disabled') + '>↑</button>'
-        + '<button type="button" class="seta" data-descer-aba1="' + i + '" aria-label="Descer"'
-        + (i < statusDaAba1.length - 1 ? '' : ' disabled') + '>↓</button>'
-        + '<button type="button" class="seta perigo" data-tirar-aba1="' + i + '"'
-        + ' aria-label="Tirar da aba 1">×</button></div>';
+        + (regra.coluna ? '' : ' hidden') + '></div>';
     }).join('') : '<p class="config-dica">Nenhum status ainda.</p>';
 
     function mexer(atributo, fazer) {
@@ -12525,7 +13029,7 @@ var TelaConfiguracoes = (function () {
     var trabalho = nomeDaTela('trabalho', 'Trabalho');
     var produtividade = nomeDaTela('produtividade', 'Produtividade RECC');
 
-    return '<div class="config-abas">'
+    return '<div class="config-abas por-igual">'
       + [['cardsDoTrabalho', 'Cards do ' + trabalho],
          ['cartoesDaProdutividade', 'Cartões da ' + produtividade],
          ['graficosDaProdutividade', 'Gráficos da ' + produtividade]]
@@ -12541,7 +13045,7 @@ var TelaConfiguracoes = (function () {
     if (respostaAtrasada('paineis')) return;
 
     elemento('config-lista').innerHTML = '<div class="config-cabeca">'
-      + '<span class="config-titulo">Gráficos da Produtividade RECC</span></div>'
+      + '<span class="config-titulo">Gráficos da ' + escapar(nomeDaTela('produtividade', 'Produtividade RECC')) + '</span></div>'
       + escolhaDeTela()
       + '<p class="config-explica">Cada gráfico responde a <strong>uma</strong> '
       + 'pergunta. Gráfico que não responde pergunta nenhuma é enfeite, e '
@@ -12567,8 +13071,7 @@ var TelaConfiguracoes = (function () {
   function desenharCardsDeGrafico() {
     var opcoes = dados.opcoesDoGrafico;
     if (!cardsEmEdicao.length) {
-      return '<p class="config-vazio">Nenhum gráfico neste canal. O Painel '
-        + 'Analítico abre dizendo isso, em vez de abrir vazio.</p>';
+      return '<p class="config-vazio">Nenhum gráfico neste canal: a tela abre dizendo isso, em vez de abrir vazia.</p>';
     }
 
     return cardsEmEdicao.map(function (grafico, posicao) {
@@ -12699,11 +13202,12 @@ var TelaConfiguracoes = (function () {
 
   function desenharPaineis() {
     if (respostaAtrasada('paineis')) return;
+    var tela = abaDosPaineis === 'cardsDoTrabalho' ? 'Cards do ' + nomeDaTela('trabalho', 'Trabalho')
+      : 'Cartões da ' + nomeDaTela('produtividade', 'Produtividade RECC');
     elemento('config-lista').innerHTML = '<div class="config-cabeca">'
-      + '<span class="config-titulo">Cards da operação</span></div>'
+      + '<span class="config-titulo">' + escapar(tela) + '</span></div>'
       + escolhaDeTela()
-      + '<p class="config-explica">Escolha os cards do Trabalho. '
-      + 'Até ' + dados.painel.maximo + ' cards por operação. Remover ou '
+      + '<p class="config-explica">Até ' + dados.painel.maximo + ' por canal. Remover ou '
       + 'ocultar um card <strong>mantém os casos</strong> — o card é uma forma '
       + 'de contar, e apagar a conta não apaga o que foi contado. As contagens '
       + 'seguem o acesso de cada pessoa. Alterações só entram em vigor ao '
@@ -12753,14 +13257,16 @@ var TelaConfiguracoes = (function () {
         + (card.naoExiste
           ? '<p class="config-dica aviso-de-carimbo">' + escapar(card.naoExiste) + '</p>' : '')
         + '<div class="card-linha">'
-        + '<label class="config-campo"><span>Cor</span>'
-        + '<div class="tira-de-tons">'
+
+        + '<div class="config-campo"><span>Cor</span>'
+        + '<div class="tira-de-tons" role="group" aria-label="Cor do card">'
         + dados.painel.tons.map(function (tom) {
           return '<button type="button" class="tom-escolha tom-' + escapar(tom) + '"'
             + (tom === card.cor ? ' aria-pressed="true"' : ' aria-pressed="false"')
             + ' data-card="' + posicao + '" data-parte="cor" data-tom="'
-            + escapar(tom) + '" title="' + escapar(tom) + '"></button>';
-        }).join('') + '</div></label>'
+            + escapar(tom) + '" title="' + escapar(nomeDoCodigo(tom)) + '" aria-label="' + escapar(nomeDoCodigo(tom))
+            + '"></button>';
+        }).join('') + '</div></div>'
         + '<label class="config-campo"><span>Ordem</span>'
         + '<input type="text" value="' + (posicao + 1) + '" readonly></label>'
         + '</div>'
@@ -13037,15 +13543,14 @@ var TelaConfiguracoes = (function () {
         + '<span class="detalhe">' + escapar(uma.canalNome)
         + (uma.abaExiste
           ? ' · gerada em ' + escapar(uma.geradaEm) + ' · '
-            + uma.linhasGeradas + ' linha(s)'
+            + contado(uma.linhasGeradas, 'linha', 'linhas')
           : ' · nunca gerada')
         + (uma.ativo ? '' : ' · desligada')
         + '</span></button></li>';
     }).join('');
 
     elemento('config-lista').innerHTML = '<div class="config-cabeca">'
-      + '<span class="config-titulo">' + dados.analises.length
-      + ' análise(s)</span>'
+      + '<span class="config-titulo">' + contado(dados.analises.length, 'análise', 'análises') + '</span>'
       + '<button type="button" class="botao pequeno" id="nova-analise">'
       + 'Montar análise</button></div>'
       + '<p class="config-explica">Cada análise vira uma aba <code>'
@@ -13113,7 +13618,7 @@ var TelaConfiguracoes = (function () {
       }).join('')
       + '</div><em>Nenhuma marcada é o mesmo que todas.</em></div>'
       + '<div class="config-campo"><span>Filtros</span>'
-      + '<div id="filtros-da-analise">' + desenharFiltrosDaAnalise(canal, atual.filtros)
+      + '<div class="config-campos" id="filtros-da-analise">' + desenharFiltrosDaAnalise(canal, atual.filtros)
       + '</div><em>Cada filtro corta as linhas. Dois filtros se somam.</em></div>'
       + caixaDeSimNao('an-ativo', 'Ligada', atual.ativo !== false)
       + '<div class="config-acoes">'
@@ -13198,8 +13703,8 @@ var TelaConfiguracoes = (function () {
     avisar('Gerando a aba…', 'neutro');
     Servidor.chamarSemPressa('gerarAnalise', id)
       .entao(function (feito) {
-        avisarSalvo(feito.aba + ': ' + feito.linhas + ' linha(s) e '
-          + feito.colunas + ' coluna(s).'
+        avisarSalvo(feito.aba + ': ' + contado(feito.linhas, 'linha', 'linhas') + ' e '
+          + contado(feito.colunas, 'coluna', 'colunas') + '.'
           + (feito.truncada ? ' A análise passou do teto e foi cortada.' : ''));
         carregarAnalises();
       })
@@ -13294,8 +13799,7 @@ var TelaConfiguracoes = (function () {
     }).join('');
 
     elemento('config-lista').innerHTML = '<div class="config-cabeca">'
-      + '<span class="config-titulo">' + dados.sinalizadores.length
-      + ' sinalizador(es)</span>'
+      + '<span class="config-titulo">' + contado(dados.sinalizadores.length, 'sinalizador', 'sinalizadores') + '</span>'
       + '<button type="button" class="botao pequeno" id="novo-sinalizador">'
       + 'Novo sinalizador</button></div>'
       + '<p class="config-explica">Cada sinalizador é um <strong>prazo</strong> '
@@ -13465,7 +13969,7 @@ var TelaConfiguracoes = (function () {
   function desenharOsValoresDaParada(canal, coluna, marcados) {
     var caixa = elemento('cfg-sn-cond-valores');
     if (!caixa) return;
-    if (!coluna) { caixa.innerHTML = ''; return; }
+    if (!coluna) { caixa.innerHTML = '<p class="config-dica">Escolha a coluna acima para marcar os valores.</p>'; return; }
 
     var opcoes = (canal.colunasComLista || {})[coluna] || [];
     if (!opcoes.length) {
@@ -13549,7 +14053,7 @@ var TelaConfiguracoes = (function () {
         + '<span class="nome">' + escapar(aba.aba) + '</span>'
         + '<span class="detalhe">'
         + (!aba.existe ? 'A aba não existe na planilha.'
-          : aba.linhas + ' linhas'
+          : contado(aba.linhas, 'linha', 'linhas')
             + (aba.faltando.length
               ? ' · <strong class="alerta">faltam: '
                 + escapar(aba.faltando.join(', ')) + '</strong>' : '')
@@ -13635,7 +14139,7 @@ var TelaConfiguracoes = (function () {
       + 'Rodar diagnóstico</button>'
       + '<button type="button" class="botao vazado" id="medir-velocidade">'
       + 'Medir a velocidade</button></div>'
-      + '<p class="config-explica"><strong>Medir a velocidade</strong> (Etapa 85) '
+      + '<p class="config-explica"><strong>Medir a velocidade</strong> '
       + 'cronometra cada aba na planilha de verdade: uma ida pequena, ler a aba '
       + 'inteira, as fórmulas, a formatação condicional e as planilhas de fora. '
       + 'Também <strong>só lê</strong>. Rode no horário de uso normal.</p>'
@@ -13668,7 +14172,7 @@ var TelaConfiguracoes = (function () {
     return '<div class="laudo-resumo ' + (raio.resumo.msPorIda >= 500 ? 'falha' : 'ok') + '">'
       + '<strong>Cada ida à planilha: ' + tempo(raio.resumo.msPorIda) + '</strong>'
       + '<span>' + raio.resumo.abas + ' abas · ' + mil(raio.resumo.celulasUsadas) + ' células com dado · '
-      + mil(raio.resumo.celulasDaGrade) + ' na grade · ' + mil(raio.resumo.formulas) + ' fórmula(s) · '
+      + mil(raio.resumo.celulasDaGrade) + ' na grade · ' + contado(raio.resumo.formulas, 'fórmula', 'fórmulas') + ' · '
       + 'medido em ' + tempo(raio.resumo.msNoTotal) + ' · ' + escapar(raio.quando) + '</span></div>'
       + deFora
       + '<div class="rolagem-tabela"><table class="raio-x-da-velocidade">'
@@ -13709,7 +14213,7 @@ var TelaConfiguracoes = (function () {
       return falhas.length + ' falha' + (falhas.length > 1 ? 's' : '');
     }
     if (atencoes.length) {
-      return atencoes.length + ' atenção' + (atencoes.length > 1 ? 'ões' : '');
+      return contado(atencoes.length, 'atenção', 'atenções');
     }
     return bloco.itens.length + ' conferidos';
   }
@@ -13737,9 +14241,9 @@ var TelaConfiguracoes = (function () {
 
     return '<div class="laudo-resumo ' + (laudo.aprovado ? 'ok' : 'falha') + '">'
       + '<strong>' + (laudo.aprovado ? 'Aprovado' : 'Reprovado') + '</strong>'
-      + '<span>' + laudo.resumo.total + ' verificações · '
-      + laudo.resumo.falhas + ' falha(s) · '
-      + laudo.resumo.atencoes + ' atenção(ões) · '
+      + '<span>' + contado(laudo.resumo.total, 'verificação', 'verificações') + ' · '
+      + contado(laudo.resumo.falhas, 'falha', 'falhas') + ' · '
+      + contado(laudo.resumo.atencoes, 'atenção', 'atenções') + ' · '
       + escapar(laudo.quando) + '</span></div>'
       + '<div class="laudo-blocos">' + blocos + '</div>';
   }
@@ -13816,8 +14320,8 @@ var TelaConfiguracoes = (function () {
               : '')
             + (laudo.abas && laudo.abas.length
               ? '<ul class="config-itens">' + laudo.abas.map(function (uma) {
-                return '<li>' + escapar(uma.aba) + ': ' + uma.linhas
-                  + ' linha(s)' + (uma.completa ? '' : ' — faltam colunas')
+                return '<li>' + escapar(uma.aba) + ': ' + contado(uma.linhas, 'linha', 'linhas')
+                  + (uma.completa ? '' : ' — faltam colunas')
                   + '</li>';
               }).join('') + '</ul>'
               : '');
@@ -13860,12 +14364,12 @@ var TelaConfiguracoes = (function () {
       + ' meses</strong> é copiado para a aba AUDITORIA de outra planilha, '
       + 'conferido lá, e só então apagado daqui. Os ' + arquivo.meses
       + ' últimos meses ficam.</p>'
-      + '<p class="config-explica">Hoje: <strong>' + arquivo.linhasNaAuditoria
-      + '</strong> linha(s) na auditoria. Arquivar agora levaria as de antes de '
+      + '<p class="config-explica">Hoje: <strong>'
+      + contado(arquivo.linhasNaAuditoria, 'linha', 'linhas') + '</strong> na auditoria. Arquivar agora levaria as de antes de '
       + '<strong>' + escapar(arquivo.arquivariaAte) + '</strong>. '
       + (arquivo.ultimoEm
         ? 'Último arquivamento: ' + escapar(arquivo.ultimoEm) + ', '
-          + arquivo.ultimoQuantas + ' linha(s).'
+          + contado(arquivo.ultimoQuantas, 'linha', 'linhas') + '.'
         : 'Nenhum arquivamento feito ainda.') + '</p>'
       + '<form class="config-form" id="form-arquivo-da-auditoria">'
       + campoDeTexto('arquivoId', 'Id da planilha de arquivo', arquivo.planilhaId,
@@ -13916,7 +14420,7 @@ var TelaConfiguracoes = (function () {
               .entao(function (resultado) {
                 dados.arquivoDaAuditoria = resultado.configuracao;
                 avisarSalvo(resultado.arquivadas
-                  ? resultado.arquivadas + ' linha(s) arquivada(s).'
+                  ? contado(resultado.arquivadas, 'linha arquivada', 'linhas arquivadas') + '.'
                   : 'Nada a arquivar: nenhuma linha de antes de '
                     + resultado.ate + '.');
                 carregarEstrutura();
@@ -13941,7 +14445,7 @@ var TelaConfiguracoes = (function () {
       + '<p class="config-explica">Arquivar agora levaria os encerrados de antes de <strong>'
       + escapar(base.arquivariaAte) + '</strong>. '
       + (base.ultimoEm ? 'Último arquivamento: ' + escapar(base.ultimoEm) + ', '
-        + base.ultimoQuantos + ' caso(s).' : 'Nenhum arquivamento feito ainda.') + '</p>'
+        + contado(base.ultimoQuantos, 'caso', 'casos') + '.' : 'Nenhum arquivamento feito ainda.') + '</p>'
       + '<form class="config-form" id="form-historico-da-base">'
       + campoDeTexto('historicoId', 'Id da planilha de histórico', base.planilhaId,
         'No endereço da planilha, entre /d/ e /edit. Outra planilha, e não esta.')
@@ -13953,8 +14457,8 @@ var TelaConfiguracoes = (function () {
       + '<details class="config-explica"><summary>Para arquivar sozinho, todo mês</summary>'
       + '<p>No editor do Apps Script, em Acionadores, crie um acionador <strong>por tempo, '
       + 'mensal</strong>, para a função <code>arquivarBaseAgendada</code>. Ela leva até 5.000 '
-      + 'casos por canal a cada vez.</p></details>'
-      + '<h4>Planilha das análises</h4>'
+      + 'casos por canal a cada vez.</p></details></div>'
+      + '<div class="config-legado"><h4>Planilha das análises</h4>'
       + '<p class="config-explica">As abas ANALISE_* passam a morar em outra planilha: cada '
       + 'uma sai daqui quando for gerada de novo. <strong>Tabela dinâmica ou relatório '
       + 'apontado para elas precisa ser reapontado</strong> para a planilha nova. Em branco, '
@@ -14004,7 +14508,7 @@ var TelaConfiguracoes = (function () {
               .entao(function (resultado) {
                 dados.arquivoDaBase = resultado.configuracao;
                 avisarSalvo(resultado.arquivados
-                  ? resultado.arquivados + ' caso(s) arquivado(s).'
+                  ? contado(resultado.arquivados, 'caso arquivado', 'casos arquivados') + '.'
                     + (resultado.faltam ? ' Faltam ' + resultado.faltam + ': arquive de novo.' : '')
                   : 'Nada a arquivar: nenhum caso encerrado de antes de ' + resultado.ate + '.');
                 carregarEstrutura();
@@ -14122,13 +14626,13 @@ var TelaConfiguracoes = (function () {
       + (dica ? '<em>' + escapar(dica) + '</em>' : '') + '</label>';
   }
 
-  function caixaDeOpcoes(nome, rotulo, opcoes, escolhida, dica) {
+  function caixaDeOpcoes(nome, rotulo, opcoes, escolhida, dica, escrever) {
     return '<label class="config-campo"><span>' + escapar(rotulo) + '</span>'
       + '<select id="cfg-' + nome + '">'
       + opcoes.map(function (opcao) {
         return '<option value="' + escapar(opcao) + '"'
           + (texto(opcao) === texto(escolhida) ? ' selected' : '') + '>'
-          + (opcao ? escapar(opcao) : '— nenhuma —') + '</option>';
+          + (opcao ? escapar(escrever ? escrever(opcao) : opcao) : '— nenhuma —') + '</option>';
       }).join('') + '</select>'
       + (dica ? '<em>' + escapar(dica) + '</em>' : '') + '</label>';
   }
@@ -14172,6 +14676,18 @@ var TelaConfiguracoes = (function () {
       + (ligado ? ' checked' : '') + '>'
       + '<span>' + escapar(rotulo)
       + (dica ? '<em>' + escapar(dica) + '</em>' : '') + '</span></label>';
+  }
+
+  function contado(quantos, um, varios) {
+    var numero = Number(quantos || 0);
+    return numero.toLocaleString('pt-BR') + ' ' + (numero === 1 ? um : varios);
+  }
+
+  var NOMES_DOS_CODIGOS = { proprios: 'Próprios', atencao: 'Atenção', textolongo: 'Texto longo', numero: 'Número',
+    email: 'E-mail', seletormultiplo: 'Seletor múltiplo', datahora: 'Data e hora', simounao: 'Sim ou não' };
+  function nomeDoCodigo(codigo) {
+    var escrito = texto(codigo).toLowerCase();
+    return NOMES_DOS_CODIGOS[escrito] || escrito.charAt(0).toUpperCase() + escrito.slice(1);
   }
 
   function valorDe(nome) {

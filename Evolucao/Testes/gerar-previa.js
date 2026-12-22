@@ -414,7 +414,7 @@ function pontePreparada(respostas) {
     + '      propostasRepetidas: function () {\n'
     + '        responder(respostas.configuracoes.propostasRepetidas);\n'
     + '      },\n'
-    + '      excluirPropostaRepetida: function () {\n'
+    + '      excluirPropostasRepetidas: function () {\n'
     + '        recusar("Esta é uma prévia: nada é excluído.");\n'
     + '      },\n'
 

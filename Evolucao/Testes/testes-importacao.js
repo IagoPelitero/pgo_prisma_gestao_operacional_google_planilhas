@@ -450,7 +450,7 @@ function rodarTestesDeImportacao() {
       colunaQueIdentifica: '@PROPOSTA_NO_MES'
     });
     igual(laudo.vaoEntrar, 0);
-    igual(laudo.motivosParaPular.jaNoPgo, 1);
+    igual(laudo.motivosParaPular.noMes, 1);
   });
 
   teste('a proposta que o PGO só tem no MÊS PASSADO é pedido novo, e entra', () => {
@@ -515,9 +515,9 @@ function rodarTestesDeImportacao() {
     });
     igual(laudo.vaoEntrar, 1, 'só a Nova: a "Outro mês" conta no mês da importação, e já está no PGO');
     igual(resultado.entraram, laudo.vaoEntrar, 'o laudo prometeu e a base cumpriu');
-    igual(laudo.motivosParaPular.jaNoPgo, 2);
-    igual(laudo.motivosParaPular.repetidaNoArquivo, 1);
-    igual(resultado.pulados.jaNoPgo + '|' + resultado.pulados.repetidaNoArquivo, '2|1');
+    igual(laudo.motivosParaPular.noMes, 2);
+    igual(laudo.motivosParaPular.naPlanilha, 1);
+    igual(resultado.pulados.noMes + '|' + resultado.pulados.naPlanilha, '2|1');
   });
 
   teste('DESMARCADA a opção, tudo entra — a escolha é de quem importa', () => {

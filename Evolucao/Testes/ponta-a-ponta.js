@@ -296,14 +296,15 @@ async function rodar() {
     const cargos = await pagina.$$eval('#cfg-cargo option', (os) => os.map((o) => o.value));
     await pagina.selectOption('#cfg-cargo', cargos[1]);
 
-    // O canal: a primeira opção é "todos os canais" (o administrador), e as
-    // seguintes são os canais de verdade.
-    const canais = await pagina.$$eval('#cfg-canal-da-pessoa option',
-      (os) => os.map((o) => ({ valor: o.value, nome: o.textContent })));
-    verdadeiro(canais.length >= 3, 'o seletor traz "todos os canais" e os canais');
-    igual(canais[0].valor, '', 'a primeira opção é não ter canal');
-    contem(canais[0].nome, 'todos os canais');
-    await pagina.selectOption('#cfg-canal-da-pessoa', canais[1].valor);
+    // Os canais em que trabalha (Etapa 106): um interruptor por canal, nenhum
+    // marcado — que é "todos os canais", o caso de quem administra. Marca dois.
+    const canais = await pagina.$$eval('#cfg-canais-da-pessoa .config-chave',
+      (linhas) => linhas.map((l) => ({ nome: l.textContent.trim(), marcado: l.querySelector('input').checked })));
+    verdadeiro(canais.length >= 2, 'há um interruptor para cada canal');
+    verdadeiro(canais.every((canal) => !canal.marcado), 'a pessoa nova começa sem canal');
+    contem(await pagina.textContent('#cfg-canais-da-pessoa'), 'Nenhum marcado = todos os canais');
+    await pagina.click('#cfg-canais-da-pessoa .config-chave >> nth=0');
+    await pagina.click('#cfg-canais-da-pessoa .config-chave >> nth=1');
 
     await pagina.click('#form-usuario button[type="submit"]');
     await pagina.waitForTimeout(900);
@@ -315,13 +316,13 @@ async function rodar() {
     igual(String(gravado.Nome), 'Iago Pelitero');
     igual(String(gravado.Email), 'p.iago.ip@exemplo.com');
     verdadeiro(String(gravado.NivelAcessoId).length > 0, 'o nível foi gravado');
-    verdadeiro(String(gravado.CanalId).length > 0, 'o canal foi gravada');
+    igual(String(gravado.CanalId).split(';').length, 2, 'os dois canais foram gravados');
     igual(String(gravado.Ativo), 'SIM', 'nasce podendo entrar');
 
     const lista = await pagina.textContent('#config-lista');
     contem(lista, 'Iago Pelitero', 'a lista recarregou e mostra a pessoa nova');
     contem(lista, 'p.iago.ip@exemplo.com', 'com o e-mail');
-    contem(lista, canais[1].nome.trim(), 'e com o canal');
+    contem(lista, canais[0].nome + ' + ' + canais[1].nome, 'e com os dois canais');
   });
 
   await teste('quem administra aparece como "todos os canais"', async () => {
@@ -1413,6 +1414,9 @@ async function rodar() {
       { label: 'Tentativa: 1ª tentativa de contato sem sucesso' });
     await pagina.fill('[data-card="' + ultimo + '"][data-parte="titulo"]', '1ª tentativa');
     await pagina.dispatchEvent('[data-card="' + ultimo + '"][data-parte="titulo"]', 'change');
+    // A cor é a do clique na cor; a palavra "Cor", ao lado, não escolhe nada (Etapa 106).
+    await pagina.click('[data-card="' + ultimo + '"][data-tom="violeta"]');
+    await pagina.locator('.card-editavel').nth(ultimo).locator('.config-campo > span', { hasText: 'Cor' }).click();
     await pagina.click('#salvar-cards');
     await pagina.waitForTimeout(1000);
 
@@ -1420,6 +1424,7 @@ async function rodar() {
     verdadeiro(!!gravado, 'o card foi gravado');
     igual(gravado.CampoDimensao, 'valor');
     igual(gravado.CampoMedida, 'Tentativa', 'a coluna');
+    igual(gravado.Cor, 'violeta', 'clicar na palavra "Cor" não trocou a cor escolhida');
     igual(gravado.Filtro, '1ª tentativa de contato sem sucesso', 'o valor');
 
     // A lista recarregou: o menu do card mostra a opção dele, e salvar de novo
@@ -2044,7 +2049,7 @@ async function rodar() {
 
   await teste('Configurações: os campos por seção (V7), o alerta no alto (V8) e a prévia (V9) — Etapa 90', async () => {
     await pagina.click('[data-tela="configuracoes"]');
-    await pagina.waitForSelector('#config-lista .config-grupo', { timeout: 15000 });
+    await pagina.waitForSelector('#config-lista .config-divisao', { timeout: 15000 });
     // V8: se há alerta, ele é o primeiro do menu.
     const alerta = await pagina.evaluate(() => {
       const menu = document.getElementById('config-secoes');
@@ -2053,21 +2058,21 @@ async function rodar() {
     });
     if (alerta !== null) igual(alerta, true, 'o alerta vem antes das seções');
     // V7: um título por seção, contando os campos à vista.
-    const grupos = await pagina.$$eval('#config-lista .config-grupo:not([hidden])', (es) => es.map((e) => e.textContent));
+    const grupos = await pagina.$$eval('#config-lista .config-divisao:not([hidden])', (es) => es.map((e) => e.textContent));
     verdadeiro(grupos.length >= 2, 'mais de uma seção: ' + grupos.join(' | '));
     grupos.forEach((g) => verdadeiro(/ · \d+ campos?$/.test(g), 'o título conta os campos: ' + g));
     // Procurando, só fica o título da seção que tem o achado.
     const primeiro = (await pagina.textContent('#config-lista .config-item:not([hidden]) .nome')).trim();
     await pagina.fill('#busca-de-campos', primeiro);
     await pagina.waitForTimeout(150);
-    const comBusca = await pagina.$$eval('#config-lista .config-grupo:not([hidden])', (es) => es.length);
+    const comBusca = await pagina.$$eval('#config-lista .config-divisao:not([hidden])', (es) => es.length);
     verdadeiro(comBusca >= 1 && comBusca < grupos.length, 'só as seções com achado: ' + comBusca);
     await pagina.fill('#busca-de-campos', '');
     await pagina.waitForTimeout(150);
     // Quebra de propósito: o primeiro campo da 2ª seção sobe para a 1ª, e volta.
-    const contar = () => pagina.$$eval('#config-lista .config-grupo:not([hidden]) .quantos-no-grupo', (es) => es.map((e) => e.textContent).join('|'));
+    const contar = () => pagina.$$eval('#config-lista .config-divisao:not([hidden]) .quantos-no-grupo', (es) => es.map((e) => e.textContent).join('|'));
     const antes = await contar();
-    const segundoGrupo = pagina.locator('#config-lista .config-grupo:not([hidden])').nth(1);
+    const segundoGrupo = pagina.locator('#config-lista .config-divisao:not([hidden])').nth(1);
     const indice = await segundoGrupo.evaluate((g) => g.nextElementSibling.querySelector('[data-subir]').getAttribute('data-subir'));
     await pagina.click('[data-subir="' + indice + '"]');
     await pagina.waitForTimeout(400);
@@ -2634,11 +2639,23 @@ async function rodar() {
 
   console.log('\nA proposta repetida (Etapa 100)');
 
-  await teste('Importação: a proposta que já está no Prisma trava o Importar até "Pular" ou "Manter"', async () => {
+  await teste('Importação: as repetidas em grupos — a de outro mês trava o Importar até a escolha', async () => {
     vm.runInContext(`inserirVariosRegistros_('BASE_RET', [{ 'Código origem da proposta': '7',
       'número da proposta': '9900001', 'nome do cliente': 'Já estava', analista: 'Ana Martins', status: 'Retido',
-      'data de recepção do protocolo': new Date(new Date().getFullYear(), new Date().getMonth() - 2, 15, 10) }])`,
+      'data de recepção do protocolo': new Date(new Date().getFullYear(), new Date().getMonth() - 2, 15, 10) },
+      { 'Código origem da proposta': '7', 'número da proposta': '9900004', 'nome do cliente': 'Já estava neste mês',
+        analista: 'Ana Martins', status: 'Não trabalhado', 'data de recepção do protocolo': new Date() }])`,
     contexto);
+    // Quem recebe o lote: uma pessoa só da RET, e outra que trabalha na RET e na Mesa.
+    vm.runInContext(`(function () {
+      var canal = function (aba) { return canaisVisiveis_().filter(function (c) { return c.aba === aba; })[0].id; };
+      var nivel = lerRegistros_('CATALOGO').filter(function (i) {
+        return i.Tipo === 'NIVEL_ACESSO' && i.Nome === 'Operação'; })[0].Id;
+      [['Rui Só da RET', canal('BASE_RET')], ['Duda Dois Canais', canal('BASE_RET') + ';' + canal('BASE_MESA')]]
+        .forEach(function (um, i) {
+          salvarUsuario({ nome: um[0], email: 'divisao' + i + '@exemplo.com', nivelAcessoId: nivel, ativo: true, canalId: um[1] });
+        });
+    })()`, contexto);
     await pagina.setViewportSize({ width: 1366, height: 900 });
     await pagina.click('[data-tela="importacao"]');
     await pagina.waitForTimeout(600);
@@ -2646,40 +2663,59 @@ async function rodar() {
     await pagina.waitForSelector('[data-fonte="colado"]', { timeout: 10000 });
     await pagina.click('[data-fonte="colado"]');
     await pagina.waitForSelector('#texto-colado', { timeout: 10000 });
-    await pagina.fill('#texto-colado', 'Código origem da proposta\tnúmero da proposta\tnome do cliente\n'
-      + '7\t9900001\tDe novo no lote\n7\t9900002\tNova no lote');
+    await pagina.fill('#texto-colado', ['Código origem da proposta\tnúmero da proposta\tnome do cliente',
+      '7\t9900001\tDe novo no lote', '7\t9900002\tNova no lote', '7\t9900003\tDuas vezes, a primeira',
+      '7\t9900003\tDuas vezes, a segunda', '7\t9900004\tDe novo neste mês'].join('\n'));
     await pagina.click('#conferir-importacao');
     await pagina.waitForSelector('#importar-agora', { timeout: 10000 });
-    if (await pagina.locator('#dialogo-aviso').count()) {
-      contem(await pagina.textContent('#dialogo-aviso'), 'já estão no Prisma', 'o aviso da conferência pede a escolha');
-      await pagina.click('#confirmar-aviso');
-    }
+    contem(await pagina.textContent('#dialogo-aviso'), 'Escolha, no passo 2, o que fazer: o Importar espera a escolha',
+      'o aviso da conferência pede a escolha');
+    await pagina.click('#confirmar-aviso');
     await pagina.selectOption('#canal-de-origem-do-lote', 'Central');
-    const quadro = await pagina.textContent('.imp-ja-no-prisma');
-    contem(quadro, '1 proposta(s) desta planilha já estão no Prisma em outro mês');
-    contem(quadro, '7-9900001');
-    contem(quadro, 'Retido');
-    igual(await pagina.isDisabled('#importar-agora'), true, 'sem a escolha, não importa');
-    contem(await pagina.textContent('#imp-resumo-do-lote'), 'escolha o que fazer com as 1 proposta(s)');
 
-    await pagina.check('input[name="ja-no-prisma"][value="pular"]');
-    await pagina.waitForFunction(() => {
-      const botao = document.getElementById('importar-agora');
-      return botao && !botao.disabled && /Importar 1\b/.test(botao.textContent);
-    }, null, { timeout: 10000 });
-    if (await pagina.locator('#dialogo-aviso').count()) await pagina.click('#confirmar-aviso');
-    verdadeiro(await pagina.isChecked('input[name="ja-no-prisma"][value="pular"]'), 'a escolha continua marcada');
+    const ligada = (grupo, escolha) => pagina.getAttribute(`[data-repetida="${grupo}"][data-escolha="${escolha}"]`, 'aria-pressed');
+    contem(await pagina.textContent('#titulo-das-repetidas'), '3 propostas repetidas');
+    igual([await ligada('noMes', 'pular'), await ligada('naPlanilha', 'pular'), await ligada('outroMes', 'pular'),
+      await ligada('outroMes', 'manter')].join(), 'true,true,false,false', 'duas já vêm em pular; a de outro mês espera');
+    contem(await pagina.textContent('.imp-repetida.falta'), '7-9900001');
+    contem(await pagina.textContent('.imp-repetida.falta'), 'falta escolher');
+    igual(await pagina.isDisabled('#importar-agora'), true, 'sem a escolha, não importa');
+
+    // A escolha muda os números na hora, sem outra ida ao servidor nem perder o que já foi escolhido.
+    await pagina.click('[data-repetida="outroMes"][data-escolha="pular"]');
+    igual((await pagina.textContent('#importar-agora')).trim(), 'Importar 2 caso(s)', 'a nova e a primeira das duas');
+    igual(await pagina.isDisabled('#importar-agora'), false);
+    await pagina.click('[data-repetida="naPlanilha"][data-escolha="manter"]');
+    igual((await pagina.textContent('#importar-agora')).trim(), 'Importar 3 caso(s)');
+    igual(await ligada('outroMes', 'pular'), 'true', 'a escolha do outro grupo continua');
     igual(await pagina.inputValue('#canal-de-origem-do-lote'), 'Central', 'o Canal de origem também');
 
-    await pagina.fill('#nome-do-lote', 'Lote da regra 2');
+    // A divisão (Etapa 106): por quem começa, e quem trabalha em dois canais recebe aqui também.
+    contem(await pagina.textContent('#imp-divisao'), 'Duda Dois Canais', 'a pessoa da RET e da Mesa');
+    igual(await pagina.getAttribute('[data-ordem="menos"]', 'aria-pressed'), 'true', 'vem em "quem recebeu menos no mês"');
+    for (const nome of ['Rui Só da RET', 'Duda Dois Canais']) {
+      if (!await pagina.isChecked(`[data-analista="${nome}"]`)) await pagina.click(`.imp-pessoa:has([data-analista="${nome}"])`);
+    }
+    await pagina.click('[data-ordem="za"]');
+    igual(await pagina.getAttribute('[data-ordem="za"]', 'aria-pressed'), 'true');
+    const naTela = await pagina.$$eval('#imp-divisao .imp-pessoa.marcada', (es) => es.map((e) => e.querySelector('input')
+      .getAttribute('data-analista') + ' ' + e.querySelector('.imp-leva').textContent).filter((linha) => !/ 0$/.test(linha)));
+    verdadeiro(naTela.length > 0, 'a tela diz quantos cada um leva: ' + naTela.join(', '));
+
+    await pagina.fill('#nome-do-lote', 'Lote das repetidas');
     await pagina.click('#importar-agora');
     await pagina.waitForSelector('#dialogo-aviso', { timeout: 10000 });
     await pagina.click('#confirmar-aviso');
     await pagina.waitForSelector('#importar-outro-lote', { timeout: 10000 });
-    contem(await pagina.textContent('#importacao'), 'Já estavam no Prisma, puladas');
-    const nomes = naPlanilha('BASE_RET').map((l) => l['nome do cliente']);
-    igual(nomes.filter((n) => n === 'Nova no lote').length, 1);
-    igual(nomes.filter((n) => n === 'De novo no lote').length, 0, 'a que já estava foi pulada');
+    const resultado = await pagina.textContent('#importacao');
+    ['Repetidas, ficaram de fora', 'Ficou de fora', 'Entraram todas'].forEach((frase) => contem(resultado, frase));
+    const doLote = naPlanilha('BASE_RET').filter((l) => l['Origem da importação'] === 'Lote das repetidas');
+    igual(doLote.map((l) => l['nome do cliente']).join(' | '),
+      'Nova no lote | Duas vezes, a primeira | Duas vezes, a segunda');
+    const gravado = {};
+    doLote.forEach((l) => { gravado[l.analista] = (gravado[l.analista] || 0) + 1; });
+    igual(Object.keys(gravado).map((nome) => nome + ' ' + gravado[nome]).sort().join(), naTela.slice().sort().join(),
+      'cada um levou o que a tela dizia');
   });
 
   console.log('\nO mês dia a dia e a meta (Etapa 101)');
@@ -2731,43 +2767,63 @@ async function rodar() {
     verdadeiro(colunas.indexOf('Prêmio retido') >= 0, 'a coluna do valor: ' + colunas.join(' | '));
   });
 
-  await teste('Configurações › Propostas repetidas: os dois modos, "a mais recente" e excluir com o aviso', async () => {
+  await teste('Configurações › Propostas repetidas: marcar as cópias, buscar e excluir todas juntas', async () => {
     const ids = vm.runInContext(`(function () {
-      var mes = function (d) { return new Date(new Date().getFullYear(), new Date().getMonth() - 1, d, 10); };
-      return inserirVariosRegistros_('BASE_RET', [
-        { 'Código origem da proposta': '7', 'número da proposta': '9800001', 'nome do cliente': 'Repetida antiga',
-          analista: 'Ana Martins', status: 'Retido', 'data de recepção do protocolo': mes(10) },
-        { 'Código origem da proposta': '7', 'número da proposta': '9800001', 'nome do cliente': 'Repetida nova',
-          analista: 'Ana Martins', status: 'Novo', 'data de recepção do protocolo': mes(12) }
-      ]).map(function (r) { return r.__id; });
+      var dia = function (d) { return new Date(new Date().getFullYear(), new Date().getMonth() - 1, d, 10); };
+      var um = function (numero, cliente, status, d) {
+        return { 'Código origem da proposta': '7', 'número da proposta': numero, 'nome do cliente': cliente,
+          analista: 'Ana Martins', status: status, 'data de recepção do protocolo': dia(d) };
+      };
+      return inserirVariosRegistros_('BASE_RET', [um('9800001', 'Um, o antigo', 'Retido', 10),
+        um('9800001', 'Um, a cópia', 'Não trabalhado', 12), um('9800002', 'Dois, o antigo', 'Não trabalhado', 10),
+        um('9800002', 'Dois, a trabalhada', 'Retido', 11), um('9800002', 'Dois, a parada', 'Não trabalhado', 12)])
+        .map(function (r) { return r.__id; });
     })()`, contexto);
     await pagina.click('[data-tela="configuracoes"]');
     await pagina.waitForTimeout(600);
     await pagina.click('[data-secao="propostas"]');
-    await pagina.waitForSelector('#config-lista .repetida-grupo', { timeout: 15000 });
-    contem(await pagina.textContent('#config-painel'), 'Como funciona');
+    await pagina.waitForSelector('#rep-tabela', { timeout: 15000 });
     igual(await pagina.getAttribute('[data-modo-repetidas="mes"]', 'aria-pressed'), 'true', 'abre no mesmo mês');
-    const grupo = pagina.locator('.repetida-grupo', { hasText: '7-9800001' });
-    contem(await grupo.textContent(), 'a mais recente');
-    contem(await grupo.locator('tr.mais-recente').textContent(), ids[1]);
+    igual(await pagina.isVisible('#config-painel'), false, 'sem item para abrir, a lista usa a largura toda');
+    igual(await pagina.isVisible('#rep-barra'), false, 'nada marcado, nada a excluir');
+
+    const aVista = () => pagina.$$eval('#rep-tabela tbody:not([hidden]) .rep-proposta',
+      (es) => es.map((e) => e.firstChild.textContent).join());
+    const marcados = () => pagina.$$eval('#rep-tabela tr.sai', (es) => es.map((e) => e.getAttribute('data-caso')).join());
+    await pagina.fill('#rep-busca', '98000');
+    igual((await aVista()).split(',').sort().join(), '7-9800001,7-9800002');
+    await pagina.click('#rep-paradas');
+    igual((await marcados()).split(',').sort().join(), [ids[1], ids[4]].join(), 'as cópias que ninguém trabalhou');
+    contem(await pagina.textContent(`tr[data-caso="${ids[3]}"]`), 'já trabalhado');
+    contem(await pagina.textContent('#rep-barra'), '2 casos marcados para excluir');
+
+    // Quebra de propósito: marcar o último caso da proposta. A tela recusa, e diz por quê.
+    await pagina.click(`tr[data-caso="${ids[0]}"] input`);
+    igual(await pagina.isChecked(`tr[data-caso="${ids[0]}"] input`), false);
+    contem(await pagina.textContent('#avisos-flutuantes'), 'A proposta 7-9800001 precisa ficar com um caso.');
+    // O que o filtro esconde continua marcado, e a faixa avisa.
+    await pagina.fill('#rep-busca', '9800001');
+    contem(await pagina.textContent('#rep-aviso'), 'O filtro esconde 1 dos marcados.');
+
+    await pagina.click('#rep-excluir');
+    await pagina.waitForSelector('#confirmar-exclusao', { timeout: 10000 });
+    const aviso = await pagina.textContent('#dialogo-exclusao');
+    ['excluir 2 casos', '2 Não trabalhado', 'Nenhum Retido entre eles.', 'Não dá para desfazer']
+      .forEach((frase) => contem(aviso, frase));
+    await pagina.click('#confirmar-exclusao');
+    await pagina.waitForFunction((id) => !document.querySelector('tr[data-caso="' + id + '"]'), ids[4], { timeout: 15000 });
+    contem(await pagina.textContent('#avisos-flutuantes'), '2 casos excluídos.');
+    igual(await aVista(), '', 'a 9800001 deixou de ser repetida');
+    igual(await pagina.isVisible('#rep-vazio'), true);
+    await pagina.fill('#rep-busca', '9800002');
+    igual(await aVista(), '7-9800002', 'a outra ainda tem dois casos');
+    igual(naPlanilha('BASE_RET').filter((l) => /^980000/.test(String(l['número da proposta'])))
+      .map((l) => l['nome do cliente']).join(' | '), 'Um, o antigo | Dois, o antigo | Dois, a trabalhada');
 
     await pagina.click('[data-modo-repetidas="qualquer"]');
     igual(await pagina.getAttribute('[data-modo-repetidas="qualquer"]', 'aria-pressed'), 'true');
-    contem(await pagina.textContent('#config-lista'), 'em qualquer mês');
-    // A Importação da regra 2 deixou a 9900001 duas vezes? Não: a do lote foi pulada.
-    igual(await pagina.locator('.repetida-grupo', { hasText: '7-9900001' }).count(), 0);
-
-    await pagina.click('[data-excluir-repetida="' + ids[1] + '"]');
-    await pagina.waitForSelector('#confirmar-exclusao', { timeout: 10000 });
-    contem(await pagina.textContent('#dialogo-exclusao'), 'excluir o caso ' + ids[1]);
-    await pagina.click('#confirmar-exclusao');
-    await pagina.waitForFunction((id) => !document.querySelector('[data-excluir-repetida="' + id + '"]'),
-      ids[1], { timeout: 10000 });
-    igual(await pagina.locator('.repetida-grupo', { hasText: '7-9800001' }).count(), 0, 'o grupo some: sobrou um caso');
-    const ficaram = naPlanilha('BASE_RET').filter((l) => l['número da proposta'] === '9800001'
-      || String(l['número da proposta']) === '9800001');
-    igual(ficaram.length, 1);
-    igual(ficaram[0]['nome do cliente'], 'Repetida antiga');
+    contem(await pagina.textContent('#config-lista .config-titulo'), 'em qualquer mês');
+    igual(await marcados(), '', 'as marcas são de cada modo');
   });
 
   await navegador.close();
