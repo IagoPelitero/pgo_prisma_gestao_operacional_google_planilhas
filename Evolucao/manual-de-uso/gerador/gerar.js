@@ -289,22 +289,31 @@ passo('Importação 2/4: confira as colunas', 'importacao-2', [
   ['Para onde vai cada coluna', 'Ajuste se estiver errado. A caixa "procurar…" ajuda a achar a coluna.'],
   ['A etiqueta', '"ligada" entra; "não entra" fica de fora; "como na última importação" foi lembrada.'],
   ['A faixa do pé', 'Resume o que vai acontecer e tem o botão de importar.'],
-], 'Coluna que não interessa? Deixe em "— não trazer —".');
+], 'Coluna que não interessa? Deixe em "— não trazer —". Trocou uma coluna depois de conferir? Clique em "Conferir de novo".');
+
+passo('Importação 2/4: as propostas repetidas', 'importacao-repetidas', [
+  ['Neste mês', 'Já vêm em "Pular". O "Manter os dois" traz assim mesmo.'],
+  ['Em outro mês', 'A escolha é sua: enquanto falta escolher, o Importar não libera.'],
+  ['Mais de uma vez nesta planilha', 'Entra "Só a primeira", ou "Manter todas".'],
+  ['Os números', 'Mudam na hora, a cada escolha.'],
+  ['A faixa do pé', 'Diz o que ainda falta para importar.'],
+], 'Este quadro só aparece quando há repetidas. Embaixo de cada grupo está quais são: a proposta, o status e com quem está.');
 
 passo('Importação 3/4: opções do lote', 'importacao-3', [
   ['Nome do lote', 'Aparece em "Origem da importação".'],
-  ['Não repetir o que já entrou', 'O que já está no Prisma é pulado.'],
-  ['Dividir entre', 'Quem recebe, em partes iguais.'],
+  ['Não repetir o que já entrou', 'Compara pela proposta ou por coluna.'],
+  ['Começar por', 'Quem fica com a sobra da divisão.'],
+  ['Dividir entre', 'Quem recebe, e quantos casos leva.'],
   ['Status dos casos', 'Para quem veio sem status.'],
   ['Canal de origem', 'Obrigatório na RET.'],
   ['Mudar o status sozinho', 'Opcional: muda depois de X dias corridos.'],
-], 'Ninguém marcado em "Dividir entre"? Fica o analista que veio na planilha.');
+], '"Quem recebeu menos no mês" já vem marcado e equilibra sozinho. Ninguém marcado em "Dividir entre"? Fica o analista que veio na planilha.');
 
 passo('Importação 4/4: importar', 'importacao-4', [
   ['A faixa do pé', 'Resume o que vai acontecer: quantos casos, a divisão e o status.'],
   ['A confirmação', 'Diz quantos casos entram e em qual canal.'],
   ['Importar', 'Grava os casos. Pronto.'],
-], 'O "Importar" só libera sem pendência: na RET, com o Canal de origem escolhido. Desfazer depois é apagar linha por linha.');
+], 'O "Importar" só libera sem pendência: na RET, com o Canal de origem escolhido e as repetidas resolvidas. Desfazer depois é apagar linha por linha.');
 
 passo('Produtividade RECC', 'produtividade', [
   ['Canal', 'Escolha o canal para ver os números.'],
@@ -342,10 +351,18 @@ passo('Configurações: usuários', 'config-usuarios', [
 
 passo('Configurações: os dados da pessoa', 'config-usuario-form', [
   ['E-mail Google', 'É com ele que a pessoa entra.'],
-  ['Canal', 'O canal que ela atende (a equipe dela).'],
-  ['Nível de acesso', 'Define quais telas e ações ela tem.'],
+  ['Canais em que trabalha', 'Ligue um ou mais. Em cada um ela recebe lote e é da equipe.'],
+  ['Nível de acesso', 'Define quais telas, ações e canais ela enxerga.'],
   ['Pode entrar', 'Desmarque para tirar o acesso ao sistema.'],
-], 'Férias? Use "Recebendo casos", logo abaixo: a pessoa continua com acesso, só não recebe lote na importação.');
+], 'Trabalha em dois canais? Confira se o nível dela também enxerga os dois. Férias? Use "Recebendo casos", logo abaixo.');
+
+passo('Configurações: propostas repetidas', 'config-repetidas', [
+  ['Os dois modos', 'Repetida no mesmo mês, ou em qualquer mês.'],
+  ['Que ninguém trabalhou', 'Marca de uma vez as cópias paradas. "Todas" marca as outras também.'],
+  ['A caixa de cada caso', 'Marque ou desmarque um a um. Um caso sempre fica em cada proposta.'],
+  ['Já trabalhado', 'Alguém já mexeu nesta cópia: olhe antes de marcar.'],
+  ['Excluir', 'Pede a confirmação, com quantos casos de cada status vão sair.'],
+], 'A exclusão é definitiva e fica na auditoria. Só aparece na RET, para quem pode mexer em Configurações.');
 
 passo('Configurações: as listas (Ajustes Gerais)', 'config-listas', [
   ['Ajustes Gerais', 'As opções que aparecem nos campos de lista.'],

@@ -326,7 +326,7 @@ antigas `CHAT.*` da `CONFIG` deixaram de ser lidas.
 
 | Aba | Colunas |
 |---|---|
-| `USUARIOS` | `Id` · `Nome` · `Email` · `Canal que atende` · `CargoId` · `NivelAcessoId` · `Ativo` · `Matricula` · `DataCadastro` · `UltimoAcesso` |
+| `USUARIOS` | `Id` · `Nome` · `Email` · `CanalId` (os canais em que trabalha) · `CargoId` · `NivelAcessoId` · `Ativo` · `Matricula` · `DataCadastro` · `UltimoAcesso` |
 | `CORRETORAS` | `Id` · `Nome` · `Canal` · `SUSEP` · `Corretora` · `Segmento` |
 | `PRODUTOS` | `Id` · `Produto` · `CodigoProduto` |
 | `SUSEP_BLOQUEADAS` | `Id` · `SUSEP` · `NomeCorretora` · `CpfReincidente` · `Motivo` · `BloqueadaEm` |
@@ -341,6 +341,12 @@ código sem depender do texto, que muda.
 é pelo e-mail autenticado do Google conferido contra esta aba, e o nível de
 acesso decide o que a pessoa pode fazer. Sem `Email`, `NivelAcessoId` e `Ativo`
 não existe login nem permissão. As três colunas são obrigatórias.
+
+**`USUARIOS.CanalId` guarda um Id ou vários**, separados por ponto e vírgula: `1;2` (Etapa 106).
+É a mesma coluna de antes, então nenhum cadastro precisou de migração. Quem lê é
+`canaisDaPessoa_`, e quem pergunta "ela trabalha neste canal?" é `trabalhaNoCanal_`, no `Base.gs`
+— comparar a célula direto com um Id daria "não" para quem tem dois. Ela decide de quem a pessoa
+recebe lote e de quais equipes faz parte; **o que ela enxerga** é do nível de acesso.
 
 **`CORRETORAS`** responde a pergunta do segmento no formulário e no trabalho:
 `Diamante` · `Demais corretoras` · `Não encontrado` (quando a SUSEP não está na

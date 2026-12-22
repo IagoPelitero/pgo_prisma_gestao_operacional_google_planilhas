@@ -3,8 +3,8 @@
 O estado de cada etapa, o que ela entregou e o que falta. Atualizado a cada
 entrega.
 
-**Estado geral:** versão 1.87 — a última etapa entregue é a 87. A regra do número está
-na Etapa 68.
+**Estado geral:** a versão entregue é a da última etapa desta página. A regra do número
+está na Etapa 68.
 
 ---
 
@@ -5356,11 +5356,105 @@ combinações), varredura de cliques em tudo (133) e com a base suja (82), sem e
 
 ---
 
+## Etapa 106 — As repetidas com escolha, a divisão equilibrada, a pessoa de dois canais e o layout de Configurações (versão 2.06)
+
+**Pedido do PO (22/12/2026):** "preciso fazer alguns ajustes na aba importação. Ajuste 1 tive problemas
+porque não apareceu para escolher se quero manter os 2 ou pular […] toda vez vai em ordem alfabética
+crescente e queria que pudesse escolher em ordem decrescente para que não fique desequilibrada a
+distribuição. Criar um perfil de acesso que atenda 2 canais é possível? Preciso de uma melhoria visual em
+configurações propostas duplicadas. Quando tem muitas fica difícil excluir uma a uma". Aprovado sobre seis
+imagens: "1 a 2 a 3 b 4 a 5 a 6 a 7 a. Inclua a verificação e ajuste do layout na tela de configurações
+para que nada fique com formato fora do padrão".
+
+**As decisões:**
+
+| Pergunta | Decisão |
+|---|---|
+| A escolha das repetidas | Uma para **cada grupo** |
+| As deste mês e as da própria planilha | Já vêm em "Pular", e a pessoa troca. As de outro mês continuam **obrigatórias** |
+| A proposta escrita de outro jeito | **Fica como está**: não é reconhecida, e não há aviso |
+| Por quem a divisão começa | A → Z, Z → A e "quem recebeu menos no mês", a última já marcada |
+| A pessoa com dois canais | Recebe lote e faz parte da equipe **nos dois** |
+| O que se pode excluir nas repetidas | Qualquer caso, desde que **um fique** em cada proposta |
+| Os três defeitos achados | Consertar junto |
+
+**O que mudou:**
+
+1. **As repetidas, na Importação** (`Casos.gs`, `Importacao.html`): um quadro no passo 2 com até quatro
+   grupos — neste mês, em outro mês, na própria planilha e, quando se compara por uma coluna, o mesmo valor
+   nela. Cada um com os seus botões, a lista de quem está nele (com o número da linha na planilha de
+   origem) e os números da tela mudando na hora. As combinações das escolhas vêm contadas do servidor numa
+   ida só. Sem a escolha obrigatória, nada é gravado.
+2. **"Conferir de novo":** mudar uma coluna ou o "Não repetir" depois de conferir troca o botão do pé. O
+   mesmo acontece quando o servidor recusa porque a base mudou (achado 133).
+3. **Por quem a divisão começa:** as três ordens, com quantos casos cada um leva e quantos já recebeu no
+   mês. O rodízio só anda quando entrega um caso (achado 134). Simulados 20 lotes com 243 casos para 7
+   pessoas: sempre de A a Z, quem ficou com mais recebeu 48 e quem ficou com menos, 28; por "quem recebeu
+   menos no mês", 35 e 34.
+4. **A pessoa em dois canais** (`Base.gs`, `Entrada.gs`, `Indicadores.gs`, `Configuracoes.html`): um
+   interruptor por canal no cadastro. A coluna `CanalId` guarda "1;2", sem migração. Vale na divisão do
+   lote, na equipe da fila e da Produtividade (cada canal com a equipe dele) e na lista do aviso no Chat.
+5. **Propostas repetidas** (`Casos.gs`, `Base.gs`, `Configuracoes.html`): uma tabela só, com busca, filtros
+   de analista e status, "Que ninguém trabalhou", "Todas" e "Limpar", e a exclusão de todas as marcadas
+   numa confirmação. O servidor confere de novo, com a trava na mão, o status **e** o contato registrado:
+   o caso que alguém trabalhou depois que a tela abriu não sai. Apaga em rodadas de 50 pedaços, e a
+   auditoria é gravada antes de apagar.
+6. **O layout de Configurações**, conferido nas 11 seções, com o item aberto, em 12 larguras (achados 137 a
+   139). A conferência aponta 38 problemas na 2.05 e nenhum agora:
+   - os quadros de Níveis de acesso, Identidade e Usuários voltaram a caber no painel;
+   - em janela menor que 1280 px, ou no notebook com zoom, as seções vão para cima e a lista deixa de ficar
+     espremida; no celular, as seções ficam em duas colunas;
+   - em Painéis, as seis cores ficam numa linha só, os campos ao lado delas não esticam mais, as três abas
+     dividem a linha por igual e cada uma tem o título certo;
+   - enquanto uma seção carrega, não sobra mais um quadro em branco à direita;
+   - em Canais, os blocos do Chat e das datas extras têm a mesma moldura dos outros, e os status da aba 1
+     são cartões, como as colunas da fila;
+   - as caixinhas de marcar viraram os mesmos interruptores; as setas de ordem têm um desenho só;
+   - nomes no lugar dos códigos (níveis, tipos de campo, cores e ícones), plurais certos no lugar de "(s)",
+     e nenhum "Etapa N" à vista.
+
+**Defeitos achados no caminho e consertados:** a linha sem valor na coluna escolhida contava como repetida
+(achado 135); o caso excluído contava como "já no Prisma" (136); a cor que não existia (138); a proposta
+sem o código de origem aparecia com um traço na frente (140); clicar na palavra "Cor" de um cartão trocava a
+cor dele (141); a sombra do menu, que vazava pela borda no celular.
+
+**Testes:** `testes-206.js` (novo), 62 — os grupos e as escolhas, a conferência que venceu, as três ordens
+(o que a tela promete é o que a gravação faz, em todas as combinações), a pessoa de dois canais, a exclusão
+em lote e o layout. No navegador, os testes da Importação, dos Usuários e das Propostas repetidas foram
+reescritos para as telas novas. `conferir-responsividade.js` passou de 96 para 312 combinações e acusa
+também o que sai do próprio cartão.
+**Quebras de propósito** (29), todas pegas; ao lado, quantos testes falham em cada uma. Na Importação: o
+servidor importa sem a escolha → 3; a proposta deste mês e de outro vai para "outro mês" → 1; a linha sem
+valor é cópia → 1; o excluído conta como no Prisma → 1; a tela não trava o Importar → 1; a tela não percebe
+a conferência velha → 3. Na divisão: o rodízio anda no caso que já tem analista → 1; "quem recebeu menos"
+vira A a Z → 2; Z a A não inverte → 2; a conta da tela divide quem já tem analista → 1. Nos dois canais: só
+o primeiro recebe → 3; as equipes se somam → 1; o cadastro manda só o primeiro canal → 1. Nas repetidas: o
+caso trabalhado depois que a tela abriu é excluído → 1; com a trava na mão nada é conferido de novo → 2, ou
+só o status → 1; a proposta fica sem nenhum caso → 1; sem as rodadas → 2; a auditoria depois de apagar → 3;
+o Id em duas linhas é aceito → 1; as linhas saem de cima para baixo → 2; a marca continua em quem foi
+trabalhado → 1; "Que ninguém trabalhou" marca os trabalhados → 1; o traço na frente da proposta → 1. No
+layout: a classe com dois donos → 1; a cor que não existe → 1; "(s)" de volta → 1; o tipo mostra o código → 1;
+a palavra "Cor" troca a cor → 1.
+**Testes antigos ajustados:** os das regras da Importação e do analisador (testes-200, testes-importacao,
+testes-importacao-da-ret, testes-importacao-em-passos e testes-popups-da-importacao), o do nome da classe
+dos títulos (testes-visual-190), o do formulário da pessoa (testes-configuracoes) e o da versão
+(testes-205).
+**As fotos dos documentos:** o gerador tira também a dos Painéis e a do caso aberto, que eram tiradas à mão
+(a dos Painéis ainda mostrava o menu de setembro), três por vez e com as datas em português. O manual em
+apresentação tem 36 slides: entraram "Importação 2/4: as propostas repetidas" e "Configurações: propostas
+repetidas".
+Suíte 2185/2185 — e 2185/2185 rodando no fuso de São Paulo; ponta a ponta 66/66; responsividade (312
+combinações), varredura de cliques em tudo (133) e com a base suja (82), sem erro.
+
+**Versão:** 2.06. O Excel marca com ◆ o que mudou desde a 2.05.
+
+---
+
 ## O que ainda está em aberto
 
 | Assunto | Situação |
 |---|---|
-| **Escopo `EQUIPE`** | Implementado como "mesmo canal que atende", única noção de equipe que a estrutura tem. Se a operação usa hierarquia de supervisão, vira uma coluna nova em `USUARIOS` e só `filtrarPeloAlcance_` muda |
+| **Escopo `EQUIPE`** | Implementado como "trabalha no mesmo canal" (quem tem dois canais é das duas equipes, cada uma na sua base), única noção de equipe que a estrutura tem. Se a operação usa hierarquia de supervisão, vira uma coluna nova em `USUARIOS` e só `filtrarPeloAlcance_` muda |
 | **Logo da operação** | A chave `IDENTIDADE.LOGO_URL` aceita endereço `https` ou a imagem embutida em texto. Enquanto vazia, o nome faz as vezes da logo |
 | **Janela da fila e tema padrão** | Moram em `CONFIG` e ainda se ajustam só na planilha (a janela só vale para pedido sem período). São os próximos a ganhar tela |
 | **Apagar canal** | Criar um canal novo já passa por Configurações › Canais de trabalho (cria a aba; pede senha). Apagar não existe de propósito: o canal se desliga, e a aba com os casos fica |

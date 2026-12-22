@@ -13,13 +13,40 @@ const ret = t.chamar('canaisVisiveis_()').find((c) => c.aba === 'BASE_RET');
 const op = t.chamar('lerRegistros_')('CATALOGO').find((i) => i.Tipo === 'NIVEL_ACESSO' && i.Nome === 'Operação').Id;
 ['Ana Martins', 'Diego Castilho', 'Marcos Vieira'].forEach((nome, i) =>
   t.chamar('salvarUsuario')({ nome, email: 'a' + i + '@exemplo.com', nivelAcessoId: op, canalId: ret.id, ativo: true }));
-const COLADO = ['CPF\tnome do cliente\tnúmero da proposta\tvalor do prêmio\tmotivo\tstatus\tColuna estranha',
-  '10000000001\tMaria Souza\t7-0001234\t1200\tPortabilidade\t\tx',
-  '10000000002\tJoão Lima\t7-0001235\t980,50\tCoberturas\tPendente\ty',
-  '10000000003\tAna Prado\t7-0001236\t\tOutros\t\tz',
-  '10000000004\tPedro Alves\t7-0001237\t450\tOutros\t\tw'].join('\n');
+const COLADO = ['CPF\tnome do cliente\tCódigo origem da proposta\tnúmero da proposta\tvalor do prêmio\tstatus\tColuna estranha',
+  '10000000001\tMaria Souza\t7\t0001234\t1200\t\tx',
+  '10000000002\tJoão Lima\t7\t0001235\t980,50\tPendente\ty',
+  '10000000003\tAna Prado\t7\t0001236\t\t\tz',
+  '10000000004\tPedro Alves\t7\t0001237\t450\t\tw'].join('\n');
+const PEDIDO = { colunaQueIdentifica: '@PROPOSTA_NO_MES' };
+const conferir = (texto) => t.chamar('conferirImportacaoDeCasos')(ret.id,
+  Object.assign({ fonte: { tipo: 'colado', texto } }, PEDIDO));
+
+// Os casos que já estão na base: um lote deste mês (quantos cada um recebeu) e as
+// propostas que se repetem — neste mês e em outro.
+const HOJE = new Date();
+const quando = (meses, dia) => new Date(HOJE.getFullYear(), HOJE.getMonth() - meses, dia, 10);
+const caso = (numero, meses, dia, status, analista, mais) => Object.assign({ 'Código origem da proposta': '7',
+  'número da proposta': numero, 'data de recepção do protocolo': quando(meses, dia), status, analista }, mais || {});
+const naBase = (casos) => t.chamar('inserirVariosRegistros_')('BASE_RET', casos);
+naBase([5, 3, 4].flatMap((quantos, i) => Array.from({ length: quantos }, (_, n) =>
+  caso('00020' + i + n, 0, 1, 'Pendente', ['Ana Martins', 'Diego Castilho', 'Marcos Vieira'][i],
+    { 'Data da importação': HOJE, 'Origem da importação': 'Base de dezembro' }))));
+naBase([caso('0001238', 0, 1, 'Não trabalhado', 'Ana Martins'), caso('0001239', 2, 12, 'Não retido', 'Diego Castilho')]);
+
 const OPCOES = t.chamar('opcoesDaImportacaoDeCasos')(ret.id);
-const LAUDO = t.chamar('conferirImportacaoDeCasos')(ret.id, { fonte: { tipo: 'colado', texto: COLADO } });
+const LAUDO = conferir(COLADO);
+// A mesma planilha com três propostas que se repetem: uma em cada grupo.
+const COM_REPETIDAS = [COLADO, '10000000005\tCarla Dias\t7\t0001238\t610\t\tv',
+  '10000000006\tRui Nunes\t7\t0001239\t720\t\tu',
+  '10000000002\tJoão Lima\t7\t0001235\t980,50\tPendente\ty'].join('\n');
+const LAUDO_COM_REPETIDAS = conferir(COM_REPETIDAS);
+
+// Configurações › Propostas repetidas: três propostas com cópias, uma já trabalhada.
+naBase([caso('0001238', 0, 1, 'Não trabalhado', 'Marcos Vieira'), caso('0001301', 0, 1, 'Contatando', 'Ana Martins'),
+  caso('0001301', 0, 1, 'Não trabalhado', 'Diego Castilho'), caso('0001301', 0, 1, 'Não trabalhado', 'Marcos Vieira'),
+  caso('0001302', 0, 1, 'Não trabalhado', 'Ana Martins'), caso('0001302', 0, 1, 'Pendente', 'Diego Castilho')]);
+const REPETIDAS = t.chamar('propostasRepetidas')();
 
 const tirarAviso = (p) => p.evaluate(() => { const d = document.getElementById('dialogo-prazo'); if (d) d.remove(); });
 const ir = async (p, tela) => { await p.click('[data-tela="' + tela + '"] >> nth=0'); await p.waitForTimeout(1300); await tirarAviso(p); };
@@ -50,37 +77,41 @@ const FOTOS = [
   { id: 'corretoras', antes: async (p) => { await ir(p, 'tabelaCorretoras'); }, alvos: [['[data-aba-corretoras] >> nth=0', '[data-aba-corretoras] >> nth=-1'], '#procurar-corretora', '#nova-corretora', '[data-cadastrar-susep] >> nth=0'] },
   { id: 'importacao-1', antes: async (p) => { await ir(p, 'importacao'); await canal(p, 'RET'); await p.fill('#texto-colado', COLADO); }, alvos: ['[data-canal] >> nth=0', ['[data-fonte] >> nth=0', '[data-fonte] >> nth=-1'], '#texto-colado', '#conferir-importacao'] },
   { id: 'importacao-2', antes: async (p) => { await importar(p); await rolar(p, '.imp-numeros', 230); }, alvos: ['.imp-numeros', '.importacao-depara tbody tr >> nth=0 >> .imp-escolha', '[data-etiqueta-da-coluna="0"]', '.imp-barra'] },
-  { id: 'importacao-3', antes: async (p) => { await importar(p); await p.click('[data-analista="Ana Martins"]'); await p.click('[data-analista="Diego Castilho"]'); await p.waitForTimeout(300); await rolar(p, '.imp-quadros', 140); }, alvos: ['#nome-do-lote', '#coluna-que-identifica', '.imp-pessoas', '#status-do-lote', '#canal-de-origem-do-lote', '#agendar-dias'] },
+  { id: 'importacao-repetidas', antes: async (p) => { await importar(p, COM_REPETIDAS, LAUDO_COM_REPETIDAS); await rolar(p, '.imp-numeros', 130); }, alvos: ['.imp-repetida >> nth=0 >> .mostrar-grupo', '.imp-repetida.falta', '.imp-repetida >> nth=2 >> .mostrar-grupo', '.imp-numeros', '.imp-barra'] },
+  { id: 'importacao-3', antes: async (p) => { await importar(p); await p.click('[data-analista="Ana Martins"]'); await p.click('[data-analista="Diego Castilho"]'); await p.click('[data-analista="Marcos Vieira"]'); await p.waitForTimeout(300); await rolar(p, '.imp-quadros', 110); }, alvos: ['#nome-do-lote', '#coluna-que-identifica', '.imp-comecar', '.imp-pessoas', '#status-do-lote', '#canal-de-origem-do-lote', '#agendar-dias'] },
   { id: 'importacao-4', antes: async (p) => { await importar(p); await p.click('[data-analista="Ana Martins"]'); await p.click('[data-analista="Diego Castilho"]'); await p.selectOption('#canal-de-origem-do-lote', { index: 1 }); await p.waitForTimeout(300); await p.click('#importar-agora'); await p.waitForTimeout(700); }, alvos: ['.imp-barra', '#titulo-aviso', '#confirmar-aviso'] },
   { id: 'produtividade', antes: async (p) => { await ir(p, 'produtividade'); }, alvos: ['[data-canal] >> nth=0', '[data-periodo] >> nth=0', '#exportar-relatorio', '#analitico .cartoes, #analitico [data-cartao-total] >> nth=0'] },
   { id: 'produtividade-prazos', antes: async (p) => { await ir(p, 'produtividade'); await rolar(p, '#titulo-dos-prazos', 120); }, alvos: ['[data-prazo] >> nth=0', 'main >> text=Passaram do prazo >> nth=0', '[data-tabela] >> nth=0'] },
   { id: 'exportar', antes: async (p) => { await ir(p, 'produtividade'); await p.click('#exportar-relatorio'); await p.waitForTimeout(1000); }, alvos: ['select:visible >> nth=-1', 'text=Casos que vieram da Central', 'text=Marcar todas', 'button:has-text("Conferir") >> nth=-1'] },
   { id: 'config', antes: async (p) => { await ir(p, 'configuracoes'); }, alvos: ['#config-secoes', '#canal-da-config', '#novo-campo', '#busca-de-campos', '[data-campo] >> nth=0'] },
   { id: 'config-usuarios', antes: async (p) => { await ir(p, 'configuracoes'); await p.click('[data-secao="usuarios"]'); await p.waitForTimeout(900); }, alvos: ['[data-secao="usuarios"]', '#novo-usuario', '[data-usuario] >> nth=0'] },
-  { id: 'config-usuario-form', antes: async (p) => { await ir(p, 'configuracoes'); await p.click('[data-secao="usuarios"]'); await p.waitForTimeout(900); await p.click('[data-usuario] >> nth=0'); await p.waitForTimeout(900); }, alvos: ['#form-usuario input >> nth=1', '#form-usuario select >> nth=0', '#form-usuario select >> nth=2', '#form-usuario >> text=Pode entrar'] },
+  { id: 'config-usuario-form', antes: async (p) => { await ir(p, 'configuracoes'); await p.click('[data-secao="usuarios"]'); await p.waitForTimeout(900); await p.click('[data-usuario] >> nth=0'); await p.waitForTimeout(900); await rolar(p, '#form-usuario', 100); }, alvos: ['#cfg-email', '#cfg-canais-da-pessoa', '#cfg-nivel', '#form-usuario >> text=Pode entrar'] },
+  { id: 'config-repetidas', antes: async (p) => { await responder(p, { propostasRepetidas: REPETIDAS }); await ir(p, 'configuracoes'); await p.click('[data-secao="propostas"]'); await p.waitForTimeout(900); await p.click('#rep-paradas'); await p.waitForTimeout(400); }, alvos: [['[data-modo-repetidas] >> nth=0', '[data-modo-repetidas] >> nth=-1'], '#rep-paradas', '.rep-tabela .rep-marca input:checked >> nth=0', '.rep-chip.trabalhado >> nth=0', '#rep-excluir'] },
   { id: 'config-listas', antes: async (p) => { await ir(p, 'configuracoes'); await p.click('[data-secao="catalogo"]'); await p.waitForTimeout(900); }, alvos: ['[data-secao="catalogo"]', '#config-lista select >> nth=0', 'text=Novo item', 'main >> text=Subscrição >> nth=0'] },
   { id: 'config-paineis', antes: async (p) => { await ir(p, 'configuracoes'); await p.click('[data-secao="paineis"]'); await p.waitForTimeout(900); }, alvos: ['[data-secao="paineis"]', ['text=Cards do Trabalho', 'text=Gráficos da Produtividade RECC'], 'main >> text=Nome do card >> xpath=..'] },
   { id: 'config-sinalizadores', antes: async (p) => { await ir(p, 'configuracoes'); await p.click('[data-secao="sinalizadores"]'); await p.waitForTimeout(900); }, alvos: ['[data-secao="sinalizadores"]', 'text=Novo sinalizador', 'main >> text=Prazo de retorno >> nth=0'] },
 ];
 
-async function importar(p) {
+/** Troca a resposta de algumas funções do servidor pela que foi calculada lá em cima. */
+const responder = (p, respostas) => p.evaluate((prontas) => {
+  const original = google.script.run;
+  function chamada(ok, erro) {
+    const base = original.withSuccessHandler(ok || function () {}).withFailureHandler(erro || function () {});
+    return new Proxy({}, { get(_, nome) {
+      if (nome === 'withSuccessHandler') return (f) => chamada(f, erro);
+      if (nome === 'withFailureHandler') return (f) => chamada(ok, f);
+      if (prontas[nome]) return () => setTimeout(() => ok(JSON.parse(JSON.stringify(prontas[nome]))), 60);
+      return base[nome];
+    } });
+  }
+  google.script.run = chamada(null, null);
+}, respostas);
+
+async function importar(p, texto, laudo) {
   await ir(p, 'importacao'); await canal(p, 'RET');
-  await p.evaluate(([laudo, opcoes]) => {
-    const original = google.script.run;
-    function chamada(ok, erro) {
-      const base = original.withSuccessHandler(ok || function () {}).withFailureHandler(erro || function () {});
-      return new Proxy({}, { get(_, nome) {
-        if (nome === 'withSuccessHandler') return (f) => chamada(f, erro);
-        if (nome === 'withFailureHandler') return (f) => chamada(ok, f);
-        if (nome === 'conferirImportacaoDeCasos') return () => setTimeout(() => ok(laudo), 60);
-        if (nome === 'opcoesDaImportacaoDeCasos') return () => setTimeout(() => ok(opcoes), 60);
-        return base[nome];
-      } });
-    }
-    google.script.run = chamada(null, null);
-  }, [LAUDO, OPCOES]);
+  await responder(p, { conferirImportacaoDeCasos: laudo || LAUDO, opcoesDaImportacaoDeCasos: OPCOES });
   await canal(p, 'Mesa'); await canal(p, 'RET');
-  await p.fill('#texto-colado', COLADO);
+  await p.fill('#texto-colado', texto || COLADO);
   await p.click('#conferir-importacao');
   await p.waitForSelector('#importar-agora', { timeout: 15000 });
   if (await p.locator('#confirmar-aviso').count()) await p.click('#confirmar-aviso');
@@ -92,10 +123,13 @@ async function importar(p) {
   const arquivo = __dirname + '/alvos.json';
   const saida = fs.existsSync(arquivo) ? JSON.parse(fs.readFileSync(arquivo)) : {};
   const b = await chromium.launch({ args: ['--lang=pt-BR'], env: Object.assign({}, process.env, { LANG: 'pt_BR.UTF-8', LANGUAGE: 'pt_BR' }) });
-  for (const foto of FOTOS) {
-    if (SOH && SOH.indexOf(foto.id) < 0) continue;
+  const fila = FOTOS.filter((foto) => !SOH || SOH.indexOf(foto.id) >= 0);
+  // Três por vez: cada foto abre a prévia do zero, então uma não espera a outra.
+  const tirar = async () => { for (let foto = fila.shift(); foto; foto = fila.shift()) await umaFoto(foto); };
+  const umaFoto = async (foto) => {
     const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
     const p = await ctx.newPage();
+    p.setDefaultTimeout(8000);   // um alvo que sumiu aparece logo, em vez de prender a volta inteira
     await p.goto('file://' + R + 'Evolucao/previa/' + (foto.pagina || 'sistema.html'));
     await p.waitForTimeout(2000);
     if (foto.id !== 'aviso-prazo') await tirarAviso(p);
@@ -119,7 +153,8 @@ async function importar(p) {
       console.log('ok', foto.id);
     } catch (e) { console.log('ERRO', foto.id, e.message.split('\n')[0]); }
     await ctx.close();
-  }
+  };
+  await Promise.all([tirar(), tirar(), tirar()]);
   fs.writeFileSync(arquivo, JSON.stringify(saida, null, 1));
   await b.close();
 })();

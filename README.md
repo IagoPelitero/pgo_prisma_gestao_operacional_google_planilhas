@@ -40,8 +40,9 @@ gravação protegida contra duplicidade.
 todos os canais, nos casos arquivados no histórico e na base do sistema anterior.
 
 **Importação** — traz uma base inteira de outra planilha: o de-para das colunas
-é sugerido e lembrado, a conferência diz o que vai entrar antes de gravar, os
-repetidos são pulados e os casos são divididos entre os analistas.
+é sugerido e lembrado, a conferência diz o que vai entrar antes de gravar, cada
+grupo de repetidos tem a sua escolha (pular ou manter) e os casos são divididos
+entre os analistas, começando por quem recebeu menos no mês.
 
 **Produtividade** — gráficos configuráveis por canal, em que clicar numa barra
 lista os casos daquele número; tentativas até o sucesso por analista e por
@@ -104,7 +105,7 @@ sistema inteiro a um clique.
 
 Cada versão só é entregue quando passa por:
 
-- **2126 testes** automatizados, que simulam a planilha e o Apps Script;
+- **2185 testes** automatizados, que simulam a planilha e o Apps Script;
 - **testes de ponta a ponta** num navegador de verdade;
 - uma **varredura que clica em tudo**, inclusive com dados malformados;
 - a **conferência de responsividade** em todas as telas e larguras de tela;

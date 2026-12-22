@@ -87,7 +87,7 @@ Dentro de `Evolucao/`:
 | [`04-bugs-capturados.md`](04-bugs-capturados.md) | Todo defeito encontrado, com sintoma, causa e defesa |
 | [`05-progresso.md`](05-progresso.md) | O estado de cada uma das 14 etapas |
 | [`06-o-que-e-configuravel.md`](06-o-que-e-configuravel.md) | O que se ajusta pela tela, o que só na planilha e o que ainda não se ajusta |
-| `Testes/` | A suíte: 1918 testes, que rodam no computador com `node` |
+| `Testes/` | A suíte: 2185 testes, que rodam no computador com `node` |
 | `imagens/` | As telas |
 
 ---
@@ -316,10 +316,11 @@ node Evolucao/Testes/conferir-responsividade.js
 ```
 
 Abre a prévia num navegador de verdade e percorre **as 7 telas em 12
-larguras** — do monitor de 1600px ao celular de 320px —, procurando a página
-rolar na horizontal e o elemento que escapou da janela. Tabela dentro de uma
-caixa que rola de propósito não conta: rolar a tabela é a solução, não o
-problema.
+larguras** — do monitor de 1600px ao celular de 320px — e, desde a 2.06, **cada
+uma das 11 seções de Configurações com um item aberto**: 312 combinações, em meio
+minuto. Procura a página rolar na horizontal, o elemento que escapou da janela **ou
+do próprio cartão**, e um texto por cima de outro. Tabela dentro de uma caixa que
+rola de propósito não conta: rolar a tabela é a solução, não o problema.
 
 Precisa do Playwright, e por isso fica **fora** da suíte: `rodar.js` roda com
 `node` puro, sem instalar nada, e essa promessa vale mais do que ter tudo num
@@ -412,13 +413,13 @@ sua planilha, compare em **Apps Script › Execuções** a duração de `resumoD
 node Evolucao/Testes/rodar.js
 ```
 
-1918 testes. O critério de aceite é **cinco execuções seguidas sem falha** —
+2185 testes. O critério de aceite é **cinco execuções seguidas sem falha** —
 rodar uma vez não detecta teste instável.
 
 A suíte roda contra um Google Planilhas falso que **converte valores igual ao
 de verdade**: numa célula de formato Geral, `'00000010'` vira `10` e
 `'000000E1'` vira `0`. Há um teste dedicado só a provar que o simulador
-realmente corrompe — sem ele, os outros 1034 não valeriam nada.
+realmente corrompe — sem ele, os outros não valeriam nada.
 
 ## Ver as telas sem publicar
 
@@ -1173,7 +1174,7 @@ e não trocar de assunto.
 |---|---|
 | **Bloqueado** | a tela não abre — some do menu |
 | **Próprios** | só os casos da própria pessoa |
-| **Equipe** | quem atende o mesmo canal que ela *(o padrão)* |
+| **Equipe** | quem trabalha no mesmo canal que ela *(o padrão)* — com dois canais, a equipe do canal aberto |
 | **Canal** | o canal inteiro, de todos os analistas |
 
 Isso é **independente do "até onde enxerga"** do nível. Um analista com escopo
@@ -1639,10 +1640,13 @@ tela existir**:
    última importação** ou **não entra**. As três primeiras linhas, já traduzidas,
    ficam em "Ver as 3 primeiras linhas como vão ficar". Se houver algum ponto de atenção
    (repetidas, nomes fora do cadastro, linhas em branco, limite), um **pop-up**
-   lista todos de uma vez (Etapa 57).
+   lista todos de uma vez (Etapa 57). As **repetidas** aparecem logo abaixo dos
+   números, em grupos, cada um com a sua escolha (versão 2.06, ver
+   "As repetidas: um grupo, uma escolha").
 3. **Opções do lote.** Cada opção num quadro, com uma linha de explicação embaixo:
    status, data de recepção, canal de origem (na RET, obrigatório), mudança agendada
-   e quem recebe o lote (os analistas são botões que se marcam).
+   e quem recebe o lote (os analistas são botões que se marcam) — com **por quem a
+   divisão começa** e quantos casos cada um leva.
 4. **Importar.** Uma faixa presa ao pé da tela resume o que vai acontecer — "12
    casos vão entrar em RET · Divididos entre Ana, Diego · status Não trabalhado" —
    ao lado do botão, que confirma no pop-up do sistema.
@@ -1655,8 +1659,8 @@ numa base que já está sendo trabalhada.
 | O que a importação resolve | Como |
 |---|---|
 | Os cabeçalhos são os da OUTRA planilha | Casa nome com nome e sugere; a pessoa corrige o que não reconheceu |
-| A base chega sem responsável | Rodízio em partes iguais entre os analistas marcados — e só entram na lista quem é **do canal escolhido** e está **disponível** |
-| A base repete toda semana | Escolhendo a coluna que identifica o caso — CPF, nº da proposta —, o que já está dentro é **pulado**, e o laudo diz quantos. Na RET já vem marcada a **proposta no mesmo mês** (ver abaixo) |
+| A base chega sem responsável | Rodízio em partes iguais entre os analistas marcados — só entra na lista quem **trabalha no canal escolhido** e está **disponível**. A tela mostra quantos casos cada um leva, e deixa escolher por quem a divisão começa |
+| A base repete toda semana | O que já está no Prisma, ou se repete na própria planilha, aparece **em grupos**, e em cada um a pessoa escolhe **pular** ou **manter**. Na RET a comparação é pela proposta; nos outros canais, pela coluna que identifica o caso — o CPF, por exemplo (ver abaixo) |
 | O caso precisa nascer trabalhável | Entra com o status padrão do canal: "Não trabalhado", na RET; "Aguardando", no VG. Na **Mesa Diamante entra sem status** — pedido do PO: *"casos de importação da Mesa não têm status e só devem contar quando for alterado para Em andamento"*. O "Em andamento" carimba a data de onde contam as 48 horas, e a importação não inventa essa data: ela nasce quando alguém põe o caso em Em andamento. A tela da Importação avisa. **Desde a Etapa 39 a pessoa escolhe**, no passo da conferência, o **status de todos os casos do lote** — qualquer status do canal, ou "sem status" (pedido do PO: *"Escolher importação deve permitir que eu delegue o status de origem para todos os casos"*). Vale para os casos que vieram **sem** status na planilha (o que a planilha trouxe fica), e **não carimba**: nenhuma data de status nasce na importação |
 | De onde veio cada caso | Grava o **nome do lote** e a **data**, que é o que faz o gráfico existir |
 
@@ -1671,55 +1675,61 @@ Cada planilha escreve data e número de um jeito (versão 2.05):
 - **Número no padrão americano** ("1,234.56", de planilha configurada em inglês) é
   1.234,56. O brasileiro ("1.234,56", "R$ 1.234,56", "1234,56") continua igual.
 
-### A mesma proposta não vai para a divisão duas vezes
+### As repetidas: um grupo, uma escolha (versão 2.06)
 
-Na RET aconteceu: a mesma proposta foi incluída duas vezes, para pessoas
-diferentes. Agora a Importação da RET já abre com **"Proposta no mesmo mês"**
-marcada em "Não repetir o que já entrou":
+Pedido do PO: *"não apareceu para escolher se quero manter os 2 ou pular"*. No
+passo 2, logo abaixo dos números, um quadro junta as repetidas em **grupos**. Cada
+grupo tem os seus dois botões:
 
-- **Código e número iguais, no mesmo mês do caso**, são a mesma proposta. Se
-  ela já está na base naquele mês, ou aparece de novo **no próprio arquivo**,
-  a linha é pulada **antes do rodízio** — não chega a analista nenhum, e não
-  ocupa a vez de ninguém na divisão.
-- **Outro mês é pedido novo**, e entra — a mesma regra do selo do cadastro.
-  `7-0000123` e `8-0000123` são propostas diferentes.
-- **O mês é o da importação** (Etapa 45, pedido do PO: "ao invés de 30 dias
-  vamos limitar apenas no mês vigente da importação"). Importando em outubro,
-  toda proposta do arquivo é conferida contra os casos de **outubro** no Prisma —
-  pela data de recepção do protocolo; o caso sem ela, pela data em que entrou —
-  e contra as outras linhas do próprio arquivo.
-- **O laudo diz o porquê, separado**: quantas "**já estão no Prisma em outubro de
-  2026**" e quantas "**se repetem na própria planilha** (entra só a primeira)",
-  com as propostas de cada motivo (até 50 de cada). O número que ele promete é o
-  que a gravação faz; quando nada entraria, o recado separa os dois motivos.
-- **Dá para desmarcar** ("trazer tudo") ou trocar por uma coluna. Canal sem
-  proposta em pedaços (a Mesa, o VG) não tem a opção.
+| O grupo | O que é | Como já vem | Os botões |
+|---|---|---|---|
+| **Já estão no Prisma neste mês** (dezembro de 2026) | A proposta do arquivo já tem caso na RET, no mês de hoje | Pular | Pular · Manter os dois |
+| **Já estão no Prisma em outro mês** | Já tem caso na RET em outro mês, em qualquer status | **Falta escolher**: o Importar espera | Pular · Manter os dois |
+| **Aparecem mais de uma vez nesta planilha** | A mesma proposta em duas linhas ou mais do arquivo | Só a primeira | Só a primeira · Manter todas |
+| **Já estão no Prisma com o mesmo valor em** *(a coluna)* | Só quando o "Não repetir" é por uma coluna, como o CPF | Pular | Pular · Manter os dois |
 
-### A proposta que já está no Prisma (regra 2)
+- **Os números mudam na hora** em que se clica: os de cima, os prêmios, quantos casos
+  cada analista leva e a faixa do pé. Nada é lido de novo na planilha.
+- **Quem está no grupo** aparece embaixo dele: as duas primeiras à vista, e as outras
+  em "ver as 12" (até 50 por grupo). Com o status e o analista do caso que está no
+  Prisma — ou o mês dele, quando é outro —, ou com **o número das linhas** na planilha
+  de origem.
+- **Grupo sem escolha fica em âmbar**, com "falta escolher", e o Importar fica travado.
+  A faixa do pé diz o que falta. O servidor também recusa ("Nada foi gravado"), para
+  uma página antiga não passar por cima.
+- **Uma linha cai num grupo só do Prisma**: a proposta que tem caso neste mês e também
+  em outro é do grupo "neste mês". A que está no Prisma e ainda se repete no arquivo
+  aparece nos dois grupos, e conta uma vez no título ("4 propostas repetidas").
+- **"Só a primeira" é a primeira que entra.** As repetidas que ficam de fora saem
+  **antes do rodízio**: não chegam a analista nenhum, e não ocupam a vez de ninguém.
+- **Depois de gravar**, o mesmo quadro diz o que aconteceu com cada grupo ("Ficaram de
+  fora", "Entraram mesmo assim", "Entrou só a primeira"), e a auditoria do lote guarda a
+  decisão de cada um.
 
-Pedido do PO (versão 2.00): além da regra do mesmo mês, a Importação da RET
-olha o Prisma inteiro. Se a proposta do arquivo **já existe no Prisma — em
-qualquer mês, em qualquer status** —, o passo 2 mostra um quadro:
+**O que conta como a mesma proposta.** O código **e** o número iguais: `7-0000123` e
+`8-0000123` são propostas diferentes. O mês é o da **importação** (Etapa 45, pedido do
+PO), e não o da data que a planilha traz; o caso que está no Prisma conta pelo mês da
+data de recepção e, sem ela, pelo dia em que entrou. **Caso excluído não conta**, em
+grupo nenhum. Linha **sem valor** na coluna escolhida não é repetida de outra sem valor:
+entra. E só há grupo quando a comparação é exata: a proposta escrita de outro jeito
+(com o código e o número numa coluna só, por exemplo) não é reconhecida — decisão do PO.
 
-> **3 proposta(s) desta planilha já estão no Prisma em outro mês**: **7-0000123**
-> (outubro de 2026 · Retido), … O que fazer com elas?
-> ◯ Pular as 3 ◯ Manter as 3 (importar mesmo assim)
+**"Não repetir o que já entrou"**, no passo 3, diz por onde comparar:
 
-- **Uma decisão só, para todas**: pular ou manter. Ao escolher, a conferência
-  roda de novo, e os números de cima e a faixa do pé passam a dizer o que vai
-  acontecer.
-- **O Importar fica travado até a escolha** — o botão, a faixa do pé ("escolha o
-  que fazer com as 3 proposta(s)…") e o aviso da conferência dizem o porquê. O
-  servidor também recusa importar sem ela ("Nada foi gravado"), para uma página
-  antiga não passar por cima.
-- **O mês e o status** são os do caso **mais recente** daquela proposta no Prisma.
-- **A regra 1 continua igual**: a do mesmo mês é pulada sozinha e não entra neste
-  quadro — por isso o título diz "em outro mês". Desmarcada a regra 1, a do mesmo
-  mês também cai aqui.
-- **Caso excluído não conta.** Trocar o arquivo, o canal ou recomeçar pede a
-  escolha de novo. O resultado mostra "Já estavam no Prisma, puladas", e a
-  auditoria da importação diz "N já no Prisma: puladas" (ou "mantidas").
-- **Só a RET** (o canal com a proposta em pedaços).
+| Escolha | O que acontece |
+|---|---|
+| **Proposta no mesmo mês** *(o padrão na RET)* | Os três primeiros grupos da tabela, como estão nela |
+| **Uma coluna** | O grupo da coluna. Na RET, a proposta que já está no Prisma também aparece, e espera a escolha |
+| **Trazer tudo** | Na RET, a que já está no Prisma continua esperando a escolha, e a repetida na planilha vem em "Manter todas" |
+
+O canal sem proposta (a Mesa, o VG) só compara por uma coluna.
+
+**Conferir de novo.** Trocar uma coluna do de-para, ou o "Não repetir", depois de
+conferir muda o botão do pé para **Conferir de novo**: os números e as escolhas da tela
+são os de antes da troca. Era este o defeito relatado: a tela deixava importar, o
+servidor achava as repetidas e recusava pedindo uma escolha que não estava em lugar
+nenhum. O mesmo botão aparece se alguém importar as mesmas propostas entre a sua
+conferência e o seu Importar.
 
 ### A mudança de status agendada
 
@@ -1830,12 +1840,13 @@ Desde a Etapa 48:
 Duas regras, as duas do PO, e as duas sobre não mandar caso para quem não vai
 trabalhá-lo:
 
-**Só quem é do canal escolhido.** *"Quero que quando for importar escolha o
+**Só quem trabalha no canal escolhido.** *"Quero que quando for importar escolha o
 canal e ele distribua apenas para o canal que escolhi."* Antes o canal só
 ordenava a lista e todo mundo aparecia. Hoje ele trava: analista da Mesa não
 entra na divisão de um lote da RET, e quem administra — que não pertence a
 canal nenhum — também não, porque receber lote não é trabalho de quem
-administra.
+administra. Quem tem **dois canais** no cadastro (versão 2.06, ver "A pessoa que
+trabalha em dois canais") aparece na lista dos dois.
 
 **Só quem está disponível.** Cada pessoa tem uma **disponibilidade** em
 Configurações › Usuários: *Disponível*, *Férias* ou *Afastado* — e a operação
@@ -1852,6 +1863,33 @@ Quem ficou de fora **aparece na tela, com o motivo**: "Fora da divisão hoje:
 Patrícia Nunes — Férias". Sem isso, a coordenação procura um nome que ela sabe
 que trabalha ali, não acha, e a única conclusão possível é "o sistema está
 errado".
+
+### Por quem a divisão começa (versão 2.06)
+
+Pedido do PO: *"toda vez vai em ordem alfabética crescente e queria que pudesse
+escolher em ordem decrescente, para que não fique desequilibrada a distribuição"*. O
+lote sai em partes iguais, em rodízio. Quando a conta não fecha — 11 casos para 3
+pessoas dão 4, 4 e 3 —, a **sobra** fica com quem começa, e eram sempre os primeiros
+nomes da lista. Agora, em **Começar por**:
+
+| Ordem | Quem começa |
+|---|---|
+| **A → Z** | Os primeiros da ordem alfabética, como era |
+| **Z → A** | Os últimos |
+| **Quem recebeu menos no mês** *(já vem marcada)* | Quem tem menos casos importados neste mês. Empatados, de A a Z |
+
+- **Cada nome diz a conta dele**: quantos casos **deste lote** a pessoa leva e quantos já
+  estão com ela **no mês**. Embaixo, a tela diz com quem fica a sobra.
+- **"No mês"** são os casos **importados** neste mês, naquele canal, que estão com a
+  pessoa **agora**: o caso que mudou de mãos conta para quem está com ele. O cadastrado à
+  mão não é lote, e o excluído não conta.
+- **O caso que já traz o analista na planilha fica com ele**, e não gasta a vez de
+  ninguém. Antes gastava: numa planilha com um caso sim, um não, a mesma pessoa levava
+  todos os que estavam sem analista.
+- **A ordem é de cada lote.** O próximo abre de novo em "Quem recebeu menos no mês". A
+  auditoria do lote diz a ordem usada, e o resultado diz quantos cada um recebeu.
+
+---
 
 Na Produtividade RECC, dois gráficos respondem ao que a operação pediu — *"no
 dia 05 incluímos 100 casos da base de inadimplentes Vida Presente"*: **casos
@@ -1985,8 +2023,8 @@ Kathe — 0/6
   recebido no mês anterior soma no mês anterior, e a de um caso recebido no mês novo, no mês novo:
   as duas somas não se misturam.
 - **Quanto falta:** a meta do mês menos o acumulado. Passou da meta: "Meta de novembro batida!".
-- **A lista:** os analistas **da RET disponíveis hoje** — ativos no cadastro de Usuários, com o canal
-  RET, sem férias nem afastamento (a mesma regra da divisão de casos na Importação), em ordem
+- **A lista:** os analistas **da RET disponíveis hoje** — ativos no cadastro de Usuários, com a RET
+  entre os canais em que trabalham, sem férias nem afastamento (a mesma regra da divisão de casos na Importação), em ordem
   alfabética. Cada um com as retenções de hoje ("Data reteve" de hoje) sobre a meta do dia — de
   qualquer mês: é a produção do dia (decisão do PO, Etapa 98). Zera sozinho na virada do dia.
   Bateu a meta: 🎯.
@@ -2146,7 +2184,9 @@ barrado.
 
 Três colunas: os **assuntos** à esquerda, os **itens** no meio, as
 **propriedades** do que foi escolhido à direita. Nada é gravado sem apertar
-Salvar.
+Salvar. Numa janela menor que 1280 px — ou no notebook com zoom —, os assuntos vão
+para cima, em faixas, e os itens e as propriedades dividem a largura; no celular,
+fica tudo numa coluna (versão 2.06).
 
 Na lista de campos (Etapa 75), **"Procurar campo pelo nome"** acha o campo sem
 rolar a lista — sem acento nem caixa, inclusive os desligados —, e os **campos
@@ -2243,28 +2283,78 @@ para algo que não existe aparece marcado aqui, e não impede de salvar os outro
 
 ![Os cartões e os gráficos](imagens/tela-configuracoes-paineis.png)
 
+### A pessoa que trabalha em dois canais (versão 2.06)
+
+Pedido do PO: *"criar um perfil de acesso que atenda 2 canais é possível?"*. Em
+Configurações › **Usuários**, o quadro **"Canais em que trabalha"** tem um interruptor
+por canal: um, dois, quantos precisar — ou nenhum, que é o caso de quem administra. Em
+cada canal marcado, a pessoa:
+
+- **recebe lote** na Importação daquele canal, se estiver "Disponível";
+- **faz parte da equipe** daquele canal, na fila (nível com alcance "Equipe") e na
+  Produtividade RECC. As equipes não se somam: na RET ela vê a da RET; na Mesa, a da Mesa;
+- na RET, entra na lista do aviso de retenção no Google Chat.
+
+> **O que ela enxerga é outra coisa.** Quais canais abrem para a pessoa é do **nível de
+> acesso** dela (Configurações › Níveis de acesso). Para trabalhar nos dois, marque os dois
+> canais no cadastro **e** confira se o nível dela enxerga os dois.
+
+Nenhum cadastro precisa ser refeito: quem tinha um canal continua com ele. Na planilha, a
+coluna `CanalId` da aba USUARIOS guarda os Ids separados por ponto e vírgula (`1;2`). O
+canal que a pessoa tinha e que foi desligado continua marcado, com o aviso, e só sai se
+alguém o desmarcar.
+
 ### Propostas repetidas (o analisador)
 
 Configurações › **Propostas repetidas** (versão 2.00, pedido do PO) mostra as
-propostas que estão **mais de uma vez na RET**, em dois modos, num botão de
-alternar com a conta de cada um:
+propostas que estão **mais de uma vez na RET**. Desde a versão 2.06, numa **tabela só,
+com a exclusão de várias de uma vez** — *"quando tem muitas fica difícil excluir uma a
+uma"*. São dois modos, num botão de alternar com a conta de cada um:
 
-- **No mesmo mês** — a mesma proposta recebida duas vezes no mesmo mês (a regra
-  que a Importação já pula; aqui aparecem as que entraram antes dela, ou pelo
-  cadastro manual);
+- **No mesmo mês** — a mesma proposta recebida duas vezes no mesmo mês (a Importação já
+  vem marcada para pular; aqui aparecem as que entraram antes disso, ou pelo cadastro
+  manual);
 - **Em qualquer mês** — a proposta que entrou de novo, meses depois.
 
-Cada grupo é uma tabela — **Caso, Recebido em, Status, Analista** —, do mais
-antigo ao mais recente, com o selo **"a mais recente"**: a de data de recepção
-mais nova (sem ela, a data em que entrou); **no empate, a que entrou por último**.
-Os grupos vêm do mais recente para o mais antigo (até 200 por modo).
+**A tabela** tem um bloco por proposta, com os casos dela do mais antigo ao mais recente:
+**Caso, Recebido em, Status, Analista** e o que vai acontecer com ele, **fica** ou
+**sai**. A ordem é a da data de recepção (sem ela, a do dia em que entrou); no empate, a de
+quem entrou primeiro. As propostas com o caso mais novo vêm em cima (até 200 por modo;
+excluir traz as próximas). A cópia em que alguém já mexeu leva o selo **"já trabalhado"**.
 
-**"Excluir a mais recente (caso X)"** apaga só aquele caso, com o mesmo aviso de
-atenção e a mesma auditoria do Excluir da fila — mais uma linha
-`proposta.repetida.excluir` dizendo qual caso ficou. O servidor confere de novo
-que ele ainda é o mais recente: com a tela velha, recusa e recarrega a lista.
-Casos já excluídos não contam. A contagem no menu fica em branco de propósito —
-contar ali leria a base inteira toda vez que Configurações abre.
+**Marcar as cópias**, com um clique — e nos dois atalhos **a mais antiga de cada proposta
+fica**:
+
+| Atalho | O que marca |
+|---|---|
+| **Que ninguém trabalhou** | As cópias com o status inicial ("Não trabalhado") ou em branco, **e** sem tentativa de contato, sem data de contato e sem data da primeira mudança de status |
+| **Todas** | As cópias todas, inclusive as já trabalhadas |
+| **Limpar** | Desmarca tudo |
+
+Também dá para marcar caso a caso, e **qualquer caso** pode sair — até o mais antigo —,
+desde que **um fique** em cada proposta: a tela não aceita a última marca, e diz por quê.
+
+**Procurar e filtrar.** A busca acha pela proposta (com ou sem o traço) ou pelo número do
+caso; os filtros, pelo analista e pelo status. Os atalhos marcam só o que está à vista. As
+marcas não se perdem com a busca: a faixa do pé diz quantas são, e quantas o filtro
+esconde.
+
+**Excluir os N marcados**, na faixa do pé, pede a confirmação: quantos casos de cada status
+vão sair, quantos já foram trabalhados e, se houver um **Retido** entre eles, um destaque —
+o valor retido dele deixa de contar na Produtividade. É de vez, como o Excluir da fila.
+
+**O servidor confere tudo de novo antes de apagar.** Se um dos marcados não está mais entre
+as repetidas, ou se alguém **o trabalhou depois que a tela abriu** — até nos segundos em que
+a exclusão esperava a vez —, ela para: a mensagem diz qual caso é, e a lista é lida de novo,
+com as marcas de quem não mudou. Um lote grande sai em rodadas de até 50 exclusões, para quem
+está salvando um caso não esperar pelo lote inteiro.
+
+**Na auditoria** fica uma linha `caso.excluir` por caso (o que havia nele, a proposta e quem
+ficou) e uma `proposta.repetida.excluir` com o resumo. Se a auditoria não puder ser gravada,
+nada é apagado.
+
+Casos já excluídos não contam. A contagem no menu fica em branco de propósito — contar ali
+leria a base inteira toda vez que Configurações abre.
 
 ### O arquivo da auditoria
 
@@ -2423,22 +2513,21 @@ prejuízo — a lista completa, com sintoma e causa, está em
 
 ## Estado atual
 
-**Versão 1.96** — "1" é este sistema, construído do zero; depois do ponto, a
-última etapa entregue. Duas telas saíram a pedido do PO: a Minha Performance
+**Versão 2.06** — é a da Etapa 106: depois da 99, o número da frente virou 2, e depois do
+ponto vão os dois últimos algarismos da etapa. Duas telas saíram a pedido do PO: a Minha Performance
 (Etapa 52) e a tela inicial (Etapa 68). O detalhe de cada etapa está em
 [`05-progresso.md`](05-progresso.md).
 
 | ✅ | Fundação · Acesso · Casca · Cadastrar Caso · Trabalho · Configurações · Buscar Caso · Produtividade RECC · Tabela de Corretoras · Abas de análise · Diagnóstico · Importação · A segunda base |
 |---|---|
 
-1918 testes, mais as varreduras de navegador: responsividade em todas as telas e
-larguras, o roteiro que clica em tudo, os testes
+2185 testes, mais as varreduras de navegador: responsividade em todas as telas, em cada
+seção de Configurações e em 12 larguras, o roteiro que clica em tudo, os testes
 de ponta a ponta — e as imagens deste README, que saem de um gerador e por isso
 mostram a tela de hoje.
 
-> **Nada foi implantado ainda.** Enquanto for assim, renomear arquivo e chave de
-> tela é barato e se faz. Com o sistema no ar, a chave de uma tela deixa de se
-> trocar: o título é configurável exatamente para isso.
+> **O sistema está em uso.** Por isso, a chave de uma tela não se troca mais: quem
+> muda é o título, que é configurável exatamente para isso.
 
 ---
 

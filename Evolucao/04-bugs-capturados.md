@@ -2537,11 +2537,116 @@ capturas também não reclamavam: um alvo que sumiu vira só um "sem alvo" no me
 **Defesa.** A versão sai de `RECC_VERSAO`; os slides foram revistos tela por tela contra a prévia
 (Etapa 105). É o achado 33 de novo: o que repete o código não se digita, se gera.
 
+### 133 · O servidor exigia uma escolha que a tela não mostrava
+
+**Sintoma.** Relato do PO na Etapa 106: *"não apareceu para escolher se quero manter os 2 ou
+pular"*. Trocando uma coluna do de-para (ou o "Não repetir") depois de conferir, o Importar
+respondia "Escolha se elas são puladas ou mantidas antes de importar" — e não havia escolha nenhuma
+na tela.
+
+**Causa.** Os números da tela eram os da conferência, de antes da troca; o servidor contava de novo,
+achava as repetidas e recusava. O quadro da escolha só era desenhado pela conferência. Além disso, as
+repetidas **deste mês** e as **da própria planilha** eram puladas sem pergunta, então nesses dois
+grupos a escolha não existia mesmo.
+
+**Defesa.** Cada grupo de repetidas tem os seus botões. A tela guarda **com o que** a conferência foi
+feita: mudou alguma coisa, o botão do pé vira "Conferir de novo". E a recusa do servidor leva ao mesmo
+botão. Os testes trocam a coluna e a regra depois de conferir.
+
+### 134 · O caso que já tinha analista gastava a vez de quem ia receber
+
+**Sintoma.** Numa planilha com um caso já atribuído e outro não, alternados, 10 casos para dividir
+entre duas pessoas foram os 10 para a mesma.
+
+**Causa.** O rodízio andava pela quantidade de casos **montados** (`paraGravar.length`), e o caso que
+chega com o analista na planilha também é montado. O comentário ao lado explicava a regra certa para a
+linha pulada, e ninguém pensou na linha que já tem dono.
+
+**Defesa.** O rodízio anda só quando entrega um caso. O teste usa a planilha alternada, e outro compara
+o que a tela promete com o que a gravação faz, em todas as combinações de escolha.
+
+### 135 · Duas linhas sem CPF eram "o mesmo CPF"
+
+**Sintoma.** Com o "Não repetir" por uma coluna, a segunda linha **sem valor** nessa coluna era pulada
+como repetida da primeira. Um arquivo com dez casos sem CPF importava um.
+
+**Causa.** O vazio entrava na lista dos valores já vistos, como se fosse um valor.
+
+**Defesa.** Linha sem valor na coluna não se compara com nada: entra. O teste importa duas.
+
+### 136 · O caso excluído ainda contava como "já no Prisma"
+
+**Sintoma.** Quem excluía um caso para importar de novo, corrigido, via a proposta ser pulada.
+
+**Causa.** O "Não repetir" pela proposta do mês lia as colunas da base sem olhar a de exclusão. A outra
+regra, a do "já está no Prisma", olhava: eram duas leituras, com duas respostas.
+
+**Defesa.** Uma leitura só para todos os grupos (`ondeCadaPropostaEsta_`), sem os excluídos. O teste
+passa por todas as regras.
+
+### 137 · Uma classe com dois donos desmontou os quadros de Configurações
+
+**Sintoma.** O PO, na Etapa 106: *"para que nada fique com formato fora do padrão"*. Em Níveis de
+acesso, Identidade e Usuários os quadros saíam da largura do painel, e os canais do nível só
+apareciam rolando para o lado.
+
+**Causa.** `.config-grupo` era o quadro com borda, e uma etapa depois virou também o título de um grupo
+na lista de campos — com `display: flex` e sem borda. A segunda regra, mais abaixo na folha, desmontava a
+primeira em todas as telas.
+
+**Defesa.** O título tem o nome dele (`.config-divisao`). Um teste lê a folha inteira e recusa duas
+regras com o mesmo seletor em que uma desfaz a outra. E a conferência de responsividade abre as 11
+seções de Configurações, com um item aberto, e acusa também o que sai **do próprio cartão**: contra a
+2.05, ela aponta 38 problemas.
+
+### 138 · A cor que não existe
+
+**Sintoma.** Textos que deviam ser cinza-claros saíam na cor do texto comum.
+
+**Causa.** Duas regras pediam `var(--texto-suave)`, uma cor que nunca foi declarada (a certa é
+`--suave`). O navegador ignora a linha inteira, sem avisar.
+
+**Defesa.** Um teste confere que toda variável usada na folha existe.
+
+### 139 · O código no lugar do nome, e "(s)" no lugar do plural
+
+**Sintoma.** Em Configurações, os níveis de acesso mostravam `EQUIPE` e `PROPRIOS`, os campos
+mostravam o tipo como o sistema o grava, as contagens diziam "caso(s)", e o diagnóstico podia dizer
+"2 atençãoões".
+
+**Causa.** O valor que o sistema grava era mostrado como está, e o plural era montado colando um pedaço
+no fim da palavra.
+
+**Defesa.** `nomeDoCodigo` dá o nome de cada código, e `contado` escolhe entre a palavra no singular e a
+no plural. Um teste recusa "(s)" em Configurações.
+
+### 140 · A proposta que aparecia com um traço na frente
+
+**Sintoma.** A proposta sem o "Código origem da proposta" aparecia como `-0001234` na lista das
+repetidas. Quem procurasse esse texto na planilha não achava nada.
+
+**Causa.** Para comparar, o sistema junta o código, um traço e o número. Sem o código, sobrava o traço —
+e o texto feito para comparar era o mesmo mostrado na tela e gravado na auditoria.
+
+**Defesa.** `propostaEscrita_` tira o traço só na hora de mostrar. A comparação não mudou.
+
+### 141 · Clicar na palavra "Cor" trocava a cor do cartão
+
+**Sintoma.** Em Configurações › Painéis, clicar na palavra "Cor", ou no vão entre duas cores, deixava o
+cartão cinza ("Neutro"). Quem salvasse em seguida levava a troca junto, sem ter escolhido nada.
+
+**Causa.** As seis cores estavam dentro de um `<label>`. O navegador trata o rótulo como um atalho para o
+**primeiro** controle de dentro dele, e o primeiro era o Neutro.
+
+**Defesa.** O quadro das cores é um `<div>` com nome próprio, e não um rótulo. As telas foram varridas: não
+há outro rótulo com mais de um controle. No navegador, o teste do cartão escolhe o violeta, clica na palavra
+e confere o que foi gravado.
+
 ---
 
 ## O que esta lista ensina
 
-**São cento e trinta e dois achados, e a maioria era silenciosa.** Não davam erro, não
+**São cento e quarenta e um achados, e a maioria era silenciosa.** Não davam erro, não
 travavam, não apareciam no log. Gravavam dado errado — ou desenhavam a tela
 errada — e seguiam em frente.
 
@@ -2816,3 +2921,14 @@ Daí as duas práticas que o projeto não abre mão:
     botão só fazia com senha. Toda função sem "_" no fim responde a qualquer um que tenha o app.
 74. **Dois números que deviam ser iguais, com regras diferentes, viram uma dúvida do usuário.** No
     item 130 a barra e o acumulado contavam casos diferentes. A mesma medida, a mesma regra.
+75. **O que a tela mostra tem prazo de validade.** No item 133 a conferência era verdadeira — para a
+    escolha de antes. Quem mostra o resultado de uma conta guarda com o que ela foi feita, e avisa
+    quando isso muda.
+76. **Uma recusa precisa mostrar onde se conserta.** No item 133 o servidor estava certo em recusar, e
+    a mensagem mandava usar um botão que não existia. É o item 7 desta lista, agora com a tela no meio.
+77. **Vazio não é um valor.** No item 135 dois "não sei" foram tratados como iguais. Quem compara
+    precisa decidir, antes, o que faz com quem não tem o que comparar.
+78. **A mesma pergunta, feita a duas leituras, tem duas respostas.** No item 136 uma regra lembrava dos
+    excluídos e a outra não. É o item 74, dentro do servidor.
+79. **Rótulo é um botão invisível.** No item 141 o texto parecia só texto. Um `<label>` serve para um
+    controle só; para um grupo, é um bloco com nome.
