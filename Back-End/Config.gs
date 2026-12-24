@@ -3310,7 +3310,7 @@ function analiseDaLinha_(linha, canais) {
     canalId: String(linha.CanalId || ''),
     canalNome: canal ? canal.nome : '(canal desligada)',
     colunas: separarPorVirgula_(linha.Colunas),
-    filtros: lerFiltrosEscritos_(linha.Filtros),
+    filtros: filtrosDaReceita_(linha.Filtros, canal),
     dias: Number(linha.Dias) || 0,
     ordem: Number(linha.Ordem) || 0,
     ativo: normalizarParaComparar_(linha.Ativo) === 'sim',
@@ -3357,6 +3357,18 @@ function lerFiltrosEscritos_(texto) {
       };
     })
     .filter(function (filtro) { return filtro && filtro.coluna; });
+}
+
+/**
+ * Os filtros da receita, com o produto pelo nome. A montada até a Etapa 106
+ * guarda "cod produto=1101 - VIDA INDIVIDUAL": sem esta tradução, a tela abriria
+ * a receita sem o filtro, e salvar a apagaria.
+ */
+function filtrosDaReceita_(texto, canal) {
+  return lerFiltrosEscritos_(texto).map(function (filtro) {
+    var produto = canal ? produtoDaColuna_(canal, filtro.coluna) : null;
+    return produto ? { coluna: produto.cabecalho, valor: nomeDoProduto_(filtro.valor, produto) } : filtro;
+  });
 }
 
 /** O caminho de volta: a lista de filtros vira o texto que a aba guarda. */
@@ -3426,20 +3438,12 @@ function opcoesDeAnalise() {
  * deixaria de fora justamente o campo pelo qual alguém quer recortar.
  */
 function filtrosPossiveisDaAnalise_(canal) {
-  var achados = [];
-  camposAtivosDoCanal_(canal.id).forEach(function (campo) {
-    // Sem quem: aqui só interessam os SELETORES e as opções deles, para
-    // montar um filtro. Valor padrão e trava por cargo são coisas do
-    // formulário de cadastro, e não de uma receita de análise.
-    var descricao = campoParaATela_(campo, canal.id, RECC_VISIBILIDADE.EDICAO, null);
-    if (descricao.tipo !== 'seletor' || !descricao.opcoes.length) return;
-    achados.push({
-      cabecalho: descricao.cabecalho,
-      rotulo: descricao.rotulo,
-      opcoes: descricao.opcoes
-    });
-  });
-  return achados;
+  // Sem quem: aqui só interessam os SELETORES e as opções deles, para
+  // montar um filtro. Valor padrão e trava por cargo são coisas do
+  // formulário de cadastro, e não de uma receita de análise.
+  return camposAtivosDoCanal_(canal.id).map(function (campo) {
+    return listaDoCampo_(campo, canal, campoParaATela_(campo, canal.id, RECC_VISIBILIDADE.EDICAO, null));
+  }).filter(function (lista) { return lista !== null; });
 }
 
 /**
@@ -3908,8 +3912,9 @@ function montarConteudoDaAnalise_(receita, canal) {
 
   receita.filtros.forEach(function (filtro) {
     var procurado = normalizarParaComparar_(filtro.valor);
+    var lista = produtoDaColuna_(canal, filtro.coluna) || { cabecalho: filtro.coluna };
     registros = registros.filter(function (registro) {
-      return normalizarParaComparar_(registro[filtro.coluna]) === procurado;
+      return normalizarParaComparar_(valorNaLista_(registro, lista)) === procurado;
     });
   });
 

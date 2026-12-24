@@ -2826,6 +2826,116 @@ async function rodar() {
     igual(await marcados(), '', 'as marcas são de cada modo');
   });
 
+  console.log('\nO produto pelo nome, e várias colunas num campo só (Etapa 107)');
+
+  await teste('Trabalho: o filtro por produto mostra só o nome, abre inteiro na tela e traz os casos dele', async () => {
+    vm.runInContext(`inserirVariosRegistros_('BASE_RET', [['1101', 'VIDA INDIVIDUAL'], ['1101', ''], ['', 'VIDA INDIVIDUAL'],
+      ['1102', 'VIDA EM GRUPO'], ['', 'SEGURO ANTIGO']].map(function (p, i) {
+        return { 'nome do cliente': 'Do produto ' + (i + 1), analista: 'Ana Martins', status: 'Pendente',
+          'cod produto': p[0], produto: p[1], 'data de recepção do protocolo': new Date() };
+      }))`, contexto);
+    await pagina.setViewportSize({ width: 1280, height: 800 });
+    await pagina.click('[data-tela="trabalho"]');
+    await pagina.waitForTimeout(600);
+    const naRet = pagina.locator('[data-canal]', { hasText: 'RET' }).first();
+    if (await naRet.count()) await naRet.click();
+    await pagina.waitForTimeout(900);
+    if (await pagina.locator('[data-sub-aba="1"]').count()) await pagina.click('[data-sub-aba="1"]');
+    await pagina.waitForTimeout(900);
+
+    const abrir = () => pagina.locator('.filtro-multiplo-botao', { hasText: 'Produto' }).first().click();
+    const naFila = async () => (await pagina.$$eval('.fila tbody tr', (es) => es.map((e) =>
+      (/Do produto \d/.exec(e.textContent) || [''])[0]))).filter((nome) => nome).sort().join();
+    await abrir();
+    const opcoes = await pagina.$$eval('.filtro-multiplo-opcao span', (es) => es.map((e) => e.textContent));
+    verdadeiro(opcoes.indexOf('VIDA INDIVIDUAL') >= 0 && opcoes.indexOf('SEGURO ANTIGO') >= 0, opcoes.join(' | '));
+    verdadeiro(opcoes.every((nome) => !/\d{4}/.test(nome)), 'sem o código na frente: ' + opcoes.join(' | '));
+    const onde = await pagina.$eval('.filtro-multiplo-painel', (e) => {
+      const r = e.getBoundingClientRect();
+      return { esquerda: r.left, direita: r.right, tela: document.documentElement.clientWidth };
+    });
+    verdadeiro(onde.esquerda >= 0 && onde.direita <= onde.tela, 'a lista cabe na tela: ' + JSON.stringify(onde));
+
+    await pagina.check('.filtro-multiplo-opcao input[value="VIDA INDIVIDUAL"]');
+    await pagina.click('[data-multiplo-acao="aplicar"]');
+    await pagina.waitForTimeout(1200);
+    igual(await naFila(), 'Do produto 1,Do produto 2,Do produto 3', 'com código e nome, só o código e só o nome');
+    contem((await pagina.locator('.filtro-etiqueta').allTextContents()).join(), 'Produto: VIDA INDIVIDUAL', 'a etiqueta do filtro');
+    await abrir();
+    await pagina.uncheck('.filtro-multiplo-opcao input[value="VIDA INDIVIDUAL"]');
+    await pagina.check('.filtro-multiplo-opcao input[value="SEGURO ANTIGO"]');
+    await pagina.click('[data-multiplo-acao="aplicar"]');
+    await pagina.waitForTimeout(1200);
+    igual(await naFila(), 'Do produto 5', 'o produto que só está na planilha');
+    await pagina.locator('[data-tirar-filtro]').first().click();
+    await pagina.waitForTimeout(1200);
+  });
+
+  await teste('Importação: três colunas da origem na descrição — a tela avisa antes, e o caso recebe as três', async () => {
+    await pagina.setViewportSize({ width: 1366, height: 900 });
+    await pagina.click('[data-tela="importacao"]');
+    await pagina.waitForTimeout(600);
+    await pagina.locator('[data-canal]', { hasText: 'RET' }).first().click();
+    await pagina.waitForTimeout(600);
+    if (await pagina.locator('#importar-outro-lote').count()) await pagina.click('#importar-outro-lote');
+    await pagina.waitForSelector('[data-fonte="colado"]', { timeout: 10000 });
+    await pagina.click('[data-fonte="colado"]');
+    await pagina.waitForSelector('#texto-colado', { timeout: 10000 });
+    // As duas últimas têm o mesmo nome: uma fica de fora, e a outra vai para o e-mail.
+    await pagina.fill('#texto-colado', [['Cliente', 'Telefone residencial', 'Solicitante', 'Id do contato', 'Doc 1', 'Doc 2',
+      'Recado', 'Recado'], ['Três na descrição', '1133334444', 'José Souza', '987', '10000000001', '20000000002',
+      'este fica de fora', 'maria@exemplo.com']].map((linha) => linha.join('\t')).join('\n'));
+    await pagina.click('#conferir-importacao');
+    await pagina.waitForSelector('[data-depara="7"]', { timeout: 10000 });
+    if (await pagina.locator('#confirmar-aviso').count()) await pagina.click('#confirmar-aviso');
+    const para = ['nome do cliente', 'descrição', 'descrição', 'descrição', 'CPF', 'CPF', '', 'e-mail'];
+    for (let i = 0; i < para.length; i++) await pagina.selectOption(`[data-depara="${i}"]`, para[i]);
+
+    const etiquetas = await pagina.$$eval('[data-etiqueta-da-coluna]', (es) => es.map((e) => e.textContent).join(' | '));
+    igual(etiquetas, 'ligada | junta 3 colunas | junta 3 colunas | junta 3 colunas | só cabe um valor | só cabe um valor | '
+      + 'não entra | ligada', 'cada linha diz o que acontece, na hora');
+    const quadro = await pagina.textContent('#imp-juntas');
+    contem(quadro, 'descrição recebe Telefone residencial, Solicitante e Id do contato. Entram todas, uma por linha');
+    contem(quadro, 'CPF recebe Doc 1 e Doc 2. Aqui só cabe um valor');
+
+    await pagina.click('#conferir-de-novo');
+    const esperado = 'Telefone residencial: 1133334444\nSolicitante: José Souza\nId do contato: 987';
+    await pagina.waitForFunction((texto) => (document.querySelector('.imp-amostra') || { textContent: '' })
+      .textContent.indexOf(texto) >= 0, esperado, { timeout: 10000 });
+    if (await pagina.locator('#confirmar-aviso').count()) await pagina.click('#confirmar-aviso');
+    await pagina.selectOption('#canal-de-origem-do-lote', 'Central');
+    await pagina.fill('#nome-do-lote', 'Lote das três colunas');
+    await pagina.click('#importar-agora');
+    await pagina.waitForSelector('#dialogo-aviso', { timeout: 10000 });
+    await pagina.click('#confirmar-aviso');
+    await pagina.waitForSelector('#importar-outro-lote', { timeout: 10000 });
+    const doLote = naPlanilha('BASE_RET').filter((l) => l['Origem da importação'] === 'Lote das três colunas');
+    igual(doLote.length, 1);
+    igual(doLote[0]['descrição'], esperado, 'o que a conferência mostrou é o que ficou na planilha');
+    igual(String(doLote[0].CPF), '10000000001', 'onde só cabe um, a primeira preenchida');
+    igual(doLote[0]['e-mail'], 'maria@exemplo.com', 'e das duas colunas "Recado", a que foi escolhida');
+  });
+
+  await teste('Configurações › Painéis: a largura toda, os cards lado a lado no monitor e um embaixo do outro no notebook', async () => {
+    const colunas = () => pagina.$$eval('#lista-de-cards .card-editavel', (es) => es.map((e) => Math.round(e.getBoundingClientRect().left))
+      .filter((x, i, todos) => todos.indexOf(x) === i).length);
+    await pagina.setViewportSize({ width: 1920, height: 900 });
+    await pagina.click('[data-tela="configuracoes"]');
+    await pagina.waitForTimeout(600);
+    await pagina.click('[data-secao="paineis"]');
+    await pagina.waitForSelector('#add-card', { timeout: 10000 });
+    igual(await pagina.isVisible('#config-painel'), false, 'sem item para abrir à direita');
+    igual(await colunas(), 2);
+    contem(await pagina.textContent('#config-lista'), 'Cada pessoa vê no card só os casos que ela pode ver.');
+    await pagina.setViewportSize({ width: 1366, height: 900 });
+    await pagina.waitForTimeout(300);
+    igual(await colunas(), 1);
+    await pagina.click('[data-secao="usuarios"]');
+    await pagina.waitForTimeout(900);
+    igual(await pagina.evaluate(() => document.getElementById('config').classList.contains('so-lista')), false,
+      'e a coluna da direita volta nas outras seções');
+  });
+
   await navegador.close();
   fs.rmSync(pasta, { recursive: true, force: true });
   if (process.env.PGO_GRAVAR_CHAMADAS) {

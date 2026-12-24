@@ -878,6 +878,13 @@ var FiltroMultiplo = (function () {
     return uma.length === outra.length && uma.every(function (valor) { return outra.indexOf(valor) >= 0; });
   }
 
+  /** O filtro do fim da fila abriria para fora da tela (Etapa 107): a lista volta o que passaria. */
+  function trazerParaDentro(aberta) {
+    var onde = aberta.getBoundingClientRect();
+    var passa = onde.right - (document.documentElement.clientWidth - 12);
+    if (passa > 0) aberta.style.left = -Math.ceil(Math.min(passa, onde.left - 8)) + 'px';
+  }
+
   /**
    * Liga os filtros desenhados dentro de `raiz`. `aoMudar(chave, valores)` é
    * chamada uma vez, quando a lista fecha com escolha diferente da que abriu —
@@ -916,6 +923,7 @@ var FiltroMultiplo = (function () {
       function abrir() {
         caixa.insertAdjacentHTML('beforeend', painel(filtro, lista(escolhidos[chave])));
         aberto = caixa.querySelector('.filtro-multiplo-painel');
+        trazerParaDentro(aberto);
         botao.setAttribute('aria-expanded', 'true');
         document.addEventListener('mousedown', aoClicarFora, true);
         aberto.addEventListener('keydown', function (evento) {

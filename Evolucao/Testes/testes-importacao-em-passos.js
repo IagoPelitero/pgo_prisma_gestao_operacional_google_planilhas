@@ -170,7 +170,7 @@ function rodarTestesDaImportacaoEmPassos() {
   secao('O passo 2: os números e cada coluna com a etiqueta');
 
   teste('cada coluna diz se entra, e a lembrada diz de onde veio', () => {
-    const { etiquetaDaColuna } = pedaco(['etiquetaDaColuna']);
+    const { etiquetaDaColuna } = pedaco(['etiquetaDaColuna'], { laudo: { dePara: [] } });
     contem(etiquetaDaColuna({ paraAColuna: 'CPF' }), '>ligada<');
     contem(etiquetaDaColuna({ paraAColuna: 'CPF', lembrado: true }), '>como na última importação<');
     contem(etiquetaDaColuna({ paraAColuna: '' }), 'imp-etiqueta fora">não entra<');
@@ -188,11 +188,12 @@ function rodarTestesDaImportacaoEmPassos() {
     contem(sujo, 'title="1 em branco, 1 repetidas"><span>Ficam de fora</span><strong>2</strong>');
   });
 
-  teste('escolher a coluna no de-para troca a etiqueta da linha na hora', () => {
+  teste('escolher a coluna no de-para troca as etiquetas na hora', () => {
     const tela = lerPeca('Importacao');
     contem(tela, '<td data-etiqueta-da-coluna="\' + i + \'">\' + etiquetaDaColuna(par) + \'</td>');
     contem(corpoDe(tela, 'escolherColuna'), '[data-etiqueta-da-coluna=');
-    contem(corpoDe(tela, 'escolherColuna'), 'if (etiqueta) etiqueta.innerHTML = etiquetaDaColuna(par);');
+    // De todas as linhas: a troca muda também a de quem dividia a mesma coluna (Etapa 107).
+    contem(corpoDe(tela, 'escolherColuna'), 'if (etiqueta) etiqueta.innerHTML = etiquetaDaColuna(um);');
   });
 
   /* ----------------------------------------------------------------------- */

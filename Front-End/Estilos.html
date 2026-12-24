@@ -770,6 +770,16 @@ button { font: inherit; color: inherit; }
 }
 .imp-etiqueta.ok { background: var(--bom-tenue); color: var(--bom); }
 .imp-etiqueta.fora { background: var(--superficie-2); color: var(--suave); }
+.imp-etiqueta.divide { background: var(--atencao-tenue); color: var(--atencao); }
+/* As colunas da origem que vão para a mesma coluna do Prisma, e o que acontece com elas. */
+.imp-juntas { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.imp-juntas li {
+  padding: 10px 12px; border: 1px solid var(--linha); border-left: 3px solid var(--destaque);
+  border-radius: var(--raio-pequeno); background: var(--superficie-2); font-size: 13px; line-height: 1.5;
+}
+.imp-juntas li.so-um { border-left-color: var(--atencao); }
+/* A descrição que junta várias colunas vem uma por linha. */
+.imp-amostra table.fila td { white-space: pre; vertical-align: top; }
 
 /* O de-para: uma linha por coluna — de onde, a seta, para onde e se entra. */
 .importacao-depara td { vertical-align: middle; }
@@ -2444,15 +2454,25 @@ body.com-casca.menu-encolhido .dialogo { padding-left: calc(var(--lateral-encolh
 }
 .config-aba.atual .numero-da-aba { color: var(--destaque); }
 
+/* Os cards e os gráficos dos Painéis lado a lado, quando cabem sem cortar o nome
+   deles na caixa (Etapa 107): o título dos gráficos é mais comprido. */
+#lista-de-cards, #lista-de-graficos {
+  --minimo-do-card: 440px;
+  display: grid; gap: 10px; margin-bottom: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--minimo-do-card), 100%), 1fr));
+}
+#lista-de-graficos { --minimo-do-card: 560px; }
+#lista-de-cards > .config-vazio, #lista-de-graficos > .config-vazio { grid-column: 1 / -1; }
 .card-editavel {
+  display: flex; flex-direction: column;
   border: 1px solid var(--linha); border-radius: var(--raio);
-  padding: 14px 16px; margin-bottom: 10px; background: var(--superficie);
+  padding: 14px 16px; background: var(--superficie);
 }
 .card-linha {
   display: grid; gap: 12px; grid-template-columns: 1fr 1fr; margin-bottom: 12px;
 }
 .card-linha.rodape {
-  display: flex; align-items: center; gap: 12px; margin-bottom: 0;
+  display: flex; align-items: center; gap: 12px; margin: auto 0 0;
   padding-top: 10px; border-top: 1px solid var(--linha);
 }
 .card-linha.rodape .botao-texto { margin-left: auto; }
@@ -2894,7 +2914,7 @@ table.fila.legado td { color: var(--suave); }
 /* O painel da direita mais largo em monitor grande, como na proposta, e preso
    logo abaixo da barra superior (que é fixa). */
 @media (min-width: 1500px) { .config { grid-template-columns: 260px minmax(0, 1fr) 440px; } }
-/* A seção sem item para abrir (Propostas repetidas): a lista usa a largura do painel. */
+/* As seções sem item para abrir (Painéis e Propostas repetidas): a lista usa a largura do painel. */
 .config.so-lista { grid-template-columns: 260px minmax(0, 1fr); }
 .config.so-lista .config-painel { display: none; }
 /* Janela menor que um notebook (ou o notebook com zoom): as três colunas não

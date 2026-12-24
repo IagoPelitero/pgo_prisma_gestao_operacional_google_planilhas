@@ -995,18 +995,111 @@ function filtrosDoCanal_(canal, quem) {
     var visibilidade = visibilidadeDoCampo_(quem.permissoes, campo.ChaveTecnica);
     if (visibilidade === RECC_VISIBILIDADE.OCULTO) return;
 
-    var descricao = campoParaATela_(campo, canal.id, visibilidade, quem);
-    if (descricao.tipo !== 'seletor' || !descricao.opcoes.length) return;
-
-    disponiveis.push({
-      chave: descricao.chave,
-      cabecalho: descricao.cabecalho,
-      rotulo: descricao.rotulo,
-      opcoes: descricao.opcoes
-    });
+    var lista = listaDoCampo_(campo, canal, campoParaATela_(campo, canal.id, visibilidade, quem));
+    if (lista) disponiveis.push(lista);
   });
 
   return disponiveis;
+}
+
+/*
+ * O PRODUTO SE COMPARA PELO NOME (Etapa 107). Defeito relatado pelo PO: "o
+ * filtro por produto não está funcionando e acredito que seja porque o código
+ * venha na frente".
+ *
+ * A pessoa escolhe "1101 - VIDA INDIVIDUAL", e a planilha guarda o código numa
+ * coluna e o nome em outra: a opção inteira não existe em coluna nenhuma, e
+ * comparar com ela não achava ninguém. O código só serve para dar o nome do
+ * caso que veio sem ele.
+ *
+ * Vale nos filtros do Trabalho e da Produtividade, no relatório exportado, nas
+ * Análises e na condição que para o prazo.
+ */
+
+/**
+ * As duas colunas de um campo assim e o nome de cada código da lista dele — ou
+ * null, quando o campo mora numa coluna só.
+ */
+function produtoDoCampo_(campo, canal) {
+  var configuracao = lerConfiguracaoDoCampo_(campo);
+  var separa = configuracao.separaEm;
+  if (!separa || !separa.codigo || !separa.nome) return null;
+  var nomeDoCodigo = {};
+  opcoesDoCampo_(configuracao, canal.id).forEach(function (opcao) {
+    var partes = separarCodigoENome_(opcao.valor);
+    if (partes.codigo) nomeDoCodigo[normalizarParaComparar_(partes.codigo)] = partes.nome;
+  });
+  return {
+    cabecalho: grafiaDaColuna_(canal.aba, separa.nome),
+    colunaDoCodigo: grafiaDaColuna_(canal.aba, separa.codigo),
+    rotulo: separa.nome.charAt(0).toUpperCase() + separa.nome.slice(1),
+    nomeDoCodigo: nomeDoCodigo
+  };
+}
+
+/** O produto que mora nesta coluna — a do código ou a do nome —, ou null. */
+function produtoDaColuna_(canal, coluna) {
+  var alvo = normalizarParaComparar_(coluna);
+  if (!alvo) return null;
+  var achados = lerRegistros_('CAMPOS').filter(function (campo) {
+    return String(campo.Aba) === canal.aba;
+  }).map(function (campo) {
+    return produtoDoCampo_(campo, canal);
+  }).filter(function (produto) {
+    return produto && (normalizarParaComparar_(produto.colunaDoCodigo) === alvo
+      || normalizarParaComparar_(produto.cabecalho) === alvo);
+  });
+  return achados[0] || null;
+}
+
+/** O nome do produto, de qualquer jeito que ele venha: "1101 - VIDA INDIVIDUAL", só "1101", só o nome. */
+function nomeDoProduto_(valor, produto) {
+  var nome = separarCodigoENome_(valor).nome;
+  return produto.nomeDoCodigo[normalizarParaComparar_(nome)] || nome;
+}
+
+/**
+ * Um campo de lista, pronto para filtrar: a coluna, o nome e as opções — ou
+ * null, quando o campo não é uma lista. No produto, as opções são os nomes.
+ */
+function listaDoCampo_(campo, canal, descricao) {
+  if (descricao.tipo !== 'seletor' || !descricao.opcoes.length) return null;
+  var produto = produtoDoCampo_(campo, canal);
+  if (!produto) {
+    return { chave: descricao.chave, cabecalho: descricao.cabecalho, rotulo: descricao.rotulo,
+      opcoes: descricao.opcoes };
+  }
+  var vistos = {};
+  var opcoes = [];
+  descricao.opcoes.forEach(function (opcao) {
+    var nome = separarCodigoENome_(opcao.valor).nome;
+    var chave = normalizarParaComparar_(nome);
+    if (!chave || vistos[chave]) return;   // dois códigos com o mesmo nome são uma opção só
+    vistos[chave] = true;
+    opcoes.push({ valor: nome, rotulo: separarCodigoENome_(opcao.rotulo).nome || nome });
+  });
+  return Object.assign({ chave: descricao.chave, opcoes: opcoes }, produto);
+}
+
+/** O valor de um caso num campo de lista. No produto: o nome; sem nome na planilha, o que a lista dá para o código. */
+function valorNaLista_(registro, lista) {
+  if (!lista.nomeDoCodigo) return registro[lista.cabecalho];
+  return nomeDoProduto_(registro[lista.cabecalho], lista) || nomeDoProduto_(registro[lista.colunaDoCodigo], lista);
+}
+
+/** "Produto: VIDA INDIVIDUAL, SEGURO ANTIGO": o que foi escolhido numa lista, na ordem dela; fora dela, no fim, como veio. */
+function escolhaPorExtenso_(lista, escolhidos) {
+  var aceitos = opcoesEscolhidas_(escolhidos);
+  var daLista = {};
+  var nomes = lista.opcoes.filter(function (opcao) {
+    var chave = normalizarParaComparar_(opcao.valor);
+    daLista[chave] = true;
+    return aceitos.indexOf(chave) >= 0;
+  }).map(function (opcao) { return opcao.rotulo; });
+  var fora = [].concat(escolhidos).map(function (valor) {
+    return String(valor === null || valor === undefined ? '' : valor).trim();
+  }).filter(function (valor) { return valor && !daLista[normalizarParaComparar_(valor)]; });
+  return lista.rotulo + ': ' + nomes.concat(fora).join(', ');
 }
 
 function aplicarFiltros_(registros, disponiveis, escolhidos) {
@@ -1014,13 +1107,13 @@ function aplicarFiltros_(registros, disponiveis, escolhidos) {
   // quando tem QUALQUER uma das escolhidas naquele filtro, e precisa passar em
   // TODOS os filtros. Um valor só, como a tela mandava antes, continua valendo.
   var ativos = disponiveis.map(function (filtro) {
-    return { cabecalho: filtro.cabecalho, aceitos: opcoesEscolhidas_(escolhidos[filtro.chave]) };
+    return { lista: filtro, aceitos: opcoesEscolhidas_(escolhidos[filtro.chave]) };
   }).filter(function (filtro) { return filtro.aceitos.length > 0; });
   if (!ativos.length) return registros;
 
   return registros.filter(function (registro) {
     for (var i = 0; i < ativos.length; i++) {
-      if (ativos[i].aceitos.indexOf(normalizarParaComparar_(registro[ativos[i].cabecalho])) < 0) {
+      if (ativos[i].aceitos.indexOf(normalizarParaComparar_(valorNaLista_(registro, ativos[i].lista))) < 0) {
         return false;
       }
     }
@@ -1040,21 +1133,33 @@ function opcoesEscolhidas_(escolha) {
  * mostra o número ao lado, e a pessoa não marca uma opção vazia sem saber. A
  * conta é sobre os casos do período, antes de qualquer filtro — o número não
  * some quando outra opção é marcada.
+ *
+ * No PRODUTO, o nome que veio na planilha e não está na lista também vira opção,
+ * depois das outras (Etapa 107): sem isto, esses casos não teriam como ser
+ * filtrados.
  */
 function comAContagemDasOpcoes_(disponiveis, registros) {
   return disponiveis.map(function (filtro) {
     var quantos = {};
+    var escrito = {};
     registros.forEach(function (registro) {
-      var valor = normalizarParaComparar_(registro[filtro.cabecalho]);
-      if (valor) quantos[valor] = (quantos[valor] || 0) + 1;
+      var valor = valorNaLista_(registro, filtro);
+      var chave = normalizarParaComparar_(valor);
+      if (!chave) return;
+      quantos[chave] = (quantos[chave] || 0) + 1;
+      if (!escrito[chave]) escrito[chave] = String(valor).trim();
     });
-    return {
-      chave: filtro.chave, cabecalho: filtro.cabecalho, rotulo: filtro.rotulo,
-      opcoes: filtro.opcoes.map(function (opcao) {
-        return { valor: opcao.valor, rotulo: opcao.rotulo,
-          quantos: quantos[normalizarParaComparar_(opcao.valor)] || 0 };
-      })
-    };
+    var opcoes = filtro.opcoes.map(function (opcao) {
+      var chave = normalizarParaComparar_(opcao.valor);
+      delete escrito[chave];
+      return { valor: opcao.valor, rotulo: opcao.rotulo, quantos: quantos[chave] || 0 };
+    });
+    if (filtro.nomeDoCodigo) {
+      opcoes = opcoes.concat(Object.keys(escrito).map(function (chave) {
+        return { valor: escrito[chave], rotulo: escrito[chave], quantos: quantos[chave] };
+      }).sort(function (um, outro) { return compararNomes_(um.rotulo, outro.rotulo); }));
+    }
+    return { chave: filtro.chave, cabecalho: filtro.cabecalho, rotulo: filtro.rotulo, opcoes: opcoes };
   });
 }
 
@@ -1366,7 +1471,10 @@ function colunasDaLeituraLeve_(canal, sub, estrutura, disponiveis) {
   sub.regras.forEach(function (regra) { querer(regra.coluna); });
   querer(canal.colunaDaData);
   querer(canal.colunaDaHora);
-  (disponiveis || []).forEach(function (filtro) { querer(filtro.cabecalho); });
+  (disponiveis || []).forEach(function (filtro) {
+    querer(filtro.cabecalho);
+    querer(filtro.colunaDoCodigo);
+  });
   // As colunas dos outros cartões de Painéis (ver outrosCartoesDaSubAba_).
   cartoesDoCanal_(canal, 'trabalho').forEach(function (cartao) {
     if (cartao.dimensao === 'valor') querer(cartao.coluna);
@@ -2197,6 +2305,10 @@ function linhasQuePodemEstarNoAmarelo_(canal, estrutura, sinalizadores, situacoe
     precisa(sinalizador.colunaDaData || canal.colunaDaData);
     precisa(sinalizador.colunaDaHora || (sinalizador.colunaDaData ? '' : canal.colunaDaHora));
     if (temCondicaoDeParada_(sinalizador)) precisa(sinalizador.colunaDaCondicao);
+    if (sinalizador.produtoDaCondicao) {
+      precisa(sinalizador.produtoDaCondicao.cabecalho);
+      precisa(sinalizador.produtoDaCondicao.colunaDoCodigo);
+    }
   });
 
   var total = quantidadeDeRegistros_(estrutura);
@@ -2528,12 +2640,17 @@ function condicoesDeParadaDoCanal_(canal) {
  * As colunas que o sinalizador cita, pela grafia da planilha do canal — ver
  * `grafiaDaColuna_`. Sem isto, "Status proposta" escrito de outro jeito na
  * aba faria o Retido nunca encerrar o prazo, sem erro nenhum.
+ *
+ * `produtoDaCondicao`: a condição que para o prazo é o produto, e se compara
+ * pelo nome (Etapa 107).
  */
 function colunasDoSinalizadorPelaGrafia_(sinalizador, canal) {
   ['colunaQueLiga', 'colunaDaData', 'colunaDaHora', 'colunaDaCondicao',
     'colunaDaDataDaCondicao'].forEach(function (chave) {
     if (sinalizador[chave]) sinalizador[chave] = grafiaDaColuna_(canal.aba, sinalizador[chave]);
   });
+  sinalizador.produtoDaCondicao = temCondicaoDeParada_(sinalizador)
+    ? produtoDaColuna_(canal, sinalizador.colunaDaCondicao) : null;
   return sinalizador;
 }
 
@@ -2587,8 +2704,13 @@ function temCondicaoDeParada_(sinalizador) {
 
 /** O valor da coluna da condição é um dos que encerram o prazo? */
 function condicaoDeParadaCumprida_(sinalizador, registro) {
-  return condicaoBate_({ valores: sinalizador.valoresDaCondicao },
-    registro[sinalizador.colunaDaCondicao]);
+  var produto = sinalizador.produtoDaCondicao;
+  if (!produto) {
+    return condicaoBate_({ valores: sinalizador.valoresDaCondicao }, registro[sinalizador.colunaDaCondicao]);
+  }
+  return condicaoBate_({ valores: sinalizador.valoresDaCondicao.map(function (valor) {
+    return nomeDoProduto_(valor, produto);
+  }) }, valorNaLista_(registro, produto));
 }
 
 /** 495 → "08:15". */
@@ -4337,10 +4459,8 @@ function listasDoCanal_(canal, quem) {
   camposAtivosDoCanal_(canal.id).forEach(function (campo) {
     var visibilidade = visibilidadeDoCampo_(quem.permissoes, campo.ChaveTecnica);
     if (visibilidade === RECC_VISIBILIDADE.OCULTO) return;
-    var descricao = campoParaATela_(campo, canal.id, visibilidade, quem);
-    if (descricao.tipo !== 'seletor' || !descricao.opcoes.length) return;
-    listas.push({ chave: descricao.chave, cabecalho: descricao.cabecalho,
-      rotulo: descricao.rotulo, opcoes: descricao.opcoes });
+    var lista = listaDoCampo_(campo, canal, campoParaATela_(campo, canal.id, visibilidade, quem));
+    if (lista) listas.push(lista);
   });
   return listas;
 }
@@ -4446,11 +4566,9 @@ function relatoriosDoCanal_(canal, quem) {
         if (!lista) throw new Error('Escolha a coluna do relatório.');
         var aceitos = opcoesEscolhidas_(pedido.valores);
         if (!aceitos.length) throw new Error('Marque pelo menos um valor de "' + lista.rotulo + '".');
-        this.descricao = lista.rotulo + ': ' + lista.opcoes.filter(function (opcao) {
-          return aceitos.indexOf(normalizarParaComparar_(opcao.valor)) >= 0;
-        }).map(function (opcao) { return opcao.rotulo; }).join(', ');
+        this.descricao = escolhaPorExtenso_(lista, pedido.valores);
         return casos.filter(function (registro) {
-          return aceitos.indexOf(normalizarParaComparar_(registro[lista.cabecalho])) >= 0;
+          return aceitos.indexOf(normalizarParaComparar_(valorNaLista_(registro, lista))) >= 0;
         });
       }
     });
@@ -4463,11 +4581,8 @@ function relatoriosDoCanal_(canal, quem) {
       var disponiveis = filtrosDoCanal_(canal, quem);
       var escolhidos = pedido.filtros || {};
       var ligados = disponiveis.map(function (filtro) {
-        var aceitos = opcoesEscolhidas_(escolhidos[filtro.chave]);
-        if (!aceitos.length) return '';
-        return filtro.rotulo + ': ' + filtro.opcoes.filter(function (opcao) {
-          return aceitos.indexOf(normalizarParaComparar_(opcao.valor)) >= 0;
-        }).map(function (opcao) { return opcao.rotulo; }).join(', ');
+        return opcoesEscolhidas_(escolhidos[filtro.chave]).length
+          ? escolhaPorExtenso_(filtro, escolhidos[filtro.chave]) : '';
       }).filter(function (texto) { return texto !== ''; });
       this.descricao = ligados.length ? ligados.join(' · ') : 'Nenhum filtro ligado na tela';
       return aplicarFiltros_(casos, disponiveis, escolhidos);
@@ -5124,8 +5239,10 @@ function linhasDoChatDaFonte_(pedido) {
   var entram = [];
   var motivos = { vazia: 0, repetida: 0, semDataOuAnalista: 0 };
   var tmoQueNaoENumero = 0;
+  // Sem juntar: cada coluna do chat é uma categoria dos gráficos (fica a primeira preenchida).
+  var ondeVai = destinosDoDePara_(cabecalhosDaFonte, dePara, {});
   corpo.forEach(function (bruta) {
-    var linha = linhaDaFonteParaOCaso_(bruta, cabecalhosDaFonte, dePara);
+    var linha = linhaDaFonteParaOCaso_(bruta, ondeVai);
     if (!temAlgumValor_(linha)) { motivos.vazia++; return; }
     var data = dataDoAtendimentoDoChat_(linha.Data);
     var analista = String(linha.Analista || '').trim();

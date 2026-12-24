@@ -872,9 +872,10 @@ function rodarTestesDa206() {
       .map((regra) => regra.propriedades.visibility).join(), 'hidden');
   });
 
-  teste('a versão é a 2.06 (a próxima etapa troca este número)', () => {
-    igual(carregar('primeiro.adm@exemplo.com').chamar('RECC_VERSAO').numero, '2.06');
+  teste('a versão é a 2.06 ou mais nova', () => {
+    const numero = carregar('primeiro.adm@exemplo.com').chamar('RECC_VERSAO').numero;
+    verdadeiro(Number(numero) >= 2.06, 'versão ' + numero);
   });
 }
 
-module.exports = { rodarTestesDa206 };
+module.exports = { rodarTestesDa206, sistema };

@@ -96,10 +96,10 @@ function rodarTestesDasSubAbasDoTrabalho() {
     igual(canais.find((c) => c.aba === 'BASE_VG').subAbasDoTrabalho, '');
   });
 
-  teste('os filtros da RET: Status, Tentativas de contato, Status proposta, Analista, Canal de origem, Cód. do produto', () => {
+  teste('os filtros da RET: Status, Tentativas de contato, Status proposta, Analista, Canal de origem, Produto', () => {
     const rotulos = t.resumo(1).filtrosDisponiveis.map((f) => f.rotulo);
     igual(rotulos.filter((r) => r !== 'Status').join(' | '),
-      'Tentativas de contato | Status proposta | Analista | Canal de origem | Cód. do produto e produto');
+      'Tentativas de contato | Status proposta | Analista | Canal de origem | Produto');
   });
 
   teste('roda uma vez: depois, quem manda é Configurações', () => {
@@ -498,7 +498,7 @@ function rodarTestesDasSubAbasDoTrabalho() {
     igual(filtros[6].rotulo, 'Tipo de emissão');
     igual(filtros[6].opcoes.map((o) => o.valor).join(', '), 'PPW, Emissão manual, Salesforce, Kivida');
     igual(filtros.slice(0, 6).map((f) => f.rotulo).join(' | '), 'Status | Tentativas de contato | '
-      + 'Status proposta | Analista | Canal de origem | Cód. do produto e produto', 'os 6 de antes, na mesma ordem');
+      + 'Status proposta | Analista | Canal de origem | Produto', 'os 6 de antes, na mesma ordem');
   });
 
   teste('o filtro funciona: só os casos daquele tipo de emissão', () => {

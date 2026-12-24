@@ -9,7 +9,7 @@
 
        node Evolucao/Testes/gerar-pacote.js
 
-   Gerado em 2026-12-22 20:11
+   Gerado em 2026-12-24 15:03
    ========================================================================== */
 
 
@@ -3819,21 +3819,20 @@ function condicaoBate_(condicao, valor) {
 
 function dependentesQueSomem_(idDoCanal, atual, alteracao) {
   var ativos = camposAtivosDoCanal_(idDoCanal);
-  var cabecalhoDe = {};
+  var porChave = {};
+  ativos.forEach(function (campo) { porChave[String(campo.ChaveTecnica)] = campo; });
 
-  ativos.forEach(function (campo) {
-    cabecalhoDe[String(campo.ChaveTecnica)] = grafiaDaColuna_(campo.Aba, campo.Cabecalho);
-  });
+  var gravado = Object.assign({}, atual, alteracao);
 
   var colunas = [];
   ativos.forEach(function (campo) {
     var condicao = condicaoDoCampo_(lerConfiguracaoDoCampo_(campo));
-    var quemManda = condicao ? cabecalhoDe[condicao.campo] : '';
+    var quemManda = condicao ? porChave[condicao.campo] : null;
     if (!quemManda) return;
 
-    var antes = atual[quemManda];
-    var depois = Object.prototype.hasOwnProperty.call(alteracao, quemManda)
-      ? alteracao[quemManda] : antes;
+    var estrutura = estruturaDaAba_(quemManda.Aba);
+    var antes = valorDoCampoNaLinha_(atual, quemManda, estrutura);
+    var depois = valorDoCampoNaLinha_(gravado, quemManda, estrutura);
     if (condicaoBate_(condicao, antes) && !condicaoBate_(condicao, depois)) {
       colunasDoCampo_(campo, { cabecalho: String(campo.Cabecalho) }).forEach(function (bruta) {
         var coluna = grafiaDaColuna_(campo.Aba, bruta);
@@ -3975,7 +3974,7 @@ function validarValores_(idDoCanal, valoresDaTela, quem, ehCasoNovo, registroAtu
     var cabecalho = String(quemManda.Cabecalho);
     var valor = valoresDaTela.hasOwnProperty(chave) ? valoresDaTela[chave]
       : (valoresDaTela.hasOwnProperty(cabecalho) ? valoresDaTela[cabecalho]
-        : (registroAtual ? valorPelaGrafiaDaAba_(registroAtual, estruturaDaAba_(canal.aba), cabecalho) : ''));
+        : (registroAtual ? valorDoCampoNaLinha_(registroAtual, quemManda, estruturaDaAba_(canal.aba)) : ''));
     if (valor === undefined || valor === null) valor = '';
     if (String(valor).trim() === '' && ehCasoNovo) {
       valor = valorPadraoResolvido_(quemManda.ValorPadrao, quem) || '';
@@ -4556,7 +4555,7 @@ function carimbarAParadaDoPrazo_(canal, registroAtual, paraGravar) {
     if (normalizarParaComparar_(agora) === normalizarParaComparar_(antes)) return;
 
     paraGravar[sinalizador.colunaDaDataDaCondicao] =
-      condicaoBate_({ valores: sinalizador.valoresDaCondicao }, agora) ? new Date() : '';
+      condicaoDeParadaCumprida_(sinalizador, Object.assign({}, registroAtual, paraGravar)) ? new Date() : '';
   });
 }
 
@@ -5933,12 +5932,14 @@ function sugerirDeParaDaImportacao_(cabecalhosDaFonte, canal) {
     porNome[normalizarParaComparar_(cabecalho)] = cabecalho;
   });
   var lembrado = deParaLembrado_(canal);
+  var naMemoria = nomesNaMemoriaDoDePara_(cabecalhosDaFonte);
 
-  return cabecalhosDaFonte.map(function (cabecalho) {
+  return cabecalhosDaFonte.map(function (cabecalho, i) {
     var daFonte = normalizarParaComparar_(cabecalho);
 
-    if (Object.prototype.hasOwnProperty.call(lembrado, daFonte)) {
-      var escolhida = normalizarParaComparar_(lembrado[daFonte]);
+    var chave = Object.prototype.hasOwnProperty.call(lembrado, naMemoria[i]) ? naMemoria[i] : daFonte;
+    if (Object.prototype.hasOwnProperty.call(lembrado, chave)) {
+      var escolhida = normalizarParaComparar_(lembrado[chave]);
       if (!escolhida || porNome[escolhida]) {
         return { daFonte: String(cabecalho || ''), paraAColuna: escolhida ? porNome[escolhida] : '',
           lembrado: true };
@@ -5952,6 +5953,15 @@ function sugerirDeParaDaImportacao_(cabecalhosDaFonte, canal) {
 }
 
 const RECC_CHAVE_DO_DE_PARA_LEMBRADO = 'IMPORTACAO.DEPARA.';
+
+function nomesNaMemoriaDoDePara_(cabecalhos) {
+  var vezes = {};
+  return cabecalhos.map(function (cabecalho) {
+    var nome = normalizarParaComparar_(cabecalho);
+    vezes[nome] = (vezes[nome] || 0) + 1;
+    return nome && vezes[nome] > 1 ? nome + '#' + vezes[nome] : nome;
+  });
+}
 
 function deParaLembrado_(canal) {
   var texto = valorDaConfiguracao_(RECC_CHAVE_DO_DE_PARA_LEMBRADO + canal.id, '');
@@ -5967,10 +5977,9 @@ function deParaLembrado_(canal) {
 
 function lembrarODeParaDoCanal_(canal, dePara) {
   var lembrado = deParaLembrado_(canal);
-  (dePara || []).forEach(function (par) {
-    var daFonte = normalizarParaComparar_((par || {}).daFonte);
-    if (!daFonte) return;
-    lembrado[daFonte] = String(par.paraAColuna || '').trim();
+  var pares = (dePara || []).filter(function (par) { return par; });
+  nomesNaMemoriaDoDePara_(pares.map(function (par) { return par.daFonte; })).forEach(function (nome, i) {
+    if (nome) lembrado[nome] = String(pares[i].paraAColuna || '').trim();
   });
   gravarConfiguracao_(RECC_CHAVE_DO_DE_PARA_LEMBRADO + canal.id, JSON.stringify(lembrado));
 }
@@ -6039,7 +6048,7 @@ function conferirImportacaoDeCasos(idDoCanal, pedido) {
   var lido = comMemoriaDaCarga_(function () {
     return { regras: regrasDaImportacao_(canal, pedido), analistas: analistasDaDivisao_(canal) };
   }, []);
-  var leva = lerALeva_(grade, numerosDasLinhas_(pedido.fonte, grade), deParaEscolhido, lido.regras);
+  var leva = lerALeva_(grade, numerosDasLinhas_(pedido.fonte, grade), deParaEscolhido, lido.regras, canal);
   var contas = contasDaLeva_(leva, canal, premiosDoDePara_(deParaEscolhido, canal));
 
   return Object.assign({
@@ -6132,9 +6141,10 @@ function ondeCadaPropostaEsta_(casos, hoje) {
   return onde;
 }
 
-function lerALeva_(grade, numeros, dePara, regras) {
+function lerALeva_(grade, numeros, dePara, regras, canal) {
+  var destinos = destinosDoDePara_(grade[0], dePara, comoAsColunasJuntam_(canal));
   var linhas = grade.slice(1).map(function (bruta, i) {
-    var caso = linhaDaFonteParaOCaso_(bruta, grade[0], dePara);
+    var caso = linhaDaFonteParaOCaso_(bruta, destinos);
     var linha = { numero: numeros[i + 1], caso: caso, vazia: !temAlgumValor_(caso),
       proposta: '', chave: '', nome: '', noPrisma: '' };
     if (!linha.vazia) marcarARepetida_(linha, regras);
@@ -6617,23 +6627,92 @@ function jaEstaNaBase_(canal, cabecalho) {
   return dentro;
 }
 
-function linhaDaFonteParaOCaso_(linha, cabecalhosDaFonte, dePara) {
-  var paraOnde = {};
-  dePara.forEach(function (par) {
-    if (!par || !par.paraAColuna) return;
-    paraOnde[normalizarParaComparar_(par.daFonte)] = par.paraAColuna;
-  });
+function comoAsColunasJuntam_(canal) {
+  var estrutura = estruturaDaAba_(canal.aba);
+  var tipoDoCampo = {};
+  camposAtivosDoCanal_(canal.id).forEach(function (campo) {
 
+    colunasQueOCampoOcupa_(campo).forEach(function (coluna) {
+      tipoDoCampo[normalizarParaComparar_(coluna)] = String(campo.TipoCampo || '');
+    });
+  });
+  var jeitos = {};
+  estrutura.cabecalhos.forEach(function (cabecalho, i) {
+    var chave = normalizarParaComparar_(cabecalho);
+    if (!chave) return;
+    var tipo = estrutura.tipos[i];
+    if (tipoDoCampo[chave] === 'telefone' || chave.indexOf('telefone') === 0) jeitos[chave] = 'telefones';
+    else if (tipo === RECC_TIPO_DE_DADO.TEXTO_LONGO) jeitos[chave] = 'linhas';
+    else if (tipo === RECC_TIPO_DE_DADO.TEXTO && tipoDoCampo[chave] !== 'seletor' && !ehASusep_(cabecalho)) {
+      jeitos[chave] = 'barra';
+    } else jeitos[chave] = 'primeira';
+  });
+  return jeitos;
+}
+
+function destinosDoDePara_(cabecalhosDaFonte, dePara, jeitos) {
+  var pares = dePara || [];
+  var porNome = {};
+  pares.forEach(function (par) {
+    if (par) porNome[normalizarParaComparar_(par.daFonte)] = par;
+  });
+  var destinos = [];
+  var jaTem = {};
+  cabecalhosDaFonte.forEach(function (cabecalho, i) {
+    var nome = normalizarParaComparar_(cabecalho);
+    var naPosicao = pares[i] && normalizarParaComparar_(pares[i].daFonte) === nome ? pares[i] : porNome[nome];
+    var destino = naPosicao ? String(naPosicao.paraAColuna || '').trim() : '';
+    if (!destino) return;
+    var chave = normalizarParaComparar_(destino);
+    if (!jaTem[chave]) {
+      jaTem[chave] = { coluna: destino, jeito: jeitos[chave] || 'primeira', origem: [] };
+      destinos.push(jaTem[chave]);
+    }
+    jaTem[chave].origem.push({ i: i, nome: String(cabecalho || '').trim() || 'Coluna ' + (i + 1) });
+  });
+  return destinos;
+}
+
+function linhaDaFonteParaOCaso_(linha, destinos) {
   var caso = {};
-  for (var i = 0; i < cabecalhosDaFonte.length; i++) {
-    var destino = paraOnde[normalizarParaComparar_(cabecalhosDaFonte[i])];
-    if (!destino) continue;
-    var valor = linha[i];
-    if (valor === undefined || valor === null) continue;
-    if (String(valor).trim() === '') continue;
-    caso[destino] = valor;
-  }
+  destinos.forEach(function (destino) {
+    var cheias = destino.origem.filter(function (uma) {
+      return linha[uma.i] !== undefined && linha[uma.i] !== null && String(linha[uma.i]).trim() !== '';
+    });
+    if (!cheias.length) return;
+
+    if (destino.origem.length === 1 || destino.jeito === 'primeira') {
+      caso[destino.coluna] = linha[cheias[0].i];
+      return;
+    }
+    var valores = cheias.map(function (uma) { return String(linha[uma.i]).trim(); });
+    if (destino.jeito === 'telefones') {
+      caso[destino.coluna] = telefonesJuntos_(valores);
+    } else if (destino.jeito === 'linhas') {
+      caso[destino.coluna] = cheias.map(function (uma, i) { return uma.nome + ': ' + valores[i]; }).join('\n');
+    } else {
+
+      caso[destino.coluna] = valores.filter(function (valor, i) {
+        return valores.map(normalizarParaComparar_).indexOf(normalizarParaComparar_(valor)) === i;
+      }).join(' / ');
+    }
+  });
   return caso;
+}
+
+function telefonesJuntos_(valores) {
+  var feitos = [];
+  var ddd = '';
+  valores.forEach(function (valor) {
+    converterParaIdentificador_(valor).split(';').forEach(function (numero) {
+      if (!numero) return;
+      if (numero.length <= 3) { ddd = numero; return; }
+      if (ddd && numero.length <= 9) numero = ddd + numero;
+      ddd = '';
+      if (feitos.indexOf(numero) < 0) feitos.push(numero);
+    });
+  });
+  return feitos.join(';');
 }
 
 function temAlgumValor_(caso) {
@@ -6961,7 +7040,7 @@ function importarCasosUmaVez_(idDoCanal, pedido) {
 
   var canalDeOrigem = canalDeOrigemDoLote_(canal, pedido.canalDeOrigem);
 
-  var leva = lerALeva_(grade, numerosDasLinhas_(pedido.fonte, grade), dePara, regras);
+  var leva = lerALeva_(grade, numerosDasLinhas_(pedido.fonte, grade), dePara, regras, canal);
   exigirAEscolhaDasRepetidas_(leva, regras);
   var separada = separarALeva_(leva, leva.grupos);
   var pulados = separada.fora;
@@ -7155,6 +7234,8 @@ function opcoesDaImportacaoDeCasos(idDoCanal) {
   return {
     canal: { id: canal.id, nome: canal.nome, aba: canal.aba },
     colunasDoCanal: colunasQueAImportacaoAceita_(canal),
+
+    comoJuntam: comoAsColunasJuntam_(canal),
     analistas: analistasParaDistribuir_(canal),
 
     foraDaDivisao: quemEstaForaDaDivisao_(canal),
@@ -10039,7 +10120,7 @@ function analiseDaLinha_(linha, canais) {
     canalId: String(linha.CanalId || ''),
     canalNome: canal ? canal.nome : '(canal desligada)',
     colunas: separarPorVirgula_(linha.Colunas),
-    filtros: lerFiltrosEscritos_(linha.Filtros),
+    filtros: filtrosDaReceita_(linha.Filtros, canal),
     dias: Number(linha.Dias) || 0,
     ordem: Number(linha.Ordem) || 0,
     ativo: normalizarParaComparar_(linha.Ativo) === 'sim',
@@ -10077,6 +10158,13 @@ function lerFiltrosEscritos_(texto) {
       };
     })
     .filter(function (filtro) { return filtro && filtro.coluna; });
+}
+
+function filtrosDaReceita_(texto, canal) {
+  return lerFiltrosEscritos_(texto).map(function (filtro) {
+    var produto = canal ? produtoDaColuna_(canal, filtro.coluna) : null;
+    return produto ? { coluna: produto.cabecalho, valor: nomeDoProduto_(filtro.valor, produto) } : filtro;
+  });
 }
 
 function escreverFiltros_(filtros) {
@@ -10124,18 +10212,10 @@ function opcoesDeAnalise() {
 }
 
 function filtrosPossiveisDaAnalise_(canal) {
-  var achados = [];
-  camposAtivosDoCanal_(canal.id).forEach(function (campo) {
 
-    var descricao = campoParaATela_(campo, canal.id, RECC_VISIBILIDADE.EDICAO, null);
-    if (descricao.tipo !== 'seletor' || !descricao.opcoes.length) return;
-    achados.push({
-      cabecalho: descricao.cabecalho,
-      rotulo: descricao.rotulo,
-      opcoes: descricao.opcoes
-    });
-  });
-  return achados;
+  return camposAtivosDoCanal_(canal.id).map(function (campo) {
+    return listaDoCampo_(campo, canal, campoParaATela_(campo, canal.id, RECC_VISIBILIDADE.EDICAO, null));
+  }).filter(function (lista) { return lista !== null; });
 }
 
 function salvarAnalise(dados) {
@@ -10510,8 +10590,9 @@ function montarConteudoDaAnalise_(receita, canal) {
 
   receita.filtros.forEach(function (filtro) {
     var procurado = normalizarParaComparar_(filtro.valor);
+    var lista = produtoDaColuna_(canal, filtro.coluna) || { cabecalho: filtro.coluna };
     registros = registros.filter(function (registro) {
-      return normalizarParaComparar_(registro[filtro.coluna]) === procurado;
+      return normalizarParaComparar_(valorNaLista_(registro, lista)) === procurado;
     });
   });
 
@@ -10958,8 +11039,8 @@ function montarPacoteDePartida_(quem) {
 }
 
 const RECC_VERSAO = {
-  numero: '2.06',
-  data: '22/12/2026'
+  numero: '2.07',
+  data: '24/12/2026'
 };
 
 const RECC_TEMAS = ['padrao', 'rosa', 'dark', 'brasil'];
@@ -12708,30 +12789,97 @@ function filtrosDoCanal_(canal, quem) {
     var visibilidade = visibilidadeDoCampo_(quem.permissoes, campo.ChaveTecnica);
     if (visibilidade === RECC_VISIBILIDADE.OCULTO) return;
 
-    var descricao = campoParaATela_(campo, canal.id, visibilidade, quem);
-    if (descricao.tipo !== 'seletor' || !descricao.opcoes.length) return;
-
-    disponiveis.push({
-      chave: descricao.chave,
-      cabecalho: descricao.cabecalho,
-      rotulo: descricao.rotulo,
-      opcoes: descricao.opcoes
-    });
+    var lista = listaDoCampo_(campo, canal, campoParaATela_(campo, canal.id, visibilidade, quem));
+    if (lista) disponiveis.push(lista);
   });
 
   return disponiveis;
 }
 
+function produtoDoCampo_(campo, canal) {
+  var configuracao = lerConfiguracaoDoCampo_(campo);
+  var separa = configuracao.separaEm;
+  if (!separa || !separa.codigo || !separa.nome) return null;
+  var nomeDoCodigo = {};
+  opcoesDoCampo_(configuracao, canal.id).forEach(function (opcao) {
+    var partes = separarCodigoENome_(opcao.valor);
+    if (partes.codigo) nomeDoCodigo[normalizarParaComparar_(partes.codigo)] = partes.nome;
+  });
+  return {
+    cabecalho: grafiaDaColuna_(canal.aba, separa.nome),
+    colunaDoCodigo: grafiaDaColuna_(canal.aba, separa.codigo),
+    rotulo: separa.nome.charAt(0).toUpperCase() + separa.nome.slice(1),
+    nomeDoCodigo: nomeDoCodigo
+  };
+}
+
+function produtoDaColuna_(canal, coluna) {
+  var alvo = normalizarParaComparar_(coluna);
+  if (!alvo) return null;
+  var achados = lerRegistros_('CAMPOS').filter(function (campo) {
+    return String(campo.Aba) === canal.aba;
+  }).map(function (campo) {
+    return produtoDoCampo_(campo, canal);
+  }).filter(function (produto) {
+    return produto && (normalizarParaComparar_(produto.colunaDoCodigo) === alvo
+      || normalizarParaComparar_(produto.cabecalho) === alvo);
+  });
+  return achados[0] || null;
+}
+
+function nomeDoProduto_(valor, produto) {
+  var nome = separarCodigoENome_(valor).nome;
+  return produto.nomeDoCodigo[normalizarParaComparar_(nome)] || nome;
+}
+
+function listaDoCampo_(campo, canal, descricao) {
+  if (descricao.tipo !== 'seletor' || !descricao.opcoes.length) return null;
+  var produto = produtoDoCampo_(campo, canal);
+  if (!produto) {
+    return { chave: descricao.chave, cabecalho: descricao.cabecalho, rotulo: descricao.rotulo,
+      opcoes: descricao.opcoes };
+  }
+  var vistos = {};
+  var opcoes = [];
+  descricao.opcoes.forEach(function (opcao) {
+    var nome = separarCodigoENome_(opcao.valor).nome;
+    var chave = normalizarParaComparar_(nome);
+    if (!chave || vistos[chave]) return;
+    vistos[chave] = true;
+    opcoes.push({ valor: nome, rotulo: separarCodigoENome_(opcao.rotulo).nome || nome });
+  });
+  return Object.assign({ chave: descricao.chave, opcoes: opcoes }, produto);
+}
+
+function valorNaLista_(registro, lista) {
+  if (!lista.nomeDoCodigo) return registro[lista.cabecalho];
+  return nomeDoProduto_(registro[lista.cabecalho], lista) || nomeDoProduto_(registro[lista.colunaDoCodigo], lista);
+}
+
+function escolhaPorExtenso_(lista, escolhidos) {
+  var aceitos = opcoesEscolhidas_(escolhidos);
+  var daLista = {};
+  var nomes = lista.opcoes.filter(function (opcao) {
+    var chave = normalizarParaComparar_(opcao.valor);
+    daLista[chave] = true;
+    return aceitos.indexOf(chave) >= 0;
+  }).map(function (opcao) { return opcao.rotulo; });
+  var fora = [].concat(escolhidos).map(function (valor) {
+    return String(valor === null || valor === undefined ? '' : valor).trim();
+  }).filter(function (valor) { return valor && !daLista[normalizarParaComparar_(valor)]; });
+  return lista.rotulo + ': ' + nomes.concat(fora).join(', ');
+}
+
 function aplicarFiltros_(registros, disponiveis, escolhidos) {
 
   var ativos = disponiveis.map(function (filtro) {
-    return { cabecalho: filtro.cabecalho, aceitos: opcoesEscolhidas_(escolhidos[filtro.chave]) };
+    return { lista: filtro, aceitos: opcoesEscolhidas_(escolhidos[filtro.chave]) };
   }).filter(function (filtro) { return filtro.aceitos.length > 0; });
   if (!ativos.length) return registros;
 
   return registros.filter(function (registro) {
     for (var i = 0; i < ativos.length; i++) {
-      if (ativos[i].aceitos.indexOf(normalizarParaComparar_(registro[ativos[i].cabecalho])) < 0) {
+      if (ativos[i].aceitos.indexOf(normalizarParaComparar_(valorNaLista_(registro, ativos[i].lista))) < 0) {
         return false;
       }
     }
@@ -12748,17 +12896,25 @@ function opcoesEscolhidas_(escolha) {
 function comAContagemDasOpcoes_(disponiveis, registros) {
   return disponiveis.map(function (filtro) {
     var quantos = {};
+    var escrito = {};
     registros.forEach(function (registro) {
-      var valor = normalizarParaComparar_(registro[filtro.cabecalho]);
-      if (valor) quantos[valor] = (quantos[valor] || 0) + 1;
+      var valor = valorNaLista_(registro, filtro);
+      var chave = normalizarParaComparar_(valor);
+      if (!chave) return;
+      quantos[chave] = (quantos[chave] || 0) + 1;
+      if (!escrito[chave]) escrito[chave] = String(valor).trim();
     });
-    return {
-      chave: filtro.chave, cabecalho: filtro.cabecalho, rotulo: filtro.rotulo,
-      opcoes: filtro.opcoes.map(function (opcao) {
-        return { valor: opcao.valor, rotulo: opcao.rotulo,
-          quantos: quantos[normalizarParaComparar_(opcao.valor)] || 0 };
-      })
-    };
+    var opcoes = filtro.opcoes.map(function (opcao) {
+      var chave = normalizarParaComparar_(opcao.valor);
+      delete escrito[chave];
+      return { valor: opcao.valor, rotulo: opcao.rotulo, quantos: quantos[chave] || 0 };
+    });
+    if (filtro.nomeDoCodigo) {
+      opcoes = opcoes.concat(Object.keys(escrito).map(function (chave) {
+        return { valor: escrito[chave], rotulo: escrito[chave], quantos: quantos[chave] };
+      }).sort(function (um, outro) { return compararNomes_(um.rotulo, outro.rotulo); }));
+    }
+    return { chave: filtro.chave, cabecalho: filtro.cabecalho, rotulo: filtro.rotulo, opcoes: opcoes };
   });
 }
 
@@ -12952,7 +13108,10 @@ function colunasDaLeituraLeve_(canal, sub, estrutura, disponiveis) {
   sub.regras.forEach(function (regra) { querer(regra.coluna); });
   querer(canal.colunaDaData);
   querer(canal.colunaDaHora);
-  (disponiveis || []).forEach(function (filtro) { querer(filtro.cabecalho); });
+  (disponiveis || []).forEach(function (filtro) {
+    querer(filtro.cabecalho);
+    querer(filtro.colunaDoCodigo);
+  });
 
   cartoesDoCanal_(canal, 'trabalho').forEach(function (cartao) {
     if (cartao.dimensao === 'valor') querer(cartao.coluna);
@@ -13556,6 +13715,10 @@ function linhasQuePodemEstarNoAmarelo_(canal, estrutura, sinalizadores, situacoe
     precisa(sinalizador.colunaDaData || canal.colunaDaData);
     precisa(sinalizador.colunaDaHora || (sinalizador.colunaDaData ? '' : canal.colunaDaHora));
     if (temCondicaoDeParada_(sinalizador)) precisa(sinalizador.colunaDaCondicao);
+    if (sinalizador.produtoDaCondicao) {
+      precisa(sinalizador.produtoDaCondicao.cabecalho);
+      precisa(sinalizador.produtoDaCondicao.colunaDoCodigo);
+    }
   });
 
   var total = quantidadeDeRegistros_(estrutura);
@@ -13770,6 +13933,8 @@ function colunasDoSinalizadorPelaGrafia_(sinalizador, canal) {
     'colunaDaDataDaCondicao'].forEach(function (chave) {
     if (sinalizador[chave]) sinalizador[chave] = grafiaDaColuna_(canal.aba, sinalizador[chave]);
   });
+  sinalizador.produtoDaCondicao = temCondicaoDeParada_(sinalizador)
+    ? produtoDaColuna_(canal, sinalizador.colunaDaCondicao) : null;
   return sinalizador;
 }
 
@@ -13817,8 +13982,13 @@ function temCondicaoDeParada_(sinalizador) {
 }
 
 function condicaoDeParadaCumprida_(sinalizador, registro) {
-  return condicaoBate_({ valores: sinalizador.valoresDaCondicao },
-    registro[sinalizador.colunaDaCondicao]);
+  var produto = sinalizador.produtoDaCondicao;
+  if (!produto) {
+    return condicaoBate_({ valores: sinalizador.valoresDaCondicao }, registro[sinalizador.colunaDaCondicao]);
+  }
+  return condicaoBate_({ valores: sinalizador.valoresDaCondicao.map(function (valor) {
+    return nomeDoProduto_(valor, produto);
+  }) }, valorNaLista_(registro, produto));
 }
 
 function horaDoMinuto_(minutos) {
@@ -15149,10 +15319,8 @@ function listasDoCanal_(canal, quem) {
   camposAtivosDoCanal_(canal.id).forEach(function (campo) {
     var visibilidade = visibilidadeDoCampo_(quem.permissoes, campo.ChaveTecnica);
     if (visibilidade === RECC_VISIBILIDADE.OCULTO) return;
-    var descricao = campoParaATela_(campo, canal.id, visibilidade, quem);
-    if (descricao.tipo !== 'seletor' || !descricao.opcoes.length) return;
-    listas.push({ chave: descricao.chave, cabecalho: descricao.cabecalho,
-      rotulo: descricao.rotulo, opcoes: descricao.opcoes });
+    var lista = listaDoCampo_(campo, canal, campoParaATela_(campo, canal.id, visibilidade, quem));
+    if (lista) listas.push(lista);
   });
   return listas;
 }
@@ -15248,11 +15416,9 @@ function relatoriosDoCanal_(canal, quem) {
         if (!lista) throw new Error('Escolha a coluna do relatório.');
         var aceitos = opcoesEscolhidas_(pedido.valores);
         if (!aceitos.length) throw new Error('Marque pelo menos um valor de "' + lista.rotulo + '".');
-        this.descricao = lista.rotulo + ': ' + lista.opcoes.filter(function (opcao) {
-          return aceitos.indexOf(normalizarParaComparar_(opcao.valor)) >= 0;
-        }).map(function (opcao) { return opcao.rotulo; }).join(', ');
+        this.descricao = escolhaPorExtenso_(lista, pedido.valores);
         return casos.filter(function (registro) {
-          return aceitos.indexOf(normalizarParaComparar_(registro[lista.cabecalho])) >= 0;
+          return aceitos.indexOf(normalizarParaComparar_(valorNaLista_(registro, lista))) >= 0;
         });
       }
     });
@@ -15265,11 +15431,8 @@ function relatoriosDoCanal_(canal, quem) {
       var disponiveis = filtrosDoCanal_(canal, quem);
       var escolhidos = pedido.filtros || {};
       var ligados = disponiveis.map(function (filtro) {
-        var aceitos = opcoesEscolhidas_(escolhidos[filtro.chave]);
-        if (!aceitos.length) return '';
-        return filtro.rotulo + ': ' + filtro.opcoes.filter(function (opcao) {
-          return aceitos.indexOf(normalizarParaComparar_(opcao.valor)) >= 0;
-        }).map(function (opcao) { return opcao.rotulo; }).join(', ');
+        return opcoesEscolhidas_(escolhidos[filtro.chave]).length
+          ? escolhaPorExtenso_(filtro, escolhidos[filtro.chave]) : '';
       }).filter(function (texto) { return texto !== ''; });
       this.descricao = ligados.length ? ligados.join(' · ') : 'Nenhum filtro ligado na tela';
       return aplicarFiltros_(casos, disponiveis, escolhidos);
@@ -15783,8 +15946,10 @@ function linhasDoChatDaFonte_(pedido) {
   var entram = [];
   var motivos = { vazia: 0, repetida: 0, semDataOuAnalista: 0 };
   var tmoQueNaoENumero = 0;
+
+  var ondeVai = destinosDoDePara_(cabecalhosDaFonte, dePara, {});
   corpo.forEach(function (bruta) {
-    var linha = linhaDaFonteParaOCaso_(bruta, cabecalhosDaFonte, dePara);
+    var linha = linhaDaFonteParaOCaso_(bruta, ondeVai);
     if (!temAlgumValor_(linha)) { motivos.vazia++; return; }
     var data = dataDoAtendimentoDoChat_(linha.Data);
     var analista = String(linha.Analista || '').trim();

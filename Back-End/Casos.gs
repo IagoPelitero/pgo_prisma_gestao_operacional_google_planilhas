@@ -280,21 +280,21 @@ function condicaoBate_(condicao, valor) {
  */
 function dependentesQueSomem_(idDoCanal, atual, alteracao) {
   var ativos = camposAtivosDoCanal_(idDoCanal);
-  var cabecalhoDe = {};
-  // Pela grafia da planilha: `atual` vem dela, e `alteracao` já vem assim.
-  ativos.forEach(function (campo) {
-    cabecalhoDe[String(campo.ChaveTecnica)] = grafiaDaColuna_(campo.Aba, campo.Cabecalho);
-  });
+  var porChave = {};
+  ativos.forEach(function (campo) { porChave[String(campo.ChaveTecnica)] = campo; });
+  // As duas pela grafia da planilha: `atual` vem dela, e `alteracao` já vem assim.
+  var gravado = Object.assign({}, atual, alteracao);
 
   var colunas = [];
   ativos.forEach(function (campo) {
     var condicao = condicaoDoCampo_(lerConfiguracaoDoCampo_(campo));
-    var quemManda = condicao ? cabecalhoDe[condicao.campo] : '';
+    var quemManda = condicao ? porChave[condicao.campo] : null;
     if (!quemManda) return;
 
-    var antes = atual[quemManda];
-    var depois = Object.prototype.hasOwnProperty.call(alteracao, quemManda)
-      ? alteracao[quemManda] : antes;
+    // Como o formulário mostra: o produto volta inteiro das duas colunas (Etapa 107).
+    var estrutura = estruturaDaAba_(quemManda.Aba);
+    var antes = valorDoCampoNaLinha_(atual, quemManda, estrutura);
+    var depois = valorDoCampoNaLinha_(gravado, quemManda, estrutura);
     if (condicaoBate_(condicao, antes) && !condicaoBate_(condicao, depois)) {
       colunasDoCampo_(campo, { cabecalho: String(campo.Cabecalho) }).forEach(function (bruta) {
         var coluna = grafiaDaColuna_(campo.Aba, bruta);
@@ -506,7 +506,7 @@ function validarValores_(idDoCanal, valoresDaTela, quem, ehCasoNovo, registroAtu
     var cabecalho = String(quemManda.Cabecalho);
     var valor = valoresDaTela.hasOwnProperty(chave) ? valoresDaTela[chave]
       : (valoresDaTela.hasOwnProperty(cabecalho) ? valoresDaTela[cabecalho]
-        : (registroAtual ? valorPelaGrafiaDaAba_(registroAtual, estruturaDaAba_(canal.aba), cabecalho) : ''));
+        : (registroAtual ? valorDoCampoNaLinha_(registroAtual, quemManda, estruturaDaAba_(canal.aba)) : ''));
     if (valor === undefined || valor === null) valor = '';
     if (String(valor).trim() === '' && ehCasoNovo) {
       valor = valorPadraoResolvido_(quemManda.ValorPadrao, quem) || '';
@@ -1457,7 +1457,7 @@ function carimbarAParadaDoPrazo_(canal, registroAtual, paraGravar) {
     if (normalizarParaComparar_(agora) === normalizarParaComparar_(antes)) return;
 
     paraGravar[sinalizador.colunaDaDataDaCondicao] =
-      condicaoBate_({ valores: sinalizador.valoresDaCondicao }, agora) ? new Date() : '';
+      condicaoDeParadaCumprida_(sinalizador, Object.assign({}, registroAtual, paraGravar)) ? new Date() : '';
   });
 }
 
@@ -3589,14 +3589,17 @@ function sugerirDeParaDaImportacao_(cabecalhosDaFonte, canal) {
     porNome[normalizarParaComparar_(cabecalho)] = cabecalho;
   });
   var lembrado = deParaLembrado_(canal);
+  var naMemoria = nomesNaMemoriaDoDePara_(cabecalhosDaFonte);
 
-  return cabecalhosDaFonte.map(function (cabecalho) {
+  return cabecalhosDaFonte.map(function (cabecalho, i) {
     var daFonte = normalizarParaComparar_(cabecalho);
     // Primeiro o que a pessoa escolheu na última importação do canal (Etapa
     // 48) — inclusive o "não trazer". Só vale se a coluna ainda pode ser
-    // sugerida: coluna que sumiu, ou carimbo, cai na regra do nome.
-    if (Object.prototype.hasOwnProperty.call(lembrado, daFonte)) {
-      var escolhida = normalizarParaComparar_(lembrado[daFonte]);
+    // sugerida: coluna que sumiu, ou carimbo, cai na regra do nome. A segunda
+    // coluna de mesmo nome, enquanto não tem a sua escolha, segue a da primeira.
+    var chave = Object.prototype.hasOwnProperty.call(lembrado, naMemoria[i]) ? naMemoria[i] : daFonte;
+    if (Object.prototype.hasOwnProperty.call(lembrado, chave)) {
+      var escolhida = normalizarParaComparar_(lembrado[chave]);
       if (!escolhida || porNome[escolhida]) {
         return { daFonte: String(cabecalho || ''), paraAColuna: escolhida ? porNome[escolhida] : '',
           lembrado: true };
@@ -3622,7 +3625,20 @@ function sugerirDeParaDaImportacao_(cabecalhosDaFonte, canal) {
  */
 const RECC_CHAVE_DO_DE_PARA_LEMBRADO = 'IMPORTACAO.DEPARA.';
 
-/** { cabeçalho da origem (normalizado): coluna do canal, ou '' para "não trazer" }. */
+/**
+ * O nome de cada coluna da origem na memória. A segunda de mesmo nome tem o seu,
+ * "contato#2" (Etapa 107): com um nome só, a escolha de uma apagava a da outra.
+ */
+function nomesNaMemoriaDoDePara_(cabecalhos) {
+  var vezes = {};
+  return cabecalhos.map(function (cabecalho) {
+    var nome = normalizarParaComparar_(cabecalho);
+    vezes[nome] = (vezes[nome] || 0) + 1;
+    return nome && vezes[nome] > 1 ? nome + '#' + vezes[nome] : nome;
+  });
+}
+
+/** { nome da coluna da origem na memória: coluna do canal, ou '' para "não trazer" }. */
 function deParaLembrado_(canal) {
   var texto = valorDaConfiguracao_(RECC_CHAVE_DO_DE_PARA_LEMBRADO + canal.id, '');
   if (!texto) return {};
@@ -3638,10 +3654,9 @@ function deParaLembrado_(canal) {
 
 function lembrarODeParaDoCanal_(canal, dePara) {
   var lembrado = deParaLembrado_(canal);
-  (dePara || []).forEach(function (par) {
-    var daFonte = normalizarParaComparar_((par || {}).daFonte);
-    if (!daFonte) return;
-    lembrado[daFonte] = String(par.paraAColuna || '').trim();
+  var pares = (dePara || []).filter(function (par) { return par; });
+  nomesNaMemoriaDoDePara_(pares.map(function (par) { return par.daFonte; })).forEach(function (nome, i) {
+    if (nome) lembrado[nome] = String(pares[i].paraAColuna || '').trim();
   });
   gravarConfiguracao_(RECC_CHAVE_DO_DE_PARA_LEMBRADO + canal.id, JSON.stringify(lembrado));
 }
@@ -3771,7 +3786,7 @@ function conferirImportacaoDeCasos(idDoCanal, pedido) {
   var lido = comMemoriaDaCarga_(function () {
     return { regras: regrasDaImportacao_(canal, pedido), analistas: analistasDaDivisao_(canal) };
   }, []);
-  var leva = lerALeva_(grade, numerosDasLinhas_(pedido.fonte, grade), deParaEscolhido, lido.regras);
+  var leva = lerALeva_(grade, numerosDasLinhas_(pedido.fonte, grade), deParaEscolhido, lido.regras, canal);
   var contas = contasDaLeva_(leva, canal, premiosDoDePara_(deParaEscolhido, canal));
 
   return Object.assign({
@@ -3923,9 +3938,10 @@ function ondeCadaPropostaEsta_(casos, hoje) {
  * seu jeito, o laudo prometeria um número e a base receberia outro — e ninguém
  * descobre isso olhando a tela.
  */
-function lerALeva_(grade, numeros, dePara, regras) {
+function lerALeva_(grade, numeros, dePara, regras, canal) {
+  var destinos = destinosDoDePara_(grade[0], dePara, comoAsColunasJuntam_(canal));
   var linhas = grade.slice(1).map(function (bruta, i) {
-    var caso = linhaDaFonteParaOCaso_(bruta, grade[0], dePara);
+    var caso = linhaDaFonteParaOCaso_(bruta, destinos);
     var linha = { numero: numeros[i + 1], caso: caso, vazia: !temAlgumValor_(caso),
       proposta: '', chave: '', nome: '', noPrisma: '' };
     if (!linha.vazia) marcarARepetida_(linha, regras);
@@ -4556,24 +4572,120 @@ function jaEstaNaBase_(canal, cabecalho) {
   return dentro;
 }
 
-/** Uma linha da fonte virada num caso, com as chaves iguais aos cabeçalhos. */
-function linhaDaFonteParaOCaso_(linha, cabecalhosDaFonte, dePara) {
-  var paraOnde = {};
-  dePara.forEach(function (par) {
-    if (!par || !par.paraAColuna) return;
-    paraOnde[normalizarParaComparar_(par.daFonte)] = par.paraAColuna;
-  });
+/*
+ * VÁRIAS COLUNAS DA ORIGEM PARA A MESMA COLUNA DO PRISMA (Etapa 107).
+ *
+ * Relato do PO: "escolhi telefone residencial, solicitante e id do contato para
+ * a descrição, deve vir todos, não o último escolhido". Cada coluna gravava por
+ * cima da anterior, e só a última preenchida ficava. Agora depende do que a
+ * coluna do Prisma guarda:
+ *
+ *   'linhas'     texto longo (a descrição): todas, uma por linha, cada uma com o
+ *                nome da coluna de origem na frente;
+ *   'telefones'  todos, separados por ";", que é como o Prisma já guarda mais de
+ *                um telefone;
+ *   'barra'      texto curto (nome, e-mail): todas, separadas por " / ";
+ *   'primeira'   onde só cabe um valor (CPF, proposta, data, dinheiro, status, as
+ *                listas): a primeira coluna preenchida. A tela avisa.
+ */
 
+/** Como cada coluna do canal recebe mais de uma coluna da origem: { coluna: jeito }. */
+function comoAsColunasJuntam_(canal) {
+  var estrutura = estruturaDaAba_(canal.aba);
+  var tipoDoCampo = {};
+  camposAtivosDoCanal_(canal.id).forEach(function (campo) {
+    // O campo que ocupa duas colunas (o produto) tem o mesmo tipo nas duas.
+    colunasQueOCampoOcupa_(campo).forEach(function (coluna) {
+      tipoDoCampo[normalizarParaComparar_(coluna)] = String(campo.TipoCampo || '');
+    });
+  });
+  var jeitos = {};
+  estrutura.cabecalhos.forEach(function (cabecalho, i) {
+    var chave = normalizarParaComparar_(cabecalho);
+    if (!chave) return;
+    var tipo = estrutura.tipos[i];
+    if (tipoDoCampo[chave] === 'telefone' || chave.indexOf('telefone') === 0) jeitos[chave] = 'telefones';
+    else if (tipo === RECC_TIPO_DE_DADO.TEXTO_LONGO) jeitos[chave] = 'linhas';
+    else if (tipo === RECC_TIPO_DE_DADO.TEXTO && tipoDoCampo[chave] !== 'seletor' && !ehASusep_(cabecalho)) {
+      jeitos[chave] = 'barra';
+    } else jeitos[chave] = 'primeira';
+  });
+  return jeitos;
+}
+
+/**
+ * O de-para virado do avesso, uma vez por planilha: cada coluna do Prisma com as
+ * colunas da origem que vão para ela, na ordem em que estão lá.
+ *
+ * Pela POSIÇÃO, e não só pelo nome: numa planilha com duas colunas "Telefone",
+ * cada uma segue a sua escolha. Pelo nome, o "não trazer" de uma era ignorado e
+ * ela entrava no lugar da outra.
+ */
+function destinosDoDePara_(cabecalhosDaFonte, dePara, jeitos) {
+  var pares = dePara || [];
+  var porNome = {};
+  pares.forEach(function (par) {
+    if (par) porNome[normalizarParaComparar_(par.daFonte)] = par;
+  });
+  var destinos = [];
+  var jaTem = {};
+  cabecalhosDaFonte.forEach(function (cabecalho, i) {
+    var nome = normalizarParaComparar_(cabecalho);
+    var naPosicao = pares[i] && normalizarParaComparar_(pares[i].daFonte) === nome ? pares[i] : porNome[nome];
+    var destino = naPosicao ? String(naPosicao.paraAColuna || '').trim() : '';
+    if (!destino) return;
+    var chave = normalizarParaComparar_(destino);
+    if (!jaTem[chave]) {
+      jaTem[chave] = { coluna: destino, jeito: jeitos[chave] || 'primeira', origem: [] };
+      destinos.push(jaTem[chave]);
+    }
+    jaTem[chave].origem.push({ i: i, nome: String(cabecalho || '').trim() || 'Coluna ' + (i + 1) });
+  });
+  return destinos;
+}
+
+/** Uma linha da fonte virada num caso, com as chaves iguais aos cabeçalhos. */
+function linhaDaFonteParaOCaso_(linha, destinos) {
   var caso = {};
-  for (var i = 0; i < cabecalhosDaFonte.length; i++) {
-    var destino = paraOnde[normalizarParaComparar_(cabecalhosDaFonte[i])];
-    if (!destino) continue;
-    var valor = linha[i];
-    if (valor === undefined || valor === null) continue;
-    if (String(valor).trim() === '') continue;
-    caso[destino] = valor;
-  }
+  destinos.forEach(function (destino) {
+    var cheias = destino.origem.filter(function (uma) {
+      return linha[uma.i] !== undefined && linha[uma.i] !== null && String(linha[uma.i]).trim() !== '';
+    });
+    if (!cheias.length) return;
+    // Uma coluna só: o valor entra como veio, sem o nome na frente.
+    if (destino.origem.length === 1 || destino.jeito === 'primeira') {
+      caso[destino.coluna] = linha[cheias[0].i];
+      return;
+    }
+    var valores = cheias.map(function (uma) { return String(linha[uma.i]).trim(); });
+    if (destino.jeito === 'telefones') {
+      caso[destino.coluna] = telefonesJuntos_(valores);
+    } else if (destino.jeito === 'linhas') {
+      caso[destino.coluna] = cheias.map(function (uma, i) { return uma.nome + ': ' + valores[i]; }).join('\n');
+    } else {
+      // O mesmo nome em duas colunas entra uma vez só.
+      caso[destino.coluna] = valores.filter(function (valor, i) {
+        return valores.map(normalizarParaComparar_).indexOf(normalizarParaComparar_(valor)) === i;
+      }).join(' / ');
+    }
+  });
   return caso;
+}
+
+/** Os telefones separados por ";", sem repetir. O DDD que veio numa coluna só dele gruda no número seguinte. */
+function telefonesJuntos_(valores) {
+  var feitos = [];
+  var ddd = '';
+  valores.forEach(function (valor) {
+    converterParaIdentificador_(valor).split(';').forEach(function (numero) {
+      if (!numero) return;
+      if (numero.length <= 3) { ddd = numero; return; }
+      if (ddd && numero.length <= 9) numero = ddd + numero;
+      ddd = '';
+      if (feitos.indexOf(numero) < 0) feitos.push(numero);
+    });
+  });
+  return feitos.join(';');
 }
 
 function temAlgumValor_(caso) {
@@ -5074,7 +5186,7 @@ function importarCasosUmaVez_(idDoCanal, pedido) {
 
   // ANTES da divisão: a repetida que fica de fora não chega a analista nenhum.
   // Era o que o PO viu acontecer — a mesma proposta indo para duas pessoas.
-  var leva = lerALeva_(grade, numerosDasLinhas_(pedido.fonte, grade), dePara, regras);
+  var leva = lerALeva_(grade, numerosDasLinhas_(pedido.fonte, grade), dePara, regras, canal);
   exigirAEscolhaDasRepetidas_(leva, regras);
   var separada = separarALeva_(leva, leva.grupos);
   var pulados = separada.fora;
@@ -5324,6 +5436,8 @@ function opcoesDaImportacaoDeCasos(idDoCanal) {
   return {
     canal: { id: canal.id, nome: canal.nome, aba: canal.aba },
     colunasDoCanal: colunasQueAImportacaoAceita_(canal),
+    // O que acontece quando mais de uma coluna da origem vai para a mesma (Etapa 107).
+    comoJuntam: comoAsColunasJuntam_(canal),
     analistas: analistasParaDistribuir_(canal),
     // Quem é deste canal e está de férias ou afastado. A tela diz o nome e o
     // motivo, em vez de deixar a pessoa procurando alguém que não está lá.

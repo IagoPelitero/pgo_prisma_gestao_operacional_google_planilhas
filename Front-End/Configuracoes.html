@@ -403,8 +403,8 @@ var TelaConfiguracoes = (function () {
   function carregarSecao() {
     dados = {};
     atualizarDescricao();
-    // A seção sem item para abrir à direita: a lista fica com a largura do painel.
-    elemento('config').classList.toggle('so-lista', secaoAtual === 'propostas');
+    // As seções sem item para abrir à direita: a lista fica com a largura do painel.
+    elemento('config').classList.toggle('so-lista', secaoAtual === 'propostas' || secaoAtual === 'paineis');
 
     if (secaoAtual === 'campos') return carregarCampos();
     if (secaoAtual === 'usuarios') return carregarUsuarios();
@@ -2824,7 +2824,8 @@ var TelaConfiguracoes = (function () {
       + 'pergunta. Gráfico que não responde pergunta nenhuma é enfeite, e '
       + 'enfeite numa tela de trabalho é ruído. A pizza é boa para "de que '
       + 'tipo são", de relance e com poucas fatias; para comparar valores '
-      + 'próximos, barras. Nome comprido pede barra deitada.</p>'
+      + 'próximos, barras. Nome comprido pede barra deitada. Cada pessoa vê '
+      + 'no gráfico só os casos que ela pode ver.</p>'
       + '<div class="config-canais-cartao">' + escolhaDeCanal() + '</div>'
       + '<div id="lista-de-graficos">' + desenharCardsDeGrafico() + '</div>'
       + '<div class="config-acoes">'
@@ -2835,9 +2836,6 @@ var TelaConfiguracoes = (function () {
       + '<button type="button" class="botao-texto" id="descartar-graficos">'
       + '↺ Descartar alterações</button>'
       + '</div>';
-
-    painelVazio('Os gráficos somam só os casos que a pessoa pode ver. Quem '
-      + 'enxerga apenas os próprios casos vê os números dela, no mesmo gráfico.');
     ligarGraficos();
   }
 
@@ -2984,8 +2982,8 @@ var TelaConfiguracoes = (function () {
       + escolhaDeTela()
       + '<p class="config-explica">Até ' + dados.painel.maximo + ' por canal. Remover ou '
       + 'ocultar um card <strong>mantém os casos</strong> — o card é uma forma '
-      + 'de contar, e apagar a conta não apaga o que foi contado. As contagens '
-      + 'seguem o acesso de cada pessoa. Alterações só entram em vigor ao '
+      + 'de contar, e apagar a conta não apaga o que foi contado. Cada pessoa vê '
+      + 'no card só os casos que ela pode ver. Alterações só entram em vigor ao '
       + 'salvar.</p>'
       + '<div class="config-canais-cartao">' + escolhaDeCanal() + '</div>'
       + '<div id="lista-de-cards">' + desenharCards() + '</div>'
@@ -2997,9 +2995,6 @@ var TelaConfiguracoes = (function () {
       + '<button type="button" class="botao-texto" id="descartar-cards">'
       + '↺ Descartar alterações</button>'
       + '</div>';
-
-    painelVazio('Os cards contam os casos que a pessoa pode ver. Quem enxerga '
-      + 'só os próprios casos vê os números dela, no mesmo card.');
     ligarPaineis();
   }
 

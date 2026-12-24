@@ -610,6 +610,16 @@ button { font: inherit; color: inherit; }
 }
 .imp-etiqueta.ok { background: var(--bom-tenue); color: var(--bom); }
 .imp-etiqueta.fora { background: var(--superficie-2); color: var(--suave); }
+.imp-etiqueta.divide { background: var(--atencao-tenue); color: var(--atencao); }
+
+.imp-juntas { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.imp-juntas li {
+  padding: 10px 12px; border: 1px solid var(--linha); border-left: 3px solid var(--destaque);
+  border-radius: var(--raio-pequeno); background: var(--superficie-2); font-size: 13px; line-height: 1.5;
+}
+.imp-juntas li.so-um { border-left-color: var(--atencao); }
+
+.imp-amostra table.fila td { white-space: pre; vertical-align: top; }
 
 .importacao-depara td { vertical-align: middle; }
 .importacao-depara td:first-child { width: 34%; }
@@ -1987,15 +1997,23 @@ body.com-casca.menu-encolhido .dialogo { padding-left: calc(var(--lateral-encolh
 }
 .config-aba.atual .numero-da-aba { color: var(--destaque); }
 
+#lista-de-cards, #lista-de-graficos {
+  --minimo-do-card: 440px;
+  display: grid; gap: 10px; margin-bottom: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--minimo-do-card), 100%), 1fr));
+}
+#lista-de-graficos { --minimo-do-card: 560px; }
+#lista-de-cards > .config-vazio, #lista-de-graficos > .config-vazio { grid-column: 1 / -1; }
 .card-editavel {
+  display: flex; flex-direction: column;
   border: 1px solid var(--linha); border-radius: var(--raio);
-  padding: 14px 16px; margin-bottom: 10px; background: var(--superficie);
+  padding: 14px 16px; background: var(--superficie);
 }
 .card-linha {
   display: grid; gap: 12px; grid-template-columns: 1fr 1fr; margin-bottom: 12px;
 }
 .card-linha.rodape {
-  display: flex; align-items: center; gap: 12px; margin-bottom: 0;
+  display: flex; align-items: center; gap: 12px; margin: auto 0 0;
   padding-top: 10px; border-top: 1px solid var(--linha);
 }
 .card-linha.rodape .botao-texto { margin-left: auto; }
@@ -3494,6 +3512,12 @@ var FiltroMultiplo = (function () {
     return uma.length === outra.length && uma.every(function (valor) { return outra.indexOf(valor) >= 0; });
   }
 
+  function trazerParaDentro(aberta) {
+    var onde = aberta.getBoundingClientRect();
+    var passa = onde.right - (document.documentElement.clientWidth - 12);
+    if (passa > 0) aberta.style.left = -Math.ceil(Math.min(passa, onde.left - 8)) + 'px';
+  }
+
   function ligar(raiz, filtros, escolhidos, aoMudar) {
     if (!raiz) return;
     var caixas = raiz.querySelectorAll('[data-multiplo]');
@@ -3527,6 +3551,7 @@ var FiltroMultiplo = (function () {
       function abrir() {
         caixa.insertAdjacentHTML('beforeend', painel(filtro, lista(escolhidos[chave])));
         aberto = caixa.querySelector('.filtro-multiplo-painel');
+        trazerParaDentro(aberto);
         botao.setAttribute('aria-expanded', 'true');
         document.addEventListener('mousedown', aoClicarFora, true);
         aberto.addEventListener('keydown', function (evento) {
@@ -8587,9 +8612,42 @@ var TelaImportacao = (function () {
   }
 
   function etiquetaDaColuna(par) {
-    return par.paraAColuna
-      ? '<span class="imp-etiqueta ok">' + (par.lembrado ? 'como na última importação' : 'ligada') + '</span>'
-      : '<span class="imp-etiqueta fora">não entra</span>';
+    if (!par.paraAColuna) return '<span class="imp-etiqueta fora">não entra</span>';
+    var quantas = (deParaEscolhido || laudo.dePara).filter(function (outro) {
+      return outro.paraAColuna === par.paraAColuna;
+    }).length;
+    if (quantas > 1) {
+      return comoJunta(par.paraAColuna) === 'primeira'
+        ? '<span class="imp-etiqueta divide">só cabe um valor</span>'
+        : '<span class="imp-etiqueta ok">junta ' + quantas + ' colunas</span>';
+    }
+    return '<span class="imp-etiqueta ok">' + (par.lembrado ? 'como na última importação' : 'ligada') + '</span>';
+  }
+
+  function comoJunta(coluna) {
+    return (opcoes.comoJuntam || {})[normalizarTexto(coluna).replace(/[^a-z0-9]/g, '')] || 'primeira';
+  }
+
+  function desenharJuntas() {
+    var porDestino = {};
+    var ordem = [];
+    (deParaEscolhido || laudo.dePara).forEach(function (par) {
+      if (!par.paraAColuna) return;
+      if (!porDestino[par.paraAColuna]) { porDestino[par.paraAColuna] = []; ordem.push(par.paraAColuna); }
+      porDestino[par.paraAColuna].push(par.daFonte || '(sem nome)');
+    });
+    var linhas = ordem.filter(function (coluna) { return porDestino[coluna].length > 1; }).map(function (coluna) {
+      var nomes = porDestino[coluna].map(function (nome) { return '<strong>' + escapar(nome) + '</strong>'; });
+      var quais = nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1];
+      var jeito = comoJunta(coluna);
+      var oQue = jeito === 'linhas' ? 'Entram todas, uma por linha, com o nome da coluna na frente.'
+        : jeito === 'telefones' ? 'Entram todos os números, separados por ponto e vírgula.'
+          : jeito === 'barra' ? 'Entram todas, separadas por uma barra.'
+            : 'Aqui só cabe um valor: em cada linha, fica a primeira que estiver preenchida.';
+      return '<li' + (jeito === 'primeira' ? ' class="so-um"' : '') + '><b>' + escapar(coluna) + '</b> recebe '
+        + quais + '. ' + oQue + '</li>';
+    });
+    return linhas.length ? '<ul class="imp-juntas">' + linhas.join('') + '</ul>' : '';
   }
 
   function desenharDePara() {
@@ -8610,6 +8668,7 @@ var TelaImportacao = (function () {
           + '<td data-etiqueta-da-coluna="' + i + '">' + etiquetaDaColuna(par) + '</td></tr>';
       }).join('')
       + '</tbody></table>'
+      + '<div id="imp-juntas">' + desenharJuntas() + '</div>'
       + (algumCarimboEscolhido(atual)
         ? '<p class="config-dica aviso-de-carimbo">Uma coluna foi ligada a um <strong>controle de '
           + 'produtividade</strong> (carimbo de status). É o certo quando a base antiga guarda a '
@@ -9252,8 +9311,12 @@ var TelaImportacao = (function () {
     var par = deParaEscolhido[indice];
     par.paraAColuna = caixa.value;
     par.lembrado = false;
-    var etiqueta = document.querySelector('#importacao [data-etiqueta-da-coluna="' + indice + '"]');
-    if (etiqueta) etiqueta.innerHTML = etiquetaDaColuna(par);
+
+    deParaEscolhido.forEach(function (um, i) {
+      var etiqueta = document.querySelector('#importacao [data-etiqueta-da-coluna="' + i + '"]');
+      if (etiqueta) etiqueta.innerHTML = etiquetaDaColuna(um);
+    });
+    redesenharPedaco('imp-juntas', desenharJuntas());
     atualizarBarra();
   }
 
@@ -10921,7 +10984,7 @@ var TelaConfiguracoes = (function () {
     dados = {};
     atualizarDescricao();
 
-    elemento('config').classList.toggle('so-lista', secaoAtual === 'propostas');
+    elemento('config').classList.toggle('so-lista', secaoAtual === 'propostas' || secaoAtual === 'paineis');
 
     if (secaoAtual === 'campos') return carregarCampos();
     if (secaoAtual === 'usuarios') return carregarUsuarios();
@@ -13051,7 +13114,8 @@ var TelaConfiguracoes = (function () {
       + 'pergunta. Gráfico que não responde pergunta nenhuma é enfeite, e '
       + 'enfeite numa tela de trabalho é ruído. A pizza é boa para "de que '
       + 'tipo são", de relance e com poucas fatias; para comparar valores '
-      + 'próximos, barras. Nome comprido pede barra deitada.</p>'
+      + 'próximos, barras. Nome comprido pede barra deitada. Cada pessoa vê '
+      + 'no gráfico só os casos que ela pode ver.</p>'
       + '<div class="config-canais-cartao">' + escolhaDeCanal() + '</div>'
       + '<div id="lista-de-graficos">' + desenharCardsDeGrafico() + '</div>'
       + '<div class="config-acoes">'
@@ -13062,9 +13126,6 @@ var TelaConfiguracoes = (function () {
       + '<button type="button" class="botao-texto" id="descartar-graficos">'
       + '↺ Descartar alterações</button>'
       + '</div>';
-
-    painelVazio('Os gráficos somam só os casos que a pessoa pode ver. Quem '
-      + 'enxerga apenas os próprios casos vê os números dela, no mesmo gráfico.');
     ligarGraficos();
   }
 
@@ -13209,8 +13270,8 @@ var TelaConfiguracoes = (function () {
       + escolhaDeTela()
       + '<p class="config-explica">Até ' + dados.painel.maximo + ' por canal. Remover ou '
       + 'ocultar um card <strong>mantém os casos</strong> — o card é uma forma '
-      + 'de contar, e apagar a conta não apaga o que foi contado. As contagens '
-      + 'seguem o acesso de cada pessoa. Alterações só entram em vigor ao '
+      + 'de contar, e apagar a conta não apaga o que foi contado. Cada pessoa vê '
+      + 'no card só os casos que ela pode ver. Alterações só entram em vigor ao '
       + 'salvar.</p>'
       + '<div class="config-canais-cartao">' + escolhaDeCanal() + '</div>'
       + '<div id="lista-de-cards">' + desenharCards() + '</div>'
@@ -13222,9 +13283,6 @@ var TelaConfiguracoes = (function () {
       + '<button type="button" class="botao-texto" id="descartar-cards">'
       + '↺ Descartar alterações</button>'
       + '</div>';
-
-    painelVazio('Os cards contam os casos que a pessoa pode ver. Quem enxerga '
-      + 'só os próprios casos vê os números dela, no mesmo card.');
     ligarPaineis();
   }
 

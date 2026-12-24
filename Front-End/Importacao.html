@@ -360,11 +360,49 @@ var TelaImportacao = (function () {
         : '');
   }
 
-  /** A etiqueta ao lado de cada coluna: se ela entra, e para onde. */
+  /** A etiqueta ao lado de cada coluna: se ela entra, e se divide o lugar com outra. */
   function etiquetaDaColuna(par) {
-    return par.paraAColuna
-      ? '<span class="imp-etiqueta ok">' + (par.lembrado ? 'como na última importação' : 'ligada') + '</span>'
-      : '<span class="imp-etiqueta fora">não entra</span>';
+    if (!par.paraAColuna) return '<span class="imp-etiqueta fora">não entra</span>';
+    var quantas = (deParaEscolhido || laudo.dePara).filter(function (outro) {
+      return outro.paraAColuna === par.paraAColuna;
+    }).length;
+    if (quantas > 1) {
+      return comoJunta(par.paraAColuna) === 'primeira'
+        ? '<span class="imp-etiqueta divide">só cabe um valor</span>'
+        : '<span class="imp-etiqueta ok">junta ' + quantas + ' colunas</span>';
+    }
+    return '<span class="imp-etiqueta ok">' + (par.lembrado ? 'como na última importação' : 'ligada') + '</span>';
+  }
+
+  /** O jeito de a coluna do Prisma receber mais de uma da origem: o servidor diz (Etapa 107). */
+  function comoJunta(coluna) {
+    return (opcoes.comoJuntam || {})[normalizarTexto(coluna).replace(/[^a-z0-9]/g, '')] || 'primeira';
+  }
+
+  /**
+   * O que acontece com cada coluna do Prisma que recebe mais de uma da origem
+   * (Etapa 107): sem isto, a pessoa só descobriria olhando o caso já importado.
+   */
+  function desenharJuntas() {
+    var porDestino = {};
+    var ordem = [];
+    (deParaEscolhido || laudo.dePara).forEach(function (par) {
+      if (!par.paraAColuna) return;
+      if (!porDestino[par.paraAColuna]) { porDestino[par.paraAColuna] = []; ordem.push(par.paraAColuna); }
+      porDestino[par.paraAColuna].push(par.daFonte || '(sem nome)');
+    });
+    var linhas = ordem.filter(function (coluna) { return porDestino[coluna].length > 1; }).map(function (coluna) {
+      var nomes = porDestino[coluna].map(function (nome) { return '<strong>' + escapar(nome) + '</strong>'; });
+      var quais = nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1];
+      var jeito = comoJunta(coluna);
+      var oQue = jeito === 'linhas' ? 'Entram todas, uma por linha, com o nome da coluna na frente.'
+        : jeito === 'telefones' ? 'Entram todos os números, separados por ponto e vírgula.'
+          : jeito === 'barra' ? 'Entram todas, separadas por uma barra.'
+            : 'Aqui só cabe um valor: em cada linha, fica a primeira que estiver preenchida.';
+      return '<li' + (jeito === 'primeira' ? ' class="so-um"' : '') + '><b>' + escapar(coluna) + '</b> recebe '
+        + quais + '. ' + oQue + '</li>';
+    });
+    return linhas.length ? '<ul class="imp-juntas">' + linhas.join('') + '</ul>' : '';
   }
 
   /**
@@ -393,6 +431,7 @@ var TelaImportacao = (function () {
           + '<td data-etiqueta-da-coluna="' + i + '">' + etiquetaDaColuna(par) + '</td></tr>';
       }).join('')
       + '</tbody></table>'
+      + '<div id="imp-juntas">' + desenharJuntas() + '</div>'
       + (algumCarimboEscolhido(atual)
         ? '<p class="config-dica aviso-de-carimbo">Uma coluna foi ligada a um <strong>controle de '
           + 'produtividade</strong> (carimbo de status). É o certo quando a base antiga guarda a '
@@ -1158,8 +1197,12 @@ var TelaImportacao = (function () {
     var par = deParaEscolhido[indice];
     par.paraAColuna = caixa.value;
     par.lembrado = false;   // agora é escolha desta importação
-    var etiqueta = document.querySelector('#importacao [data-etiqueta-da-coluna="' + indice + '"]');
-    if (etiqueta) etiqueta.innerHTML = etiquetaDaColuna(par);
+    // Todas, e não só a desta linha: a troca pode ter deixado outra sozinha, ou acompanhada.
+    deParaEscolhido.forEach(function (um, i) {
+      var etiqueta = document.querySelector('#importacao [data-etiqueta-da-coluna="' + i + '"]');
+      if (etiqueta) etiqueta.innerHTML = etiquetaDaColuna(um);
+    });
+    redesenharPedaco('imp-juntas', desenharJuntas());
     atualizarBarra();       // os números são os de antes desta troca
   }
 
