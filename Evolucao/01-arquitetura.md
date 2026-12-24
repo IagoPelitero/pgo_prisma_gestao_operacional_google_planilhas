@@ -337,6 +337,12 @@ ramo e apólice — é por isso que `CATALOGO` ganhou a coluna `Codigo`: qualque
 item de catálogo carrega o código ao lado do nome, e o relatório cruza pelo
 código sem depender do texto, que muda.
 
+**O produto, na tela, é um campo só; na planilha, são duas colunas** (`cod produto` e
+`produto`). Quem precisa do valor dele pergunta a uma função, e não a uma coluna
+(Etapa 107): `valorDoCampoNaLinha_` devolve o campo como o formulário o mostra
+(`1101 - VIDA INDIVIDUAL`), e `valorNaLista_` devolve o nome, que é por onde se
+**compara** — nos filtros, no relatório, nas Análises e na condição que para o prazo.
+
 **`USUARIOS` precisou crescer** além de `id · nome · canal que atende`: o acesso
 é pelo e-mail autenticado do Google conferido contra esta aba, e o nível de
 acesso decide o que a pessoa pode fazer. Sem `Email`, `NivelAcessoId` e `Ativo`

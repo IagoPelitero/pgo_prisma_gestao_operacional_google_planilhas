@@ -2642,6 +2642,70 @@ cartão cinza ("Neutro"). Quem salvasse em seguida levava a troca junto, sem ter
 há outro rótulo com mais de um controle. No navegador, o teste do cartão escolhe o violeta, clica na palavra
 e confere o que foi gravado.
 
+### 142 · O filtro por produto não achava caso nenhum
+
+**Sintoma.** Relato do PO na Etapa 107: *"na aba trabalho o filtro por produto não está funcionando e
+acredito que seja porque o código venha na frente"*. Escolher `1101 - VIDA INDIVIDUAL` deixava a fila
+vazia. Na lista do filtro, todos os produtos apareciam com zero caso — o aviso estava na tela desde sempre.
+
+**Causa.** Era o que o PO suspeitou. O campo mostra código e nome juntos, e a planilha guarda cada um na
+sua coluna. O filtro comparava a opção inteira com a coluna do código, onde só há `1101`: nunca é igual.
+Como o filtro é uma peça só, o defeito estava também na Produtividade RECC, no relatório exportado e nas
+Análises.
+
+**Defesa.** O produto se compara pelo **nome**, num lugar só (`produtoDoCampo_`, `nomeDoProduto_` e
+`valorNaLista_`, em `Indicadores.gs`). O nome sai da coluna dele ou, no caso que só tem o código, da lista
+de produtos. O teste usa o mesmo produto escrito dos cinco jeitos que a planilha tem, nas duas sub-abas e
+nas duas leituras do Trabalho (a leve e a inteira).
+
+### 143 · As regras com o produto também não funcionavam
+
+**Sintoma.** Procurando onde mais a opção inteira era comparada com uma coluna só, apareceram três regras
+que nunca valiam com o produto: o campo que só aparece com certo produto **perdia o que foi digitado** ao
+salvar, o campo obrigatório com certo produto não era cobrado, e o prazo que devia parar com certo produto
+não parava. A Análise com filtro de produto gerava uma aba vazia.
+
+**Causa.** A mesma do item 142, em outros quatro lugares. O formulário junta as duas colunas para mostrar
+(`valorDoCampoNaLinha_`), e as regras olhavam a coluna crua.
+
+**Defesa.** As regras do formulário leem o campo como o formulário o mostra, e as de prazo e Análise usam a
+comparação pelo nome. A receita de Análise montada antes, com `cod produto=1101 - VIDA INDIVIDUAL`, continua
+valendo e abre com o produto marcado.
+
+### 144 · Só a última coluna escolhida chegava à descrição
+
+**Sintoma.** Relato do PO na Etapa 107: *"escolhi telefone residencial, solicitante e id do contato para a
+descrição deve vir todos não o último escolhido"*.
+
+**Causa.** A importação preenchia o caso coluna por coluna, e cada uma gravava por cima da anterior. A tela
+deixava escolher o mesmo destino três vezes, sem dizer que duas iam se perder.
+
+**Defesa.** O de-para é lido pelo avesso: cada coluna do Prisma com **todas** as colunas da origem que vão
+para ela (`destinosDoDePara_`), e o tipo dela diz como se juntam. Onde só cabe um valor, fica a primeira
+preenchida, e a tela avisa antes de importar. A conferência mostra as primeiras linhas já juntas.
+
+### 145 · Duas colunas com o mesmo nome dividiam a mesma escolha
+
+**Sintoma.** Numa planilha com duas colunas "Contato", marcar "descrição" na primeira e "não trazer" na
+segunda trazia justamente a segunda. E a importação seguinte lembrava uma escolha só, para as duas.
+
+**Causa.** A escolha era guardada pelo **nome** da coluna, e o nome se repetia: a de uma valia para as duas,
+no de-para e na memória dele.
+
+**Defesa.** O de-para vale pela **posição** da coluna (o nome só desempata quando ele chega em outra ordem),
+e na memória a segunda coluna de mesmo nome tem a sua entrada (`contato#2`).
+
+### 146 · A lista do último filtro abria para fora da tela
+
+**Sintoma.** No notebook e no celular, a lista do último filtro da linha passava da borda direita em até
+28 px, e a quantidade de casos de cada opção ficava cortada.
+
+**Causa.** A lista abre alinhada pela esquerda do botão, com largura própria. O último filtro da linha não
+tem espaço à direita para ela.
+
+**Defesa.** Ao abrir, a lista mede onde ficou e volta o que passaria da tela, sem sair pelo outro lado. O
+teste no navegador abre o filtro do produto e confere as duas bordas.
+
 ---
 
 ## O que esta lista ensina
@@ -2932,3 +2996,13 @@ Daí as duas práticas que o projeto não abre mão:
     excluídos e a outra não. É o item 74, dentro do servidor.
 79. **Rótulo é um botão invisível.** No item 141 o texto parecia só texto. Um `<label>` serve para um
     controle só; para um grupo, é um bloco com nome.
+80. **O que se junta para mostrar precisa se juntar para comparar.** Nos itens 142 e 143 o produto era um
+    texto na tela e duas colunas na planilha, e cada regra comparava do seu jeito. Campo que mora em mais de
+    uma coluna tem uma função só que diz o valor dele, e todo mundo pergunta a ela.
+81. **Zero em tudo é um alarme.** No item 142 a lista mostrava zero caso em todos os produtos, com a fila
+    cheia deles. Um número que nunca muda merece a mesma desconfiança de um erro.
+82. **Se a tela deixa escolher, o sistema precisa cumprir — ou avisar.** No item 144 três escolhas iguais eram
+    aceitas e só uma valia. Quando dois caminhos levam ao mesmo lugar, decide-se antes o que acontece com os
+    dois, e a tela conta.
+83. **Nome não é identidade.** No item 145 duas colunas tinham o mesmo nome e eram tratadas como uma. É a
+    lição do Id nas planilhas, agora no arquivo de quem importa: o que distingue é a posição.

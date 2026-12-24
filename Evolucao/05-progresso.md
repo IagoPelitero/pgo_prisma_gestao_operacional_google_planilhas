@@ -5450,10 +5450,103 @@ combinações), varredura de cliques em tudo (133) e com a base suja (82), sem e
 
 ---
 
+## Etapa 107 — O produto pelo nome, várias colunas num campo só e os Painéis na largura toda (versão 2.07)
+
+**Pedido do PO (24/12/2026):** "tem 2 erros que notei. 1 na aba trabalho o filtro por produto não está
+funcionando e acredito que seja porque o código venha na frente. Tem como eliminar e vir somente o nome do
+produto para funcionar o filtro? 2 na aba importação quando escolho para que mais de um dado em uma linha vá
+em descrição ele cola apenas o último […] Ex escolhi telefone residencial, solicitante e id do contato para a
+descrição deve vir todos não o último escolhido". Aprovado sobre três imagens: "Pode sim conforme os
+anteriores".
+
+**As decisões** (a opção recomendada em cada uma):
+
+| Pergunta | Decisão |
+|---|---|
+| Onde o código do produto sai | Só **no filtro**. O cadastro e o caso continuam com `1101 - VIDA INDIVIDUAL` |
+| Várias colunas na descrição | Uma informação por linha, com o **nome da coluna de origem** na frente |
+| O campo em que só cabe um valor | Fica a **primeira coluna preenchida**, e a tela avisa antes de importar |
+| Os casos já importados só com a última coluna | **Ficam como estão** |
+| Configurações › Painéis | Usa a **largura toda** da tela (sobra da 2.06) |
+
+**O que mudou:**
+
+1. **O filtro Produto** (`Indicadores.gs`): as opções são os nomes, sem o código, com quantos casos cada um
+   tem. Acha o caso de qualquer jeito que a planilha o tenha: com código e nome, só com o nome, só com o
+   código, ou com os dois na coluna do nome. O produto que está na planilha e não está na lista também
+   aparece, no fim. O filtro passou a se chamar **Produto** (era "Cód. do produto e produto").
+2. **O mesmo conserto onde o defeito se repetia:** Produtividade RECC (os números, o retido acumulado e as
+   listas que abrem ao clicar), o relatório exportado (nos dois modos, com o nome escrito no resumo) e as
+   Análises. A receita montada antes, com o código, continua valendo.
+3. **As regras com o produto** (`Casos.gs`, `Indicadores.gs`): o campo que só aparece, ou só é obrigatório,
+   com certo produto, e o prazo que para com certo produto. Nenhuma das três funcionava (achado 143).
+4. **Várias colunas da origem para o mesmo campo** (`Casos.gs`, `Importacao.html`):
+
+   | A coluna do Prisma guarda | O que acontece |
+   |---|---|
+   | Texto longo (descrição, dados do pagamento) | Entram todas, uma por linha: `Solicitante: José Souza` |
+   | Telefone | Entram todos os números, separados por `;`, sem repetir. O DDD numa coluna só dele se junta ao número |
+   | Texto curto (nome, e-mail) | Entram todas, separadas por ` / `; valor igual entra uma vez |
+   | Um valor só (CPF, proposta, data, dinheiro, status, listas, produto, SUSEP) | Fica a primeira preenchida |
+
+   Uma coluna sozinha continua entrando como veio, sem nome na frente. No chat da Mesa, onde cada coluna é
+   uma categoria dos gráficos, fica sempre a primeira preenchida.
+5. **A tela diz antes:** ao lado de cada coluna, "junta 3 colunas" ou "só cabe um valor", mudando na hora em
+   que se escolhe; embaixo da tabela, um quadro por campo com as colunas que ele recebe e o que vai acontecer;
+   e, ao conferir, as três primeiras linhas aparecem já juntas.
+6. **Duas colunas com o mesmo nome** na planilha de origem: cada uma tem a sua escolha, e a próxima
+   importação lembra das duas (achado 145).
+7. **A lista do último filtro** abre dentro da tela (achado 146).
+8. **Configurações › Painéis** na largura toda (`Configuracoes.html`, `Estilos.html`): a coluna da direita só
+   tinha um aviso, que foi para o texto do alto. Os cards ficam lado a lado quando cabem sem cortar o nome
+   na caixa — dois num monitor de 1920 px —, e um embaixo do outro no notebook e no celular.
+
+**Testes:** `testes-207.js` (novo), 40 — o mesmo produto escrito de cinco jeitos em cada tela que filtra, nas
+duas leituras do Trabalho; as três regras com o produto; cada jeito de juntar, na conferência e na planilha;
+as colunas de mesmo nome e a memória do de-para; as etiquetas e o quadro da tela. No navegador, três: o
+filtro por produto, a importação das três colunas do exemplo do PO e os Painéis em duas larguras.
+**Quebras de propósito** (40), todas pegas; ao lado, quantos testes falham em cada uma. No produto:
+o filtro volta a comparar a coluna crua → 11; o caso que só tem o código fica sem nome → 11; as opções voltam a
+ter o código na frente → 4; dois códigos com o mesmo nome viram duas opções → 1; o produto fora da lista não
+vira opção → 2; a leitura leve não lê a coluna do código → 1; o relatório não diz o produto fora da lista → 1;
+o relatório "por uma coluna" compara a coluna crua → 1; a receita antiga abre sem tradução → 2; a Análise
+compara a coluna crua → 1; o prazo que para com o produto compara o texto inteiro → 3; a leitura leve do aviso
+não lê o produto → 1; a data da parada olha só o que a tela mandou → 1; o campo que depende do produto olha só
+o código → 1; ao salvar, o produto é lido só pelo código → 2; o campo Oculto vira filtro → 1. Na importação: a
+última coluna volta a ganhar → 9; onde só cabe um valor, fica a última → 2; a descrição não diz de que coluna
+veio → 5; uma coluna só ganha o nome na frente → 2; o de-para vale só pelo nome → 1; o de-para fora de ordem
+não vale → 1; os telefones se juntam com barra → 1; o DDD solto não gruda no número → 1; o telefone repetido
+entra duas vezes → 1; o e-mail repetido entra duas vezes → 1; o nome do produto junta com barra → 2; a lista
+junta com barra → 2; a SUSEP junta com barra → 1; o chat da Mesa junta duas categorias → 1; a memória mistura as
+colunas de mesmo nome → 1; a segunda delas, sem escolha, não segue a primeira → 1. Nas telas: a Importação não
+recebe como as colunas se juntam → 1; a etiqueta não conta as colunas → 1; só a etiqueta da linha trocada se
+refaz → 1; o quadro não se refaz na troca → 1; a coluna com espaço no nome não acha o jeito → 1; a lista do
+filtro volta a passar da tela → 1; na tela estreita, ela sai pelo outro lado → 1; os Painéis voltam à coluna
+estreita → 1.
+**A primeira rodada das quebras achou dois testes fracos:** tirar a coluna do código da leitura leve do
+Trabalho — a que uma base grande usa — não derrubava nenhum, e juntar os telefones com barra também não. Os
+dois testes foram refeitos.
+**Testes antigos ajustados:** os da etiqueta da Importação (testes-importacao-em-passos), os do nome do
+filtro (testes-sub-abas-do-trabalho) e o da versão (testes-206).
+**As fotos dos documentos e o manual em apresentação** foram refeitos com as telas da 2.07. O manual tem 37
+slides: entrou "Importação 2/4: várias colunas no mesmo campo".
+Suíte 2225/2225 — e 2225/2225 rodando no fuso de São Paulo; ponta a ponta 69/69; responsividade (312
+combinações), varredura de cliques em tudo (133) e com a base suja (82), sem erro.
+
+**Achados fora do pedido, não mexidos, à espera da decisão do PO:** estão no alto da lista abaixo.
+
+**Versão:** 2.07. O Excel marca com ◆ o que mudou desde a 2.06.
+
+---
+
 ## O que ainda está em aberto
 
 | Assunto | Situação |
 |---|---|
+| **O caso só com o nome do produto** (Etapa 107) | Caso importado com o nome do produto e sem o código (ou só com o código) é **recusado** ao salvar em "Trabalhar no caso", mesmo sem mexer no produto: "não é uma das opções da lista". A saída de hoje é escolher o produto na lista. Existe antes da 2.07; espera a decisão do PO |
+| **O produto no Alterar status** (Etapa 107) | Só acontece se alguém configurar o produto para aparecer conforme o status: a janela recebe o código sozinho, recusa, e trocar o produto por ali grava o código novo com o nome antigo. Espera a decisão do PO |
+| **O campo Oculto no relatório exportado** (Etapa 107) | O campo que mora em mais de uma coluna (produto, proposta, apólice) e está **Oculto** para o nível some do relatório só em uma delas: o do produto ainda oferece a coluna do nome; o da proposta, a do código de origem; o da apólice, as de sucursal e ramo. Existe antes da 2.07; espera a decisão do PO |
+| **As cores da pizza por produto** (Etapa 107) | Num gráfico de pizza por produto, todas as fatias saem da mesma cor. Espera a decisão do PO |
 | **Escopo `EQUIPE`** | Implementado como "trabalha no mesmo canal" (quem tem dois canais é das duas equipes, cada uma na sua base), única noção de equipe que a estrutura tem. Se a operação usa hierarquia de supervisão, vira uma coluna nova em `USUARIOS` e só `filtrarPeloAlcance_` muda |
 | **Logo da operação** | A chave `IDENTIDADE.LOGO_URL` aceita endereço `https` ou a imagem embutida em texto. Enquanto vazia, o nome faz as vezes da logo |
 | **Janela da fila e tema padrão** | Moram em `CONFIG` e ainda se ajustam só na planilha (a janela só vale para pedido sem período). São os próximos a ganhar tela |

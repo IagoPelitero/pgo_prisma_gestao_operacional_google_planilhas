@@ -72,7 +72,8 @@ function foto(slide, id) {
     let x = (c.x - z.x - pad) * s, y = (c.y - z.y - pad) * s, w = (c.width + 2 * pad) * s, h = (c.height + 2 * pad) * s;
     x = Math.max(0.02, x); y = Math.max(0.02, y);
     w = Math.min(w, IMG.w - 0.02 - x); h = Math.min(h, IMG.h - 0.02 - y);
-    const longo = w / h > 3.2 || w > 2.4 || h > 1.6;
+    // Um item é um círculo; várias linhas juntas são um quadro, que não corta o texto em volta.
+    const longo = w / h > 3.2 || w > 2.4 || h > 1.6 || (w > 1 && h > 0.6);
     const forma = longo ? pres.shapes.ROUNDED_RECTANGLE : pres.shapes.OVAL;
     if (!longo) { const cx = x + w / 2, cy = y + h / 2; w *= 1.18; h *= 1.25; x = cx - w / 2; y = cy - h / 2; }
     const op = { x: IMG.x + x, y: IMG.y + y, w, h, fill: { type: 'none' }, line: { color: C.accent2, width: 2.25 }, objectName: 'Destaque ' + (i + 1) };
@@ -83,9 +84,10 @@ function foto(slide, id) {
     const cantos = [[X - 0.14, Y - 0.14], [X + w - 0.14, Y - 0.14], [X + w - 0.1, Y + h - 0.2], [X - 0.14, Y + h - 0.2]].map(([a, b]) => dentro(a, b));
     const livre = ([qx, qy]) => !postos.some(([ox, oy]) => Math.abs(ox - qx) < 0.3 && Math.abs(oy - qy) < 0.3);
     let [px, py] = cantos.find(livre) || cantos[0];
-    postos.push([px, py]);
-    selo(slide, i + 1, px, py);
+    postos.push([px, py, i + 1]);
   });
+  // Os números por último: o quadro seguinte passava por cima do número do anterior.
+  postos.forEach(([px, py, n]) => selo(slide, n, px, py));
 }
 
 function itens(slide, lista) {
@@ -181,7 +183,7 @@ passo('Conhecendo a tela', 'visao-geral', [
   ['Busca rápida', 'Digite e aperte Enter para procurar.'],
   ['Atualizar', 'Recarrega os dados da tela.'],
   ['Cores', 'Padrão, Rosa, Escuro ou Brasil.'],
-  ['Data de hoje', 'A data que o sistema está usando.'],
+  ['Último registro', 'A data do caso mais recente da base.'],
   ['Você', 'Seu nome e seu cargo.'],
 ], 'A busca rápida (atalho Ctrl K) aceita protocolo, apólice ou nome e abre o Buscar Caso. A cor escolhida fica guardada para você.');
 
@@ -194,7 +196,7 @@ passo('Trabalho: escolha o canal e veja os números', 'trabalho-topo', [
 
 passo('Trabalho: os filtros', 'trabalho-filtros', [
   ['Busca no canal', 'Digite e aperte Enter. Procura na planilha toda, de qualquer data.'],
-  ['Filtros de lista', 'Marque uma ou várias opções e clique em "Aplicar".'],
+  ['Filtros de lista', 'Marque uma ou várias opções e clique em "Aplicar". O Produto é pelo nome, sem o código.'],
   ['Limpar filtros', 'Volta tudo ao começo: a busca e as listas.'],
   ['A contagem', 'Quantos casos passam pelos filtros, de quantos a aba tem.'],
 ], 'A fila parece vazia? Veja a contagem: pode ter ficado um filtro ligado. Caso encerrado fica na aba "Casos concluídos".');
@@ -290,6 +292,13 @@ passo('Importação 2/4: confira as colunas', 'importacao-2', [
   ['A etiqueta', '"ligada" entra; "não entra" fica de fora; "como na última importação" foi lembrada.'],
   ['A faixa do pé', 'Resume o que vai acontecer e tem o botão de importar.'],
 ], 'Coluna que não interessa? Deixe em "— não trazer —". Trocou uma coluna depois de conferir? Clique em "Conferir de novo".');
+
+passo('Importação 2/4: várias colunas no mesmo campo', 'importacao-juntas', [
+  ['O mesmo destino', 'Duas ou mais colunas suas podem ir para a mesma do Prisma.'],
+  ['A etiqueta', '"junta 3 colunas": entram todas. "só cabe um valor": entra a primeira preenchida.'],
+  ['O quadro', 'Diz quais colunas o campo recebe e o que acontece com elas.'],
+  ['As primeiras linhas', 'Abra para ver como os casos vão ficar, antes de importar.'],
+], 'Na descrição, cada informação fica numa linha, com o nome da sua coluna na frente. Vários telefones também entram todos.');
 
 passo('Importação 2/4: as propostas repetidas', 'importacao-repetidas', [
   ['Neste mês', 'Já vêm em "Pular". O "Manter os dois" traz assim mesmo.'],

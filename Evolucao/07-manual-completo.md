@@ -87,7 +87,7 @@ Dentro de `Evolucao/`:
 | [`04-bugs-capturados.md`](04-bugs-capturados.md) | Todo defeito encontrado, com sintoma, causa e defesa |
 | [`05-progresso.md`](05-progresso.md) | O estado de cada uma das 14 etapas |
 | [`06-o-que-e-configuravel.md`](06-o-que-e-configuravel.md) | O que se ajusta pela tela, o que só na planilha e o que ainda não se ajusta |
-| `Testes/` | A suíte: 2185 testes, que rodam no computador com `node` |
+| `Testes/` | A suíte: 2225 testes, que rodam no computador com `node` |
 | `imagens/` | As telas |
 
 ---
@@ -413,7 +413,7 @@ sua planilha, compare em **Apps Script › Execuções** a duração de `resumoD
 node Evolucao/Testes/rodar.js
 ```
 
-2185 testes. O critério de aceite é **cinco execuções seguidas sem falha** —
+2225 testes. O critério de aceite é **cinco execuções seguidas sem falha** —
 rodar uma vez não detecta teste instável.
 
 A suíte roda contra um Google Planilhas falso que **converte valores igual ao
@@ -483,7 +483,7 @@ tirar, acrescentar) — cada um com um nome no cartão e, se quiser, uma condiç
 ("fica até a coluna X ser…") — e a ordem das datas de cada aba. Em "Trabalho:
 filtros", **quais campos viram filtro e em que ordem** (até 7); em branco, os de
 sempre (até 6). Na RET: Status, Tentativas de contato, Status proposta, Analista, Canal de
-origem, Cód. do produto e produto e, desde a Etapa 93, **Tipo de emissão** — o
+origem, Produto e, desde a Etapa 93, **Tipo de emissão** — o
 `atualizarPGO()` o põe no fim **uma vez só**, se achar na RET um campo de lista ligado
 com esse nome; sem o campo, não mexe em nada e avisa.
 
@@ -510,6 +510,15 @@ opções marcadas; entre filtros, o caso precisa passar em **todos** (Status
 etiquetas "Filtrando por", cada uma com o "×" que a tira. A mesma peça
 (`FiltroMultiplo`) serve o Trabalho, a Produtividade RECC e o segmento da Tabela
 de Corretoras.
+
+**O filtro Produto usa só o nome** (versão 2.07, pedido do PO): a lista mostra
+"VIDA INDIVIDUAL", sem o código na frente. A planilha guarda o código numa coluna e o
+nome em outra, e até a 2.06 o filtro procurava os dois juntos numa coluna só — não
+achava ninguém. Agora ele acha o caso que tem os dois, só o nome ou só o código. O
+produto que está na planilha e não está na lista de Ajustes Gerais aparece no fim da
+lista do filtro. Vale também na Produtividade RECC, no relatório exportado, nas Análises
+e nas regras que usam o produto (o campo que só aparece com certo produto, o prazo que
+para com ele). No cadastro e no caso, a escolha continua `1101 - VIDA INDIVIDUAL`.
 
 O primeiro filtro é a **busca digitada**, do canal escolhido — pedido do PO.
 Digite e aperte **Enter**: a fila e os cartões passam a contar só os casos em
@@ -1211,6 +1220,8 @@ e o CPF sem perder o zero à esquerda. "Baixar arquivo" entrega o arquivo; se o
 navegador barrar o download, o texto fica logo abaixo para copiar. Cada exportação
 entra na auditoria (`relatorio.exportar`). Quem só enxerga os próprios casos na
 Produtividade exporta só os seus, e o campo oculto para o nível não sai no arquivo.
+Exceção conhecida: no campo que ocupa mais de uma coluna (produto, proposta, apólice), só
+uma delas some — está na lista do que espera decisão, em [`05-progresso.md`](05-progresso.md).
 
 ### O valor retido acumulado: três meses, dia a dia
 
@@ -1637,7 +1648,8 @@ tela existir**:
 2. **Conferir as colunas.** O servidor devolve os números (linhas na origem, quantas
    **vão entrar**, quantas **ficam de fora**) e o de-para: cada coluna da sua
    planilha → a coluna do canal, com uma etiqueta ao lado — **ligada**, **como na
-   última importação** ou **não entra**. As três primeiras linhas, já traduzidas,
+   última importação**, **junta 3 colunas**, **só cabe um valor** ou **não entra** (ver
+   "Várias colunas para o mesmo campo"). As três primeiras linhas, já traduzidas,
    ficam em "Ver as 3 primeiras linhas como vão ficar". Se houver algum ponto de atenção
    (repetidas, nomes fora do cadastro, linhas em branco, limite), um **pop-up**
    lista todos de uma vez (Etapa 57). As **repetidas** aparecem logo abaixo dos
@@ -1674,6 +1686,35 @@ Cada planilha escreve data e número de um jeito (versão 2.05):
   é o dia 15 à meia-noite daqui. Antes era gravada como 14/12 às 21h.
 - **Número no padrão americano** ("1,234.56", de planilha configurada em inglês) é
   1.234,56. O brasileiro ("1.234,56", "R$ 1.234,56", "1234,56") continua igual.
+
+### Várias colunas para o mesmo campo (versão 2.07)
+
+Pedido do PO: *"escolhi telefone residencial, solicitante e id do contato para a
+descrição, deve vir todos, não o último escolhido"*. Quantas colunas da sua planilha
+você quiser podem ir para a mesma coluna do Prisma. O que acontece depende do que ela
+guarda:
+
+| A coluna do Prisma | O que entra | Exemplo |
+|---|---|---|
+| **Descrição** e outros textos longos | Todas, uma por linha, com o nome da coluna de origem na frente | `Telefone residencial: 1133334444` / `Solicitante: José Souza` / `Id do contato: 987` |
+| **Telefones** | Todos os números, separados por `;`, sem repetir. O DDD que vem numa coluna só dele se junta ao número seguinte | `1133334444;11988887777` |
+| **Nome, e-mail** e outros textos curtos | Todas, separadas por ` / `. O mesmo valor em duas colunas entra uma vez | `maria@exemplo.com / maria@empresa.com` |
+| **CPF, proposta, data, dinheiro, status, listas, produto, SUSEP** | **Só cabe um valor**: em cada linha, a primeira coluna que estiver preenchida | `Doc 1` vazio → entra o `Doc 2` |
+
+- **A tela avisa antes de importar.** A etiqueta ao lado de cada coluna muda na hora em
+  que se escolhe, e embaixo da tabela aparece um quadro por campo: quais colunas ele
+  recebe e o que vai acontecer com elas. Em âmbar, os campos em que só cabe um valor.
+  Clicando em **Conferir de novo**, as três primeiras linhas aparecem já juntas em "Ver
+  as 3 primeiras linhas como vão ficar".
+- **Coluna em branco não deixa rastro**: a linha sem solicitante não ganha um
+  "Solicitante:" vazio.
+- **Uma coluna sozinha** entra como veio, sem o nome na frente.
+- **Duas colunas com o mesmo nome** (dois "Contato", por exemplo) têm cada uma a sua
+  escolha: dá para trazer uma e deixar a outra de fora.
+- **No chat da Mesa** nada se junta: cada coluna é uma categoria dos gráficos, e fica a
+  primeira preenchida.
+- Os casos importados antes da 2.07, que ficaram só com a última coluna, continuam como
+  estão — decisão do PO.
 
 ### As repetidas: um grupo, uma escolha (versão 2.06)
 
@@ -1830,7 +1871,8 @@ Desde a Etapa 48:
   ser casada de novo. Vale para todo mundo que importa (fica na `CONFIG`, chave
   `IMPORTACAO.DEPARA.<Id do canal>`), soma de uma importação para a outra e cada
   canal tem o seu. Carimbo nunca é lembrado: escolher uma coluna de controle de
-  produtividade continua sendo decisão de cada vez.
+  produtividade continua sendo decisão de cada vez. Duas colunas com o mesmo nome na
+  planilha de origem são lembradas cada uma com a sua escolha (versão 2.07).
 - **O seletor vem em ordem alfabética**, e cada linha tem uma **busca**: digite um
   pedaço do nome ("segur") e o seletor mostra só as colunas que o contêm; sobrando
   uma, ela fica escolhida.
@@ -2186,7 +2228,9 @@ Três colunas: os **assuntos** à esquerda, os **itens** no meio, as
 **propriedades** do que foi escolhido à direita. Nada é gravado sem apertar
 Salvar. Numa janela menor que 1280 px — ou no notebook com zoom —, os assuntos vão
 para cima, em faixas, e os itens e as propriedades dividem a largura; no celular,
-fica tudo numa coluna (versão 2.06).
+fica tudo numa coluna (versão 2.06). **Painéis** e **Propostas repetidas** não têm item
+para abrir à direita: usam a largura toda. Em Painéis, os cards ficam lado a lado
+quando a tela é larga o bastante para mostrar o nome deles inteiro (versão 2.07).
 
 Na lista de campos (Etapa 75), **"Procurar campo pelo nome"** acha o campo sem
 rolar a lista — sem acento nem caixa, inclusive os desligados —, e os **campos
@@ -2513,7 +2557,7 @@ prejuízo — a lista completa, com sintoma e causa, está em
 
 ## Estado atual
 
-**Versão 2.06** — é a da Etapa 106: depois da 99, o número da frente virou 2, e depois do
+**Versão 2.07** — é a da Etapa 107: depois da 99, o número da frente virou 2, e depois do
 ponto vão os dois últimos algarismos da etapa. Duas telas saíram a pedido do PO: a Minha Performance
 (Etapa 52) e a tela inicial (Etapa 68). O detalhe de cada etapa está em
 [`05-progresso.md`](05-progresso.md).
@@ -2521,7 +2565,7 @@ ponto vão os dois últimos algarismos da etapa. Duas telas saíram a pedido do 
 | ✅ | Fundação · Acesso · Casca · Cadastrar Caso · Trabalho · Configurações · Buscar Caso · Produtividade RECC · Tabela de Corretoras · Abas de análise · Diagnóstico · Importação · A segunda base |
 |---|---|
 
-2185 testes, mais as varreduras de navegador: responsividade em todas as telas, em cada
+2225 testes, mais as varreduras de navegador: responsividade em todas as telas, em cada
 seção de Configurações e em 12 larguras, o roteiro que clica em tudo, os testes
 de ponta a ponta — e as imagens deste README, que saem de um gerador e por isso
 mostram a tela de hoje.

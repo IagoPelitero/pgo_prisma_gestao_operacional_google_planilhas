@@ -41,6 +41,14 @@ const COM_REPETIDAS = [COLADO, '10000000005\tCarla Dias\t7\t0001238\t610\t\tv',
   '10000000006\tRui Nunes\t7\t0001239\t720\t\tu',
   '10000000002\tJoão Lima\t7\t0001235\t980,50\tPendente\ty'].join('\n');
 const LAUDO_COM_REPETIDAS = conferir(COM_REPETIDAS);
+// Três colunas da origem na descrição (versão 2.07).
+const COM_JUNTAS = ['CPF\tnome do cliente\tTelefone residencial\tSolicitante\tId do contato',
+  '10000000001\tMaria Souza\t1133334444\tJosé Souza\t987',
+  '10000000002\tJoão Lima\t1144445555\tJoão Lima\t988'].join('\n');
+const LAUDO_COM_JUNTAS = t.chamar('conferirImportacaoDeCasos')(ret.id, Object.assign({
+  fonte: { tipo: 'colado', texto: COM_JUNTAS },
+  dePara: COM_JUNTAS.split('\n')[0].split('\t').map((daFonte, i) => (
+    { daFonte, paraAColuna: ['CPF', 'nome do cliente', 'descrição', 'descrição', 'descrição'][i] })) }, PEDIDO));
 
 // Configurações › Propostas repetidas: três propostas com cópias, uma já trabalhada.
 naBase([caso('0001238', 0, 1, 'Não trabalhado', 'Marcos Vieira'), caso('0001301', 0, 1, 'Contatando', 'Ana Martins'),
@@ -77,11 +85,12 @@ const FOTOS = [
   { id: 'corretoras', antes: async (p) => { await ir(p, 'tabelaCorretoras'); }, alvos: [['[data-aba-corretoras] >> nth=0', '[data-aba-corretoras] >> nth=-1'], '#procurar-corretora', '#nova-corretora', '[data-cadastrar-susep] >> nth=0'] },
   { id: 'importacao-1', antes: async (p) => { await ir(p, 'importacao'); await canal(p, 'RET'); await p.fill('#texto-colado', COLADO); }, alvos: ['[data-canal] >> nth=0', ['[data-fonte] >> nth=0', '[data-fonte] >> nth=-1'], '#texto-colado', '#conferir-importacao'] },
   { id: 'importacao-2', antes: async (p) => { await importar(p); await rolar(p, '.imp-numeros', 230); }, alvos: ['.imp-numeros', '.importacao-depara tbody tr >> nth=0 >> .imp-escolha', '[data-etiqueta-da-coluna="0"]', '.imp-barra'] },
+  { id: 'importacao-juntas', antes: async (p) => { await importar(p, COM_JUNTAS, LAUDO_COM_JUNTAS); await p.click('.imp-amostra summary'); await rolar(p, '[data-depara="1"]', 110); }, alvos: [['[data-depara="2"]', '[data-depara="4"]'], ['[data-etiqueta-da-coluna="2"] .imp-etiqueta', '[data-etiqueta-da-coluna="4"] .imp-etiqueta'], '#imp-juntas', '.imp-amostra'] },
   { id: 'importacao-repetidas', antes: async (p) => { await importar(p, COM_REPETIDAS, LAUDO_COM_REPETIDAS); await rolar(p, '.imp-numeros', 130); }, alvos: ['.imp-repetida >> nth=0 >> .mostrar-grupo', '.imp-repetida.falta', '.imp-repetida >> nth=2 >> .mostrar-grupo', '.imp-numeros', '.imp-barra'] },
   { id: 'importacao-3', antes: async (p) => { await importar(p); await p.click('[data-analista="Ana Martins"]'); await p.click('[data-analista="Diego Castilho"]'); await p.click('[data-analista="Marcos Vieira"]'); await p.waitForTimeout(300); await rolar(p, '.imp-quadros', 110); }, alvos: ['#nome-do-lote', '#coluna-que-identifica', '.imp-comecar', '.imp-pessoas', '#status-do-lote', '#canal-de-origem-do-lote', '#agendar-dias'] },
   { id: 'importacao-4', antes: async (p) => { await importar(p); await p.click('[data-analista="Ana Martins"]'); await p.click('[data-analista="Diego Castilho"]'); await p.selectOption('#canal-de-origem-do-lote', { index: 1 }); await p.waitForTimeout(300); await p.click('#importar-agora'); await p.waitForTimeout(700); }, alvos: ['.imp-barra', '#titulo-aviso', '#confirmar-aviso'] },
   { id: 'produtividade', antes: async (p) => { await ir(p, 'produtividade'); }, alvos: ['[data-canal] >> nth=0', '[data-periodo] >> nth=0', '#exportar-relatorio', '#analitico .cartoes, #analitico [data-cartao-total] >> nth=0'] },
-  { id: 'produtividade-prazos', antes: async (p) => { await ir(p, 'produtividade'); await rolar(p, '#titulo-dos-prazos', 120); }, alvos: ['[data-prazo] >> nth=0', 'main >> text=Passaram do prazo >> nth=0', '[data-tabela] >> nth=0'] },
+  { id: 'produtividade-prazos', antes: async (p) => { await ir(p, 'produtividade'); await rolar(p, '[data-tabela]', 830); }, alvos: ['[data-prazo] >> nth=0', 'main >> text=Passaram do prazo >> nth=0', '[data-tabela] >> nth=0'] },
   { id: 'exportar', antes: async (p) => { await ir(p, 'produtividade'); await p.click('#exportar-relatorio'); await p.waitForTimeout(1000); }, alvos: ['select:visible >> nth=-1', 'text=Casos que vieram da Central', 'text=Marcar todas', 'button:has-text("Conferir") >> nth=-1'] },
   { id: 'config', antes: async (p) => { await ir(p, 'configuracoes'); }, alvos: ['#config-secoes', '#canal-da-config', '#novo-campo', '#busca-de-campos', '[data-campo] >> nth=0'] },
   { id: 'config-usuarios', antes: async (p) => { await ir(p, 'configuracoes'); await p.click('[data-secao="usuarios"]'); await p.waitForTimeout(900); }, alvos: ['[data-secao="usuarios"]', '#novo-usuario', '[data-usuario] >> nth=0'] },
